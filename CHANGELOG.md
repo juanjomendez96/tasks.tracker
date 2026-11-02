@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.5](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.4...v0.0.5) - 2026-11-02
+
+2 commits: 1 fix, 1 other change.
+
+### Bug fixes
+
+- render GitHub-flavoured markdown (tables, strikethrough, task lists, links) ([`3a8acfe`](https://github.com/juanjomendez96/tasks.tracker/commit/3a8acfe46072de029ae5b756a7de1708c9111149)) - Juanjo Méndez, 2026-11-02
+
+### Other changes
+
+- accept ADR 0001 and ADR 0002 ([`3fef288`](https://github.com/juanjomendez96/tasks.tracker/commit/3fef288d4ede9b302036aad1bb45cbda6eca75f4)) - Juanjo Méndez, 2026-11-02
+
 ## [0.0.4](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.3...v0.0.4) - 2026-11-02
 
 3 commits: 1 fix, 2 other changes.
