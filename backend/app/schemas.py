@@ -732,3 +732,73 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
+
+
+# --- Roadmap -----------------------------------------------------------------
+class RoadmapLaneBoard(BaseModel):
+    slug: str
+    name: str
+    color: str | None = None
+
+
+class RoadmapBar(BaseModel):
+    """One dated task: drawn from `start` to `end` (both days included) in the row `row`."""
+
+    task: TaskRef
+    priority: str
+    start: date  # start date, else creation date; never after `end`
+    end: date  # the due date
+    row: int  # position in the lane; a subtask follows its parent
+    done: bool
+    overdue: bool  # open and due before today
+    conflict: bool  # a blocker is due after this task starts
+    parent_id: int | None = None
+    milestone_id: int | None = None
+
+
+class RoadmapLane(BaseModel):
+    board: RoadmapLaneBoard
+    rows: list[RoadmapBar]
+
+
+class RoadmapDependency(BaseModel):
+    from_id: int  # the blocking task
+    to_id: int  # the task it blocks
+    conflict: bool
+
+
+class RoadmapUnscheduled(BaseModel):
+    task: TaskRef
+    priority: str
+    start_date: date | None = None
+
+
+class RoadmapIdea(ORM):
+    id: int
+    project_id: int
+    title: str
+    impact: int | None
+    effort: int | None
+    status: str
+    tags: list[str]
+
+
+class RoadmapMilestone(MilestoneOut):
+    done: int  # tasks in a done column
+    total: int
+    late: bool  # target date passed and a task is still open
+
+
+class RoadmapWindow(BaseModel):
+    start: date
+    end: date
+
+
+class RoadmapOut(BaseModel):
+    today: date  # the server's UTC date: one clock for the today line, overdue and creation dates
+    window: RoadmapWindow
+    lanes: list[RoadmapLane]
+    dependencies: list[RoadmapDependency]
+    unscheduled: list[RoadmapUnscheduled]
+    later: list[RoadmapIdea]
+    milestones: list[RoadmapMilestone]
