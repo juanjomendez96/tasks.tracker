@@ -180,7 +180,7 @@ export function TaskEdit({
                 aria-label="Title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="mr-8 min-w-0 bg-transparent font-[family-name:var(--font-display)] text-xl font-bold outline-none"
+                className="mr-8 min-w-0 rounded-chip border border-transparent bg-transparent px-1 py-0.5 -mx-1 font-[family-name:var(--font-display)] text-2xl font-bold outline-none hover:border-line focus:border-accent"
               />
 
               <MarkdownField

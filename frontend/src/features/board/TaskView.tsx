@@ -1,4 +1,4 @@
-import { Ban, Check, Lightbulb, Pencil, Sparkles, User } from "lucide-react";
+import { ArrowUpRight, Ban, Check, ClipboardCheck, FileText, Lightbulb, Link2, Pencil, Sparkles, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -21,10 +21,13 @@ const PRIORITY_DOT: Record<Task["priority"], string> = {
 const formatDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="text-sm font-bold">{title}</h3>
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-ink-soft uppercase">
+        {icon}
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -90,49 +93,81 @@ export function TaskView({
 
   const main = (
     <>
-      <header className="mr-8 flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 text-xl font-bold break-words">{task.title}</h2>
-        <Button variant="outline" size="sm" onClick={onEdit}>
-          <Pencil size={13} /> Edit
-        </Button>
+      <header className="mr-8 flex flex-col gap-1.5">
+        <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: view.project.color }} />
+          <span className="truncate">{view.project.name}</span>
+          <span>›</span>
+          <span className="truncate">{view.board.name}</span>
+          <span>›</span>
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-1.5 py-px font-semibold text-ink"
+            style={{ background: column?.color ? `color-mix(in srgb, ${column.color} 22%, transparent)` : "var(--surface-2)" }}
+          >
+            {column?.name ?? "?"}
+            {column?.is_done && <Check size={11} className="text-ok" aria-label="Done" />}
+          </span>
+        </p>
+        <div className="flex items-start gap-3">
+          <h2 className="min-w-0 flex-1 font-[family-name:var(--font-display)] text-2xl leading-tight font-bold break-words">
+            {task.title}
+          </h2>
+          <Button variant="outline" size="sm" onClick={onEdit} className="mt-1">
+            <Pencil size={13} /> Edit
+          </Button>
+        </div>
       </header>
 
       {task.blocked && (
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-prio-urgent">
-          <Ban size={13} /> Blocked by a task that is not done yet
+        <p className="flex items-center gap-2 rounded-chip bg-prio-urgent/10 px-3 py-2 text-[13px] font-semibold text-prio-urgent">
+          <Ban size={14} /> Blocked by a task that is not done yet
         </p>
       )}
 
-      <Section title="Description">
+      <Section title="Description" icon={<FileText size={14} />}>
         <MarkdownBlock text={task.description} empty="No description yet." />
       </Section>
 
-      <Section title="Output">
-        <MarkdownBlock text={task.output} empty="No output yet. Edit the task to write down what the work produced." />
+      <Section title="Output" icon={<ClipboardCheck size={14} />}>
+        {task.output.trim() ? (
+          <div className="rounded-card border border-line border-l-[3px] border-l-ok bg-surface-2/50 px-4 py-3">
+            <MarkdownBlock text={task.output} empty="" />
+          </div>
+        ) : (
+          <MarkdownBlock text="" empty="No output yet. Edit the task to write down what the work produced." />
+        )}
       </Section>
 
-      <Section title="Linked tasks">
+      <Section title="Linked tasks" icon={<Link2 size={14} />}>
         {grouped.length === 0 ? (
-          <p className="text-ink-soft">Not linked to any other task.</p>
+          <MarkdownBlock text="" empty="Not linked to any other task." />
         ) : (
           <div className="flex flex-col gap-3">
             {grouped.map((g) => (
-              <div key={g.label}>
-                <p className="mb-1 text-xs text-ink-soft">{sentenceCase(g.label)}</p>
-                <ul className="flex flex-col gap-1">
+              <div key={g.label} className="flex flex-col gap-1.5">
+                <p className="text-xs font-semibold text-ink-soft">{sentenceCase(g.label)}</p>
+                <ul className="flex flex-col gap-1.5">
                   {g.items.map((l) => (
                     <li key={l.id}>
                       <button
                         onClick={() => onOpenTask(l.other)}
-                        className="flex w-full items-baseline gap-2 rounded-chip border border-line px-2.5 py-1.5 text-left hover:bg-surface-2"
+                        className="group flex w-full items-center gap-2.5 rounded-chip border border-line bg-surface px-3 py-2 text-left transition-colors hover:border-ink-soft/50 hover:bg-surface-2"
                       >
-                        {l.other.is_done && <Check size={13} className="shrink-0 self-center text-ok" aria-label="Done" />}
+                        <span
+                          className={cn(
+                            "grid h-4 w-4 shrink-0 place-items-center rounded-full border",
+                            l.other.is_done ? "border-ok bg-ok text-white" : "border-line",
+                          )}
+                        >
+                          {l.other.is_done && <Check size={10} aria-label="Done" />}
+                        </span>
                         <span className={cn("min-w-0 flex-1 truncate", l.other.is_done && "text-ink-soft line-through")}>
                           {l.other.title}
                         </span>
-                        <span className="shrink-0 text-xs text-ink-soft">
+                        <span className="shrink-0 rounded-full bg-surface-2 px-2 py-px text-[11px] text-ink-soft">
                           {l.other.board_name} · {l.other.column_name}
                         </span>
+                        <ArrowUpRight size={14} className="shrink-0 text-ink-soft opacity-0 transition-opacity group-hover:opacity-100" />
                       </button>
                     </li>
                   ))}
