@@ -1,0 +1,10 @@
+.env
+__pycache__/
+.venv/
+node_modules/
+dist/
+tmp/
+.claude/settings.local.json
+*.tsbuildinfo
+.pytest_cache/
+.ruff_cache/

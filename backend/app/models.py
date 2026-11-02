@@ -1,0 +1,301 @@
+from datetime import date, datetime
+from enum import StrEnum
+from typing import ClassVar
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Priority(StrEnum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+    urgent = "urgent"
+
+
+class Source(StrEnum):
+    ui = "ui"
+    mcp = "mcp"
+    api = "api"
+
+
+class IdeaStatus(StrEnum):
+    new = "new"
+    exploring = "exploring"
+    promoted = "promoted"
+    discarded = "discarded"
+
+
+class FieldType(StrEnum):
+    text = "text"
+    number = "number"
+    select = "select"
+    date = "date"
+    checkbox = "checkbox"
+    url = "url"
+
+
+class LinkType(StrEnum):
+    """Canonical stored link types; the target side reads the inverse (see services/links.py)."""
+
+    relates_to = "relates_to"
+    blocks = "blocks"
+    causes = "causes"
+    duplicates = "duplicates"
+    follows_up = "follows_up"
+
+
+class LinkKind(StrEnum):
+    """A link as seen from one task: the API speaks in these, storage in LinkType."""
+
+    relates_to = "relates_to"
+    blocks = "blocks"
+    blocked_by = "blocked_by"
+    causes = "causes"
+    caused_by = "caused_by"
+    duplicates = "duplicates"
+    duplicated_by = "duplicated_by"
+    follows_up = "follows_up"
+    followed_up_by = "followed_up_by"
+
+
+class SessionRelation(StrEnum):
+    created = "created"
+    worked_on = "worked_on"
+    completed = "completed"
+
+
+class TimestampMixin:
+    # Fetch server-generated values (updated_at) via RETURNING instead of lazy-loading them,
+    # which would raise MissingGreenlet when serialising responses.
+    __mapper_args__: ClassVar[dict] = {"eager_defaults": True}
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Project(TimestampMixin, Base):
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    color: Mapped[str] = mapped_column(String(20), default="#ff6b57")
+    icon: Mapped[str] = mapped_column(String(40), default="folder")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    # e.g. {"priority_colors": {"urgent": "#e5483a"}}
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+
+    boards: Mapped[list["Board"]] = relationship(
+        back_populates="project", order_by="Board.position", cascade="all, delete-orphan"
+    )
+    fields: Mapped[list["FieldDefinition"]] = relationship(
+        order_by="FieldDefinition.position", cascade="all, delete-orphan"
+    )
+    tag_colors: Mapped[list["Tag"]] = relationship(
+        order_by="Tag.name", cascade="all, delete-orphan"
+    )
+
+
+class Board(TimestampMixin, Base):
+    __tablename__ = "boards"
+    __table_args__ = (UniqueConstraint("project_id", "slug"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    slug: Mapped[str] = mapped_column(String(80))
+    position: Mapped[float] = mapped_column(Float)
+    color: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    project: Mapped[Project] = relationship(back_populates="boards")
+    columns: Mapped[list["Column"]] = relationship(
+        back_populates="board", order_by="Column.position", cascade="all, delete-orphan"
+    )
+    views: Mapped[list["SavedView"]] = relationship(
+        order_by="SavedView.position", cascade="all, delete-orphan"
+    )
+
+
+class Column(Base):
+    __tablename__ = "columns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board_id: Mapped[int] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    position: Mapped[float] = mapped_column(Float)
+    wip_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    color: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    board: Mapped[Board] = relationship(back_populates="columns")
+    tasks: Mapped[list["Task"]] = relationship(
+        back_populates="column", order_by="Task.position", cascade="all, delete-orphan"
+    )
+
+
+class FieldDefinition(Base):
+    """A custom task field, defined per project and shared by all its boards."""
+
+    __tablename__ = "field_definitions"
+    __table_args__ = (UniqueConstraint("project_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(60))
+    label: Mapped[str] = mapped_column(String(100))
+    type: Mapped[str] = mapped_column(String(12))
+    options: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
+    position: Mapped[float] = mapped_column(Float, default=0)
+    show_on_card: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Tag(Base):
+    """Colour for a tag name within a project. Tasks keep plain text[] tags."""
+
+    __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    color: Mapped[str] = mapped_column(String(20))
+
+
+class SavedView(Base):
+    __tablename__ = "saved_views"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board_id: Mapped[int] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    filters: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    position: Mapped[float] = mapped_column(Float, default=0)
+
+
+class Task(TimestampMixin, Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        Index("ix_tasks_column_position", "column_id", "position"),
+        Index("ix_tasks_project", "project_id"),
+        Index("ix_tasks_tags", "tags", postgresql_using="gin"),
+        Index("ix_tasks_fields", "fields", postgresql_using="gin"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    column_id: Mapped[int] = mapped_column(ForeignKey("columns.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    output: Mapped[str] = mapped_column(Text, default="", server_default="")
+    priority: Mapped[str] = mapped_column(String(10), default=Priority.medium.value)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    position: Mapped[float] = mapped_column(Float)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source: Mapped[str] = mapped_column(String(10), default=Source.ui.value)
+    fields: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    idea_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True
+    )
+
+    column: Mapped[Column] = relationship(back_populates="tasks")
+
+    # Not columns: filled in by services.links.annotate() so cards can show link indicators.
+    link_count = 0
+    blocked = False
+
+
+class TaskLink(Base):
+    """A typed link between two tasks of the same project, stored once as source -> target."""
+
+    __tablename__ = "task_links"
+    __table_args__ = (
+        UniqueConstraint("source_id", "target_id", "type"),
+        CheckConstraint("source_id <> target_id", name="ck_task_links_not_self"),
+        Index("ix_task_links_target", "target_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    target_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Idea(TimestampMixin, Base):
+    __tablename__ = "ideas"
+    __table_args__ = (
+        CheckConstraint("impact BETWEEN 1 AND 5", name="ck_ideas_impact"),
+        CheckConstraint("effort BETWEEN 1 AND 5", name="ck_ideas_effort"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    problem: Mapped[str] = mapped_column(Text, default="", server_default="")
+    outcome: Mapped[str] = mapped_column(Text, default="", server_default="")
+    impact: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    effort: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    links: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    status: Mapped[str] = mapped_column(String(12), default=IdeaStatus.new.value)
+
+
+class ClaudeSession(TimestampMixin, Base):
+    __tablename__ = "claude_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    external_session_id: Mapped[str] = mapped_column(String(100), unique=True)
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(300), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[list[dict]] = mapped_column(JSONB, default=list)
+    cwd: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    git_branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SessionTask(Base):
+    __tablename__ = "session_tasks"
+    __table_args__ = (UniqueConstraint("session_id", "task_id", "relation"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("claude_sessions.id", ondelete="CASCADE"))
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    relation: Mapped[str] = mapped_column(String(12), default=SessionRelation.worked_on.value)
+
+
+class ActivityLog(Base):
+    __tablename__ = "activity_log"
+    __table_args__ = (Index("ix_activity_entity", "entity_type", "entity_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(String(30))
+    actor: Mapped[str] = mapped_column(String(10), default="user")
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

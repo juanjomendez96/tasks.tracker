@@ -1,0 +1,158 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCorners,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { Bookmark, Pencil, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
+import { useBoardView, useInvalidating, useMoveTask } from "@/lib/queries";
+import type { Filters, Task } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { BoardContext } from "./context";
+import { FilterBar } from "./FilterBar";
+import { Lane } from "./Lane";
+import { CardBody } from "./TaskCard";
+import { TaskDialog } from "./TaskDialog";
+
+const viewTab = (on: boolean) =>
+  cn(
+    "rounded-chip px-2.5 py-1 text-xs",
+    on ? "bg-ink text-bg" : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+  );
+
+export function Board() {
+  const { slug = "", board: boardSlug = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => paramsToFilters(params), [params]);
+  const { data: view, isLoading, error } = useBoardView(slug, boardSlug);
+  const move = useMoveTask(slug, boardSlug);
+  const create = useInvalidating(api.createTask, ["board"]);
+  const saveView = useInvalidating((d: { boardId: number; name: string; filters: Filters }) => api.createView(d.boardId, { name: d.name, filters: d.filters }), ["board"]);
+  const renameView = useInvalidating((d: { id: number; name: string }) => api.updateView(d.id, { name: d.name }), ["board"]);
+  const deleteView = useInvalidating((id: number) => api.deleteView(id), ["board"]);
+  const [active, setActive] = useState<Task | null>(null);
+  const [open, setOpen] = useState<Task | null>(null);
+  // A small drag distance keeps clicks (open dialog) distinct from drags.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  const visible = useMemo(
+    () =>
+      view?.columns.map((c) => ({
+        ...c,
+        tasks: c.tasks.filter((t) => matches(t, filters, view.fields)),
+      })) ?? [],
+    [view, filters],
+  );
+  const tagColors = useMemo(() => Object.fromEntries((view?.tags ?? []).map((t) => [t.name, t.color])), [view?.tags]);
+
+  if (isLoading) return <p className="p-8 text-ink-soft">Loading board…</p>;
+  if (error || !view) return <p className="p-8 text-prio-urgent">Couldn't load this board: {String(error)}</p>;
+
+  const setFilters = (next: Filters) => setParams(filtersToParams(next), { replace: true });
+  const activeView = view.views.find((v) => filterKey(v.filters) === filterKey(filters));
+  const dialogTask = open ? (view.columns.flatMap((c) => c.tasks).find((t) => t.id === open.id) ?? open) : null;
+
+  const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current?.task ?? null);
+
+  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
+    setActive(null);
+    if (!over) return;
+    const task: Task = a.data.current?.task;
+    const overData = over.data.current;
+    const column = visible.find((c) =>
+      overData?.type === "column" ? c.id === overData.column.id : c.id === overData?.task.column_id,
+    );
+    if (!task || !column) return;
+
+    // Neighbours come from the *visible* list; fractional positions make that safe while filtered.
+    const others = column.tasks.filter((t) => t.id !== task.id);
+    let index = others.length; // dropped on the lane itself → bottom
+    if (overData?.type === "task") {
+      const overIndex = others.findIndex((t) => t.id === overData.task.id);
+      const from = column.tasks.findIndex((t) => t.id === task.id);
+      const movingDown = column.id === task.column_id && from >= 0 && from < column.tasks.findIndex((t) => t.id === overData.task.id);
+      index = overIndex + (movingDown ? 1 : 0);
+    }
+    if (column.id === task.column_id && column.tasks.findIndex((t) => t.id === task.id) === index) return;
+    move.mutate({ id: task.id, column_id: column.id, after_id: others[index - 1]?.id, before_id: others[index]?.id });
+  };
+
+  return (
+    <BoardContext.Provider value={{ fields: view.fields, tagColors, projectSlug: view.project.slug }}>
+      <div className="flex h-full flex-col">
+        <div className="flex flex-wrap items-center gap-1 px-6 pb-2">
+          <button className={viewTab(isEmpty(filters))} onClick={() => setFilters({})}>
+            All tasks
+          </button>
+          {view.views.map((v) => (
+            <button key={v.id} className={viewTab(activeView?.id === v.id)} onClick={() => setFilters(v.filters)}>
+              {v.name}
+            </button>
+          ))}
+          {!isEmpty(filters) && !activeView && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const name = window.prompt("Name this view")?.trim();
+                if (name) saveView.mutate({ boardId: view.board.id, name, filters });
+              }}
+            >
+              <Bookmark size={13} /> Save as view
+            </Button>
+          )}
+          {activeView && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const name = window.prompt("Rename view", activeView.name)?.trim();
+                  if (name) renameView.mutate({ id: activeView.id, name });
+                }}
+              >
+                <Pencil size={12} /> Rename
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => window.confirm(`Delete the view “${activeView.name}”?`) && deleteView.mutate(activeView.id)}
+              >
+                <Trash2 size={12} /> Delete view
+              </Button>
+            </>
+          )}
+        </div>
+        <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} />
+
+        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+          <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-6 pb-6">
+            {visible.map((column, i) => (
+              <Lane
+                key={column.id}
+                column={column}
+                total={view.columns[i].tasks.length}
+                boardSlug={view.board.slug}
+                onOpen={setOpen}
+                onAdd={(column_id, title) =>
+                  create.mutate({ project_id: view.project.id, board_id: view.board.id, column_id, title })
+                }
+              />
+            ))}
+          </div>
+          <DragOverlay>{active && <CardBody task={active} dragging />}</DragOverlay>
+        </DndContext>
+        <TaskDialog task={dialogTask} view={view} onClose={() => setOpen(null)} />
+      </div>
+    </BoardContext.Provider>
+  );
+}

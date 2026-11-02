@@ -1,0 +1,136 @@
+import { Search, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { PRIORITIES, countActive } from "@/lib/filters";
+import type { FieldDef, Filters, Priority, TagInfo } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const chip = (on: boolean) =>
+  cn(
+    "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+    on ? "border-accent bg-accent text-accent-ink" : "border-line text-ink-soft hover:bg-surface-2",
+  );
+
+function Menu({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  return (
+    <details className="relative">
+      <summary className={cn(chip(count > 0), "cursor-pointer list-none select-none")}>
+        {label}
+        {count > 0 && ` · ${count}`}
+      </summary>
+      <div className="absolute z-20 mt-1 flex max-h-64 min-w-40 flex-col gap-0.5 overflow-y-auto rounded-chip border border-line bg-surface p-1.5 shadow-lg">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Check({ label, on, onChange }: { label: string; on: boolean; onChange: () => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-surface-2">
+      <input type="checkbox" checked={on} onChange={onChange} />
+      {label}
+    </label>
+  );
+}
+
+const toggle = <T,>(list: T[] | undefined, item: T): T[] => {
+  const current = list ?? [];
+  return current.includes(item) ? current.filter((x) => x !== item) : [...current, item];
+};
+
+export function FilterBar({
+  filters,
+  onChange,
+  tags,
+  fields,
+}: {
+  filters: Filters;
+  onChange: (next: Filters) => void;
+  tags: TagInfo[];
+  fields: FieldDef[];
+}) {
+  const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+  const setField = (key: string, value: string) =>
+    set({ fields: { ...filters.fields, [key]: toggle(filters.fields?.[key], value) } });
+  const active = countActive(filters);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-6 pb-3 text-sm">
+      <label className="relative">
+        <Search size={13} className="absolute top-1/2 left-2 -translate-y-1/2 text-ink-soft" />
+        <span className="sr-only">Search tasks</span>
+        <input
+          value={filters.q ?? ""}
+          onChange={(e) => set({ q: e.target.value || undefined })}
+          placeholder="Search tasks"
+          className="h-7 w-44 rounded-full border border-line bg-surface pr-3 pl-7 text-xs outline-none focus:border-accent"
+        />
+      </label>
+
+      <div className="flex gap-1" role="group" aria-label="Priority">
+        {PRIORITIES.map((p: Priority) => (
+          <button
+            key={p}
+            aria-pressed={!!filters.priority?.includes(p)}
+            onClick={() => set({ priority: toggle(filters.priority, p) })}
+            className={chip(!!filters.priority?.includes(p))}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+
+      {tags.length > 0 && (
+        <Menu label="Tags" count={filters.tags?.length ?? 0}>
+          {tags.map((t) => (
+            <Check key={t.name} label={t.name} on={!!filters.tags?.includes(t.name)} onChange={() => set({ tags: toggle(filters.tags, t.name) })} />
+          ))}
+        </Menu>
+      )}
+
+      <select
+        aria-label="Created by"
+        value={filters.source ?? ""}
+        onChange={(e) => set({ source: (e.target.value || undefined) as Filters["source"] })}
+        className={cn(chip(!!filters.source), "bg-transparent")}
+      >
+        <option value="">Anyone</option>
+        <option value="claude">Claude</option>
+        <option value="me">Me</option>
+      </select>
+      <select
+        aria-label="Due date"
+        value={filters.due ?? ""}
+        onChange={(e) => set({ due: (e.target.value || undefined) as Filters["due"] })}
+        className={cn(chip(!!filters.due), "bg-transparent")}
+      >
+        <option value="">Any due date</option>
+        <option value="overdue">Overdue</option>
+        <option value="week">Due this week</option>
+        <option value="none">No due date</option>
+      </select>
+
+      {fields
+        .filter((f) => f.type === "select" || f.type === "checkbox")
+        .map((f) => (
+          <Menu key={f.key} label={f.label} count={filters.fields?.[f.key]?.length ?? 0}>
+            {(f.type === "select" ? f.options.map((o) => o.value) : ["true", "false"]).map((v) => (
+              <Check
+                key={v}
+                label={f.type === "checkbox" ? (v === "true" ? "Yes" : "No") : v}
+                on={!!filters.fields?.[f.key]?.includes(v)}
+                onChange={() => setField(f.key, v)}
+              />
+            ))}
+          </Menu>
+        ))}
+
+      {active > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => onChange({})}>
+          <X size={13} /> Clear {active} filter{active > 1 ? "s" : ""}
+        </Button>
+      )}
+    </div>
+  );
+}

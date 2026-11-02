@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+/*
+ * THE place to restyle the app. Everything (colour, radius, type, density) is a CSS variable.
+ * Palette: "soft studio" — sage ground, pine ink, coral for action, plum for anything Claude touched.
+ */
+:root {
+  --bg: #dde5e0;
+  --surface: #eef3f0;
+  --surface-2: #e6ede9;
+  --ink: #16302b;
+  --ink-soft: #4d655f;
+  --line: #c3cfc9;
+  --accent: #ff6b57;
+  --accent-ink: #ffffff;
+  --claude: #5b3a6b;
+  --claude-soft: #e6dcec;
+  --ok: #2f7d5b;
+
+  --prio-low: #8aa39b;
+  --prio-medium: #4d8f7f;
+  --prio-high: #e29a2b;
+  --prio-urgent: #e5483a;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* density: compact by default. Raise these for a roomier board. */
+  --card-pad-y: 0.5rem;
+  --card-pad-x: 0.7rem;
+  --card-gap: 0.4rem;
+  --lane-width: 17.5rem;
+}
+
+:root.dark {
+  --bg: #101c19;
+  --surface: #182824;
+  --surface-2: #14221f;
+  --ink: #e3ece8;
+  --ink-soft: #8fa8a0;
+  --line: #2a3f39;
+  --accent: #ff7d6b;
+  --accent-ink: #1a0b08;
+  --claude: #c9a6dd;
+  --claude-soft: #2d2036;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-claude: var(--claude);
+  --color-claude-soft: var(--claude-soft);
+  --color-ok: var(--ok);
+  --color-prio-low: var(--prio-low);
+  --color-prio-medium: var(--prio-medium);
+  --color-prio-high: var(--prio-high);
+  --color-prio-urgent: var(--prio-urgent);
+  --radius-card: var(--radius);
+  --radius-chip: var(--radius-sm);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/*
+ * Theme presets, chosen in the sidebar (html[data-preset]). "studio" is the default above.
+ * Each preset defines the full token set for light AND dark so nothing leaks between modes.
+ */
+
+/* Night shift: ink-blue surfaces, electric cyan for action, violet for Claude. */
+:root[data-preset="night"] {
+  --bg: #e8ebf5;
+  --surface: #f4f6fc;
+  --surface-2: #dfe3f0;
+  --ink: #0e1220;
+  --ink-soft: #5a6283;
+  --line: #c5cbe0;
+  --accent: #0a8fbf;
+  --accent-ink: #ffffff;
+  --claude: #5b4bd6;
+  --claude-soft: #e3e0fb;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-preset="night"].dark {
+  --bg: #0e1220;
+  --surface: #171c2e;
+  --surface-2: #121728;
+  --ink: #e8ebf5;
+  --ink-soft: #8d96b8;
+  --line: #2a3150;
+  --accent: #4cc9f0;
+  --accent-ink: #0e1220;
+  --claude: #8b7cff;
+  --claude-soft: #26234a;
+}
+
+/* Drafting table: cool paper, navy ink, cobalt for action, signal orange only for urgent. */
+:root[data-preset="drafting"] {
+  --bg: #eef1f5;
+  --surface: #f8fafc;
+  --surface-2: #e4e9f0;
+  --ink: #14213d;
+  --ink-soft: #56627e;
+  --line: #cfd6e2;
+  --accent: #2d5bff;
+  --accent-ink: #ffffff;
+  --claude: #7c3aed;
+  --claude-soft: #ece4fb;
+  --prio-urgent: #ff7a1a;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-preset="drafting"].dark {
+  --bg: #0f1626;
+  --surface: #172036;
+  --surface-2: #121a2d;
+  --ink: #e6ebf5;
+  --ink-soft: #8c99b5;
+  --line: #263353;
+  --accent: #6b8cff;
+  --accent-ink: #0f1626;
+  --claude: #b79cf5;
+  --claude-soft: #2a2145;
+  --prio-urgent: #ff9140;
+}

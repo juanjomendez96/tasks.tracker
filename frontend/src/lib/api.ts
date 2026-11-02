@@ -1,0 +1,148 @@
+import type {
+  Board,
+  BoardView,
+  ClaudeSession,
+  Column,
+  FieldDef,
+  FieldOption,
+  FieldType,
+  FieldValue,
+  Filters,
+  Idea,
+  IdeaDetail,
+  IdeaSort,
+  IdeaStatus,
+  Project,
+  ProjectSettings,
+  SavedView,
+  SessionDetail,
+  TagInfo,
+  Task,
+} from "./types";
+
+export const TOKEN = import.meta.env.VITE_TRACKER_TOKEN ?? "change-me";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const detail = Array.isArray(body.detail)
+      ? body.detail.map((d: { msg: string }) => d.msg).join("; ")
+      : body.detail?.toString();
+    throw new ApiError(res.status, detail ?? res.statusText);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+const send = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+const qs = (params: Record<string, string | number | undefined>) => {
+  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== "");
+  return entries.length ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)]))}` : "";
+};
+
+export const api = {
+  // projects & boards
+  projects: () => request<Project[]>("/projects"),
+  createProject: (data: { name: string; description?: string; color?: string }) =>
+    request<Project>("/projects", send("POST", data)),
+  deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
+  updateProject: (
+    id: number,
+    data: Partial<Pick<Project, "name" | "description" | "color">> & { settings?: ProjectSettings },
+  ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
+  allBoards: () => request<Board[]>("/boards"),
+  boardView: (project: string, board: string) =>
+    request<BoardView>(`/projects/${project}/boards/${board}`),
+  createBoard: (projectId: number, data: { name: string; copy_columns_from?: number }) =>
+    request<Board>(`/projects/${projectId}/boards`, send("POST", data)),
+  updateBoard: (id: number, data: { name?: string; color?: string }) =>
+    request<Board>(`/boards/${id}`, send("PATCH", data)),
+  deleteBoard: (id: number, opts: { moveTo?: number; deleteTasks?: boolean } = {}) =>
+    request<void>(
+      `/boards/${id}${qs({ move_to: opts.moveTo, delete_tasks: opts.deleteTasks ? "true" : undefined })}`,
+      send("DELETE"),
+    ),
+  reorderBoards: (projectId: number, ids: number[]) =>
+    request<Board[]>(`/projects/${projectId}/boards/order`, send("PUT", { ids })),
+
+  // columns
+  addColumn: (boardId: number, data: { name: string }) =>
+    request<Column>(`/boards/${boardId}/columns`, send("POST", data)),
+  updateColumn: (
+    id: number,
+    data: { name?: string; color?: string; wip_limit?: number | null; is_done?: boolean },
+  ) => request<Column>(`/columns/${id}`, send("PATCH", data)),
+  reorderColumns: (boardId: number, ids: number[]) =>
+    request<Column[]>(`/boards/${boardId}/columns/order`, send("PUT", { ids })),
+  deleteColumn: (id: number, moveTo?: number) =>
+    request<void>(`/columns/${id}${qs({ move_to: moveTo })}`, send("DELETE")),
+
+  // custom fields, tag colours, views
+  createField: (
+    projectId: number,
+    data: { label: string; type: FieldType; options?: FieldOption[]; show_on_card?: boolean },
+  ) => request<FieldDef>(`/projects/${projectId}/fields`, send("POST", data)),
+  updateField: (
+    id: number,
+    data: { label?: string; options?: FieldOption[]; show_on_card?: boolean },
+  ) => request<FieldDef>(`/fields/${id}`, send("PATCH", data)),
+  deleteField: (id: number) => request<void>(`/fields/${id}`, send("DELETE")),
+  setTagColor: (projectId: number, name: string, color: string) =>
+    request<TagInfo>(`/projects/${projectId}/tags/${encodeURIComponent(name)}`, send("PUT", { color })),
+  clearTagColor: (projectId: number, name: string) =>
+    request<void>(`/projects/${projectId}/tags/${encodeURIComponent(name)}`, send("DELETE")),
+  createView: (boardId: number, data: { name: string; filters: Filters }) =>
+    request<SavedView>(`/boards/${boardId}/views`, send("POST", data)),
+  updateView: (id: number, data: { name?: string; filters?: Filters }) =>
+    request<SavedView>(`/views/${id}`, send("PATCH", data)),
+  deleteView: (id: number) => request<void>(`/views/${id}`, send("DELETE")),
+
+  // tasks
+  createTask: (data: { project_id: number; board_id?: number; column_id?: number; title: string }) =>
+    request<Task>("/tasks", send("POST", data)),
+  updateTask: (
+    id: number,
+    data: Partial<Pick<Task, "title" | "description" | "priority" | "tags" | "due_date">> & {
+      fields?: Record<string, FieldValue | null>;
+    },
+  ) => request<Task>(`/tasks/${id}`, send("PATCH", data)),
+  moveTask: (id: number, data: { column_id: number; after_id?: number; before_id?: number }) =>
+    request<Task>(`/tasks/${id}/move`, send("POST", data)),
+  deleteTask: (id: number) => request<void>(`/tasks/${id}`, send("DELETE")),
+
+  // ideas
+  ideas: (p: { project?: number; status?: string; tag?: string; sort?: IdeaSort } = {}) =>
+    request<Idea[]>(`/ideas${qs(p)}`),
+  idea: (id: number) => request<IdeaDetail>(`/ideas/${id}`),
+  createIdea: (data: Partial<Idea> & { project_id: number; title: string }) =>
+    request<Idea>("/ideas", send("POST", data)),
+  updateIdea: (id: number, data: Partial<Omit<Idea, "id" | "project_id" | "created_at" | "task_count">>) =>
+    request<Idea>(`/ideas/${id}`, send("PATCH", data)),
+  deleteIdea: (id: number) => request<void>(`/ideas/${id}`, send("DELETE")),
+  promoteIdea: (id: number, data: { board_id?: number; column_id?: number; titles?: string[] }) =>
+    request<Task[]>(`/ideas/${id}/promote`, send("POST", data)),
+
+  // sessions
+  sessions: () => request<ClaudeSession[]>("/sessions"),
+  session: (id: number) => request<SessionDetail>(`/sessions/${id}`),
+};
+
+export type IdeaStatusFilter = IdeaStatus | "open";

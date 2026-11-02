@@ -1,0 +1,166 @@
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import schemas
+from app.models import Board, Column, Task
+from app.services import boards, events, fields, links, projects
+from app.services.common import apply_changes
+from app.services.errors import Invalid, NotFound
+
+STEP = projects.STEP
+
+
+async def get_task(db: AsyncSession, task_id: int) -> Task:
+    task = await db.get(Task, task_id)
+    if task is None:
+        raise NotFound(f"task {task_id} not found")
+    return task
+
+
+async def get_task_annotated(db: AsyncSession, task_id: int) -> Task:
+    """get_task plus link_count / blocked, for responses that render link indicators."""
+    task = await get_task(db, task_id)
+    await links.annotate(db, [task])
+    return task
+
+
+async def _end_position(db: AsyncSession, column_id: int) -> float:
+    last = await db.scalar(select(func.max(Task.position)).where(Task.column_id == column_id))
+    return (last or 0) + STEP
+
+
+async def _position_between(
+    db: AsyncSession,
+    column_id: int,
+    task_id: int | None,
+    after_id: int | None,
+    before_id: int | None,
+) -> float:
+    """Fractional position so that only the moved row is written."""
+    above = (await get_task(db, after_id)).position if after_id else None
+    below = (await get_task(db, before_id)).position if before_id else None
+    others = Task.column_id == column_id
+    if task_id is not None:
+        others = others & (Task.id != task_id)
+
+    if above is not None and below is not None:
+        return (above + below) / 2
+    if above is not None:
+        nxt = await db.scalar(select(func.min(Task.position)).where(others, Task.position > above))
+        return above + STEP if nxt is None else (above + nxt) / 2
+    if below is not None:
+        prv = await db.scalar(select(func.max(Task.position)).where(others, Task.position < below))
+        return below - STEP if prv is None else (prv + below) / 2
+    return await _end_position(db, column_id)
+
+
+async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "user") -> Task:
+    project = await projects.get_project(db, data.project_id)
+    board_ref = data.board_id
+    if board_ref is None and isinstance(data.column_id, int):
+        # A column id already identifies its board (the lane "add task" box sends only that).
+        owner = await db.get(Column, data.column_id)
+        board_ref = owner.board_id if owner else None
+    board = await boards.get_board_row(db, project.id, board_ref)
+    column = await boards.resolve_column(db, board.id, data.column_id)
+    values = fields.validate_values(await fields.list_defs(db, project.id), data.fields)
+    task = Task(
+        project_id=project.id,
+        column_id=column.id,
+        title=data.title,
+        description=data.description,
+        output=data.output,
+        priority=data.priority.value,
+        tags=data.tags,
+        due_date=data.due_date,
+        source=data.source.value,
+        fields=values,
+        idea_id=data.idea_id,
+        position=await _end_position(db, column.id),
+    )
+    db.add(task)
+    await db.flush()
+    events.record(db, "task", task.id, "created", actor, {"title": task.title})
+    await db.commit()
+    events.publish("task.created", {"id": task.id, "project_id": task.project_id})
+    return task
+
+
+async def update_task(
+    db: AsyncSession, task_id: int, data: schemas.TaskUpdate, actor: str = "user"
+) -> Task:
+    task = await get_task(db, task_id)
+    changes = data.model_dump(exclude_unset=True)
+    if "fields" in changes:
+        # None for the whole dict means "no change"; per-key None clears that field.
+        patch = changes.pop("fields") or {}
+        task.fields = fields.merge_values(
+            await fields.list_defs(db, task.project_id), task.fields, patch
+        )
+    apply_changes(task, changes)
+    events.record(db, "task", task.id, "updated", actor, {"changed": list(changes)})
+    await db.commit()
+    events.publish("task.updated", {"id": task.id, "project_id": task.project_id})
+    return task
+
+
+async def move_task(
+    db: AsyncSession, task_id: int, data: schemas.TaskMove, actor: str = "user"
+) -> Task:
+    task = await get_task(db, task_id)
+    column = await db.get(Column, data.column_id)
+    board = await db.get(Board, column.board_id) if column else None
+    if board is None or board.project_id != task.project_id:
+        raise Invalid("target column does not belong to a board of the task's project")
+    for neighbour in (data.after_id, data.before_id):
+        if neighbour is not None and (await get_task(db, neighbour)).column_id != column.id:
+            raise Invalid("neighbour task is not in the target column")
+
+    from_column = task.column_id
+    task.position = await _position_between(db, column.id, task.id, data.after_id, data.before_id)
+    task.column_id = column.id
+    events.record(db, "task", task.id, "moved", actor, {"from": from_column, "to": column.id})
+    await db.commit()
+    events.publish("task.moved", {"id": task.id, "project_id": task.project_id})
+    return task
+
+
+async def delete_task(db: AsyncSession, task_id: int, actor: str = "user") -> None:
+    task = await get_task(db, task_id)
+    project_id = task.project_id
+    await db.delete(task)
+    events.record(db, "task", task_id, "deleted", actor)
+    await db.commit()
+    events.publish("task.deleted", {"id": task_id, "project_id": project_id})
+
+
+async def search_tasks(
+    db: AsyncSession,
+    project_id: int | None = None,
+    column_id: int | None = None,
+    tag: str | None = None,
+    q: str | None = None,
+    limit: int = 100,
+    board_id: int | None = None,
+    priority: str | None = None,
+    field_values: dict | None = None,
+) -> list[Task]:
+    stmt = select(Task).order_by(Task.column_id, Task.position).limit(limit)
+    if project_id is not None:
+        stmt = stmt.where(Task.project_id == project_id)
+    if board_id is not None:
+        stmt = stmt.where(Task.column_id.in_(select(Column.id).where(Column.board_id == board_id)))
+    if column_id is not None:
+        stmt = stmt.where(Task.column_id == column_id)
+    if priority:
+        stmt = stmt.where(Task.priority == priority)
+    if field_values:
+        stmt = stmt.where(Task.fields.contains(field_values))
+    if tag:
+        stmt = stmt.where(Task.tags.contains([tag]))
+    if q:
+        vector = func.to_tsvector("simple", Task.title + " " + Task.description + " " + Task.output)
+        stmt = stmt.where(vector.op("@@")(func.websearch_to_tsquery("simple", q)))
+    found = list((await db.scalars(stmt)).all())
+    await links.annotate(db, found)
+    return found

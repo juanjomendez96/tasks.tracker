@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tasks-tracker": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${TRACKER_TOKEN:-change-me}"
+      }
+    }
+  }
+}

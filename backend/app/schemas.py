@@ -1,0 +1,345 @@
+from datetime import date, datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.models import FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+Score = Annotated[int, Field(ge=1, le=5)]
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Projects ----------------------------------------------------------------
+class ProjectSettings(BaseModel):
+    priority_colors: dict[Priority, Color] = {}
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    slug: str | None = None
+    description: str = ""
+    color: Color = "#ff6b57"
+    icon: str = "folder"
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    color: Color | None = None
+    icon: str | None = None
+    archived: bool | None = None
+    settings: ProjectSettings | None = None
+
+
+class ProjectOut(ORM):
+    id: int
+    slug: str
+    name: str
+    description: str
+    color: str
+    icon: str
+    archived: bool
+    settings: ProjectSettings
+
+
+# --- Boards & columns --------------------------------------------------------
+class BoardCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    color: Color | None = None
+    copy_columns_from: int | None = None  # board id in the same project
+
+
+class BoardUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    color: Color | None = None
+
+
+class BoardOut(ORM):
+    id: int
+    project_id: int
+    name: str
+    slug: str
+    position: float
+    color: str | None
+
+
+class OrderIn(BaseModel):
+    ids: list[int]
+
+
+class ColumnCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    wip_limit: int | None = Field(default=None, ge=1)
+    is_done: bool = False
+    color: Color | None = None
+
+
+class ColumnUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    wip_limit: int | None = Field(default=None, ge=1)
+    is_done: bool | None = None
+    color: Color | None = None
+
+
+class ColumnOut(ORM):
+    id: int
+    board_id: int
+    name: str
+    position: float
+    wip_limit: int | None
+    is_done: bool
+    color: str | None
+
+
+# --- Custom fields, tag colours, views ---------------------------------------
+class FieldOption(BaseModel):
+    value: str = Field(min_length=1, max_length=60)
+    color: Color | None = None
+
+
+class FieldCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    type: FieldType
+    key: str | None = None  # derived from the label when omitted
+    options: list[FieldOption] = []  # select fields only
+    show_on_card: bool = False
+
+
+class FieldUpdate(BaseModel):
+    label: str | None = Field(default=None, min_length=1, max_length=100)
+    options: list[FieldOption] | None = None
+    show_on_card: bool | None = None
+    position: float | None = None
+
+
+class FieldOut(ORM):
+    id: int
+    project_id: int
+    key: str
+    label: str
+    type: str
+    options: list[FieldOption]
+    position: float
+    show_on_card: bool
+
+
+class TagColorIn(BaseModel):
+    color: Color
+
+
+class TagOut(BaseModel):
+    name: str
+    color: str | None  # None until a colour is chosen
+    count: int  # tasks currently using the tag
+
+
+class ViewCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    filters: dict[str, Any] = {}
+
+
+class ViewUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    filters: dict[str, Any] | None = None
+
+
+class ViewOut(ORM):
+    id: int
+    board_id: int
+    name: str
+    filters: dict[str, Any]
+    position: float
+
+
+# --- Tasks -------------------------------------------------------------------
+class TaskCreate(BaseModel):
+    project_id: int
+    board_id: int | None = None  # defaults to the project's first board
+    column_id: int | None = None  # defaults to the board's first column
+    title: str = Field(min_length=1, max_length=300)
+    description: str = ""
+    output: str = ""
+    priority: Priority = Priority.medium
+    tags: list[str] = []
+    due_date: date | None = None
+    source: Source = Source.ui
+    fields: dict[str, Any] = {}
+    idea_id: int | None = None
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    output: str | None = None
+    priority: Priority | None = None
+    tags: list[str] | None = None
+    due_date: date | None = None
+    # Merged into the existing values; a null value clears that field.
+    fields: dict[str, Any] | None = None
+
+
+class TaskMove(BaseModel):
+    column_id: int  # may be on another board of the same project
+    after_id: int | None = None  # task that ends up directly above
+    before_id: int | None = None  # task that ends up directly below
+
+
+class TaskOut(ORM):
+    id: int
+    project_id: int
+    column_id: int
+    title: str
+    description: str
+    output: str
+    priority: str
+    tags: list[str]
+    position: float
+    due_date: date | None
+    source: str
+    fields: dict[str, Any]
+    idea_id: int | None
+    link_count: int = 0
+    blocked: bool = False  # an unfinished task blocks this one
+    created_at: datetime
+    updated_at: datetime
+
+
+class LinkCreate(BaseModel):
+    other_id: int
+    kind: LinkKind  # how *this* task relates to the other one
+
+
+class TaskRef(BaseModel):
+    id: int
+    title: str
+    column_name: str
+    board_name: str
+    board_slug: str
+    is_done: bool
+
+
+class TaskLinkOut(BaseModel):
+    id: int
+    kind: LinkKind  # seen from the task the links were requested for
+    label: str  # e.g. "is blocked by"
+    other: TaskRef
+
+
+class ColumnWithTasks(ColumnOut):
+    tasks: list[TaskOut]
+
+
+class BoardViewOut(BaseModel):
+    """Everything the board screen needs, in one request."""
+
+    project: ProjectOut
+    boards: list[BoardOut]
+    board: BoardOut
+    columns: list[ColumnWithTasks]
+    views: list[ViewOut]
+    fields: list[FieldOut]
+    tags: list[TagOut]
+
+
+# --- Ideas -------------------------------------------------------------------
+class IdeaCreate(BaseModel):
+    project_id: int
+    title: str = Field(min_length=1, max_length=300)
+    body: str = ""
+    problem: str = ""
+    outcome: str = ""
+    impact: Score | None = None
+    effort: Score | None = None
+    links: list[str] = []
+    tags: list[str] = []
+
+
+class IdeaUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    body: str | None = None
+    problem: str | None = None
+    outcome: str | None = None
+    impact: Score | None = None
+    effort: Score | None = None
+    links: list[str] | None = None
+    tags: list[str] | None = None
+    status: IdeaStatus | None = None
+
+
+class IdeaOut(ORM):
+    id: int
+    project_id: int
+    title: str
+    body: str
+    problem: str
+    outcome: str
+    impact: int | None
+    effort: int | None
+    links: list[str]
+    tags: list[str]
+    status: str
+    created_at: datetime
+    task_count: int = 0
+
+
+class IdeaTaskRef(BaseModel):
+    id: int
+    title: str
+    board_slug: str
+    board_name: str
+    column_name: str
+
+
+class IdeaDetail(IdeaOut):
+    tasks: list[IdeaTaskRef] = []
+
+
+class IdeaPromote(BaseModel):
+    board_id: int | None = None  # defaults to the project's first board
+    column_id: int | None = None  # defaults to the board's first column
+    titles: list[str] | None = None  # None → one task; several → one task per title
+
+
+# --- Claude sessions ---------------------------------------------------------
+class SessionStart(BaseModel):
+    external_session_id: str
+    project_id: int | None = None
+    title: str = ""
+    cwd: str | None = None
+    git_branch: str | None = None
+    model: str | None = None
+
+
+class SessionNote(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class SessionEnd(BaseModel):
+    summary: str = ""
+
+
+class SessionLink(BaseModel):
+    task_id: int
+    relation: SessionRelation = SessionRelation.worked_on
+
+
+class SessionOut(ORM):
+    id: int
+    external_session_id: str
+    project_id: int | None
+    title: str
+    summary: str
+    notes: list[dict]
+    cwd: str | None
+    git_branch: str | None
+    model: str | None
+    started_at: datetime
+    ended_at: datetime | None
+
+
+class SessionDetail(SessionOut):
+    tasks: list[dict]  # [{task_id, title, relation}]

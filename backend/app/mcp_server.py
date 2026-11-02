@@ -1,0 +1,616 @@
+"""MCP server exposing the board to Claude. Thin wrappers over app.services (actor='claude')."""
+
+import functools
+import json
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import schemas
+from app.auth import _valid
+from app.db import SessionLocal
+from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+from app.services import boards, fields, ideas, links, projects, sessions, tags, tasks
+from app.services.errors import Invalid, NotFound
+
+ACTOR = "claude"
+
+mcp = MCPServer(
+    "tasks-tracker",
+    instructions=(
+        "Kanban for the user's projects, tasks and ideas, plus a log of Claude sessions. "
+        "A project has several boards; a board has columns; tasks live in columns. Call get_board "
+        "first to see current work and which custom fields exist. Projects and boards are "
+        "addressed by slug or id (board defaults to the project's first), columns by name "
+        "(e.g. 'In Progress'). Ideas always belong to a project and are promoted onto a board. "
+        "At the start of a working session call start_session; log progress with "
+        "log_session_note and finish with end_session. Prefer updating an existing task over "
+        "creating a duplicate: search_tasks first."
+    ),
+)
+
+
+def tool(fn):
+    """Register an MCP tool, surfacing domain errors to Claude with their real message.
+
+    The SDK hides unexpected exceptions behind a generic "Error executing tool"; ToolError
+    messages are passed through, so Claude learns e.g. that a project slug was wrong.
+    (pydantic's ValidationError is a ValueError, so bad inputs are covered too.)
+    """
+
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except (NotFound, Invalid, ValueError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    return mcp.tool()(wrapper)
+
+
+def _dump(schema: type[BaseModel], row) -> dict:
+    return schema.model_validate(row).model_dump(mode="json")
+
+
+def _task(t) -> dict:
+    return _dump(schemas.TaskOut, t)
+
+
+def _given(**values) -> dict:
+    """Only the arguments Claude actually passed (None means "leave unchanged")."""
+    return {k: v for k, v in values.items() if v is not None}
+
+
+async def _project_id(db: AsyncSession, project: str | None) -> int | None:
+    """Resolve an optional project slug or id to its id."""
+    return (await projects.get_project(db, project)).id if project else None
+
+
+async def _board(db: AsyncSession, project: str, board: str | None):
+    """(project, board) rows; board=None → the project's first board."""
+    proj = await projects.get_project(db, project)
+    return proj, await boards.get_board_row(db, proj.id, board)
+
+
+# --- Projects & boards -------------------------------------------------------
+@tool
+async def list_projects() -> list[dict]:
+    """List active projects (id, slug, name, description)."""
+    async with SessionLocal() as db:
+        rows = await projects.list_projects(db)
+        return [_dump(schemas.ProjectOut, p) for p in rows]
+
+
+@tool
+async def get_board(project: str, board: str | None = None) -> dict:
+    """A board with its columns and tasks, the project's boards and its custom field definitions.
+
+    `project` and `board` are slug or id; board defaults to the project's first board.
+    Task `fields` hold custom field values keyed by field key.
+    """
+    async with SessionLocal() as db:
+        view = await boards.board_view(db, project, board)
+        return {
+            "project": _dump(schemas.ProjectOut, view["project"]),
+            "boards": [_dump(schemas.BoardOut, b) for b in view["boards"]],
+            "board": _dump(schemas.BoardOut, view["board"]),
+            "fields": [_dump(schemas.FieldOut, f) for f in view["fields"]],
+            "columns": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "color": c.color,
+                    "is_done": c.is_done,
+                    "wip_limit": c.wip_limit,
+                    "tasks": [_task(t) for t in c.tasks],
+                }
+                for c in view["columns"]
+            ],
+        }
+
+
+@tool
+async def create_project(name: str, description: str = "") -> dict:
+    """Create a project with one board ("Board") and the default columns."""
+    async with SessionLocal() as db:
+        proj = await projects.create_project(
+            db, schemas.ProjectCreate(name=name, description=description), ACTOR
+        )
+        return _dump(schemas.ProjectOut, proj)
+
+
+@tool
+async def update_project(
+    project: str,
+    name: str | None = None,
+    description: str | None = None,
+    color: str | None = None,
+    priority_colors: dict[Priority, str] | None = None,
+) -> dict:
+    """Change a project's name, description, accent colour (#rrggbb) or priority colours."""
+    settings = {"priority_colors": priority_colors} if priority_colors else None
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, project)
+        data = schemas.ProjectUpdate(
+            **_given(name=name, description=description, color=color, settings=settings)
+        )
+        return _dump(schemas.ProjectOut, await projects.update_project(db, proj.id, data, ACTOR))
+
+
+@tool
+async def list_boards(project: str) -> list[dict]:
+    """List a project's boards in order."""
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, project)
+        return [_dump(schemas.BoardOut, b) for b in await boards.list_boards(db, proj.id)]
+
+
+@tool
+async def create_board(
+    project: str, name: str, copy_columns_from: str | None = None, color: str | None = None
+) -> dict:
+    """Add a board to a project. It gets the default columns, or a copy of another board's."""
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, project)
+        source_id = None
+        if copy_columns_from:
+            source_id = (await boards.get_board_row(db, proj.id, copy_columns_from)).id
+        board = await boards.create_board(
+            db,
+            proj.id,
+            schemas.BoardCreate(name=name, color=color, copy_columns_from=source_id),
+            ACTOR,
+        )
+        return _dump(schemas.BoardOut, board)
+
+
+@tool
+async def add_column(
+    project: str,
+    name: str,
+    board: str | None = None,
+    color: str | None = None,
+    wip_limit: int | None = None,
+    is_done: bool = False,
+) -> dict:
+    """Add a column at the end of a board."""
+    async with SessionLocal() as db:
+        _, brd = await _board(db, project, board)
+        data = schemas.ColumnCreate(name=name, color=color, wip_limit=wip_limit, is_done=is_done)
+        return _dump(schemas.ColumnOut, await boards.add_column(db, brd.id, data, ACTOR))
+
+
+@tool
+async def update_column(
+    project: str,
+    column: str,
+    board: str | None = None,
+    name: str | None = None,
+    color: str | None = None,
+    wip_limit: int | None = None,
+    is_done: bool | None = None,
+) -> dict:
+    """Rename or restyle a column (found by name or id). Only the values you pass change."""
+    async with SessionLocal() as db:
+        _, brd = await _board(db, project, board)
+        col = await boards.resolve_column(db, brd.id, column)
+        data = schemas.ColumnUpdate(
+            **_given(name=name, color=color, wip_limit=wip_limit, is_done=is_done)
+        )
+        return _dump(schemas.ColumnOut, await boards.update_column(db, col.id, data, ACTOR))
+
+
+@tool
+async def define_field(
+    project: str,
+    label: str,
+    type: FieldType,
+    options: list[str] | None = None,
+    show_on_card: bool = False,
+) -> dict:
+    """Define a custom task field for a project (shared by all its boards).
+
+    type: text | number | select | date | checkbox | url. `options` are required for select.
+    The field key (used in task `fields`) is derived from the label, e.g. "Skill" -> "skill".
+    """
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, project)
+        data = schemas.FieldCreate(
+            label=label,
+            type=type,
+            options=[schemas.FieldOption(value=o) for o in options or []],
+            show_on_card=show_on_card,
+        )
+        return _dump(schemas.FieldOut, await fields.create_field(db, proj.id, data, ACTOR))
+
+
+@tool
+async def set_tag_color(project: str, tag: str, color: str) -> dict:
+    """Give a tag a colour (#rrggbb) within a project."""
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, project)
+        return await tags.set_color(db, proj.id, tag, schemas.TagColorIn(color=color), ACTOR)
+
+
+# --- Tasks -------------------------------------------------------------------
+@tool
+async def search_tasks(
+    query: str | None = None,
+    project: str | None = None,
+    board: str | None = None,
+    tag: str | None = None,
+    column: str | None = None,
+    priority: Priority | None = None,
+    fields: dict | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """Search tasks by text, tag, priority or custom field values (exact match).
+
+    `board` and `column` require `project`. `fields` e.g. {"skill": "fastapi"}.
+    """
+    async with SessionLocal() as db:
+        project_id = await _project_id(db, project)
+        if (board or column) and project_id is None:
+            raise ValueError("`board` and `column` require `project`")
+        board_id = column_id = None
+        if board or column:
+            brd = await boards.get_board_row(db, project_id, board)
+            board_id = brd.id if board else None
+            if column:
+                column_id = (await boards.resolve_column(db, brd.id, column)).id
+        rows = await tasks.search_tasks(
+            db,
+            project_id,
+            column_id,
+            tag,
+            query,
+            limit,
+            board_id=board_id,
+            priority=priority.value if priority else None,
+            field_values=fields,
+        )
+        return [_task(t) for t in rows]
+
+
+@tool
+async def create_task(
+    project: str,
+    title: str,
+    description: str = "",
+    output: str = "",
+    board: str | None = None,
+    column: str | None = None,
+    priority: Priority = Priority.medium,
+    tags: list[str] | None = None,
+    fields: dict | None = None,
+) -> dict:
+    """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    `description` says what to do; `output` is the result once it is done (markdown).
+
+    `fields` sets custom field values by key, e.g. {"skill": "fastapi"} (see get_board).
+    """
+    async with SessionLocal() as db:
+        proj, brd = await _board(db, project, board)
+        col = await boards.resolve_column(db, brd.id, column)
+        task = await tasks.create_task(
+            db,
+            schemas.TaskCreate(
+                project_id=proj.id,
+                board_id=brd.id,
+                column_id=col.id,
+                title=title,
+                description=description,
+                output=output,
+                priority=priority,
+                tags=tags or [],
+                fields=fields or {},
+                source=Source.mcp,
+            ),
+            ACTOR,
+        )
+        return _task(task)
+
+
+@tool
+async def update_task(
+    task_id: int,
+    title: str | None = None,
+    description: str | None = None,
+    output: str | None = None,
+    priority: Priority | None = None,
+    tags: list[str] | None = None,
+    fields: dict | None = None,
+) -> dict:
+    """Update a task. Only values you pass change; tags replaces the list.
+
+    Write the result of the work into `output` (markdown) when finishing a task.
+
+    `fields` is merged into the custom field values; a null value clears that field.
+    """
+    data = schemas.TaskUpdate(
+        **_given(
+            title=title,
+            description=description,
+            output=output,
+            priority=priority,
+            tags=tags,
+            fields=fields,
+        )
+    )
+    async with SessionLocal() as db:
+        return _task(await tasks.update_task(db, task_id, data, ACTOR))
+
+
+@tool
+async def get_task(task_id: int) -> dict:
+    """One task in full, including its output and its links to other tasks.
+
+    Each link is described from this task's point of view, e.g. kind "blocked_by" with label
+    "is blocked by" and the other task's title, board and column.
+    """
+    async with SessionLocal() as db:
+        task = await tasks.get_task_annotated(db, task_id)
+        found = await links.list_links(db, task_id)
+        return {**_task(task), "links": [link.model_dump(mode="json") for link in found]}
+
+
+@tool
+async def link_tasks(task_id: int, other_task_id: int, kind: LinkKind) -> dict:
+    """Link two tasks of the same project. `kind` is how task_id relates to other_task_id.
+
+    kind: relates_to, blocks, blocked_by, causes, caused_by, duplicates, duplicated_by,
+    follows_up, followed_up_by. Linking once is enough: the other task shows the inverse
+    ("blocks" on A reads "is blocked by" on B).
+    """
+    async with SessionLocal() as db:
+        data = schemas.LinkCreate(other_id=other_task_id, kind=kind)
+        return (await links.add_link(db, task_id, data, ACTOR)).model_dump(mode="json")
+
+
+@tool
+async def unlink_tasks(task_id: int, other_task_id: int, kind: LinkKind | None = None) -> dict:
+    """Remove the link(s) between two tasks; pass `kind` to remove only that one."""
+    async with SessionLocal() as db:
+        removed = await links.remove_between(db, task_id, other_task_id, kind, ACTOR)
+        return {"removed": removed}
+
+
+@tool
+async def move_task(
+    task_id: int, column: str, board: str | None = None, position: str = "bottom"
+) -> dict:
+    """Move a task to a column (by name or id), optionally on another board of its project.
+
+    `board` defaults to the task's current board. `position` is 'top' or 'bottom'.
+    """
+    if position not in ("top", "bottom"):
+        raise ValueError("position must be 'top' or 'bottom'")
+    async with SessionLocal() as db:
+        task = await tasks.get_task(db, task_id)
+        board_ref = board
+        if board_ref is None:
+            board_ref = (await db.get(Column, task.column_id)).board_id
+        brd = await boards.get_board_row(db, task.project_id, board_ref)
+        col = await boards.resolve_column(db, brd.id, column)
+        first = None
+        if position == "top":
+            others = await tasks.search_tasks(db, column_id=col.id, limit=2)
+            first = next((t.id for t in others if t.id != task_id), None)
+        moved = await tasks.move_task(
+            db, task_id, schemas.TaskMove(column_id=col.id, before_id=first), ACTOR
+        )
+        return _task(moved)
+
+
+# --- Ideas -------------------------------------------------------------------
+@tool
+async def add_idea(
+    project: str,
+    title: str,
+    body: str = "",
+    problem: str = "",
+    outcome: str = "",
+    impact: int | None = None,
+    effort: int | None = None,
+    links: list[str] | None = None,
+    tags: list[str] | None = None,
+) -> dict:
+    """Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high)."""
+    async with SessionLocal() as db:
+        project_id = await _project_id(db, project)
+        data = schemas.IdeaCreate(
+            project_id=project_id,
+            title=title,
+            body=body,
+            problem=problem,
+            outcome=outcome,
+            impact=impact,
+            effort=effort,
+            links=links or [],
+            tags=tags or [],
+        )
+        return _dump(schemas.IdeaOut, await ideas.create_idea(db, data, ACTOR))
+
+
+@tool
+async def update_idea(
+    idea_id: int,
+    title: str | None = None,
+    body: str | None = None,
+    problem: str | None = None,
+    outcome: str | None = None,
+    impact: int | None = None,
+    effort: int | None = None,
+    links: list[str] | None = None,
+    tags: list[str] | None = None,
+    status: IdeaStatus | None = None,
+) -> dict:
+    """Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change."""
+    data = schemas.IdeaUpdate(
+        **_given(
+            title=title,
+            body=body,
+            problem=problem,
+            outcome=outcome,
+            impact=impact,
+            effort=effort,
+            links=links,
+            tags=tags,
+            status=status,
+        )
+    )
+    async with SessionLocal() as db:
+        return _dump(schemas.IdeaOut, await ideas.update_idea(db, idea_id, data, ACTOR))
+
+
+@tool
+async def list_ideas(
+    project: str | None = None,
+    status: str | None = None,
+    tag: str | None = None,
+    sort: str = "newest",
+) -> list[dict]:
+    """List ideas. status: new | exploring | promoted | discarded | open (new + exploring).
+
+    sort: newest | impact | effort | quick_wins (high impact for low effort first).
+    """
+    async with SessionLocal() as db:
+        project_id = await _project_id(db, project)
+        rows = await ideas.list_ideas(db, project_id, status, tag, sort)
+        return [i.model_dump(mode="json") for i in rows]
+
+
+@tool
+async def promote_idea(
+    idea_id: int,
+    board: str | None = None,
+    column: str | None = None,
+    titles: list[str] | None = None,
+) -> list[dict]:
+    """Turn an idea into tasks on a board of its project; returns the created tasks.
+
+    Without `titles` the idea becomes one task carrying its problem/outcome/notes. With `titles`
+    it is split into one task per title. `board` defaults to the first board, `column` to its first.
+    """
+    async with SessionLocal() as db:
+        idea = await ideas.get_idea(db, idea_id)
+        brd = await boards.get_board_row(db, idea.project_id, board)
+        col = await boards.resolve_column(db, brd.id, column)
+        data = schemas.IdeaPromote(board_id=brd.id, column_id=col.id, titles=titles)
+        _, created = await ideas.promote_idea(db, idea_id, data, ACTOR)
+        return [_task(t) for t in created]
+
+
+# --- Claude sessions ---------------------------------------------------------
+@tool
+async def start_session(
+    external_session_id: str,
+    project: str | None = None,
+    title: str = "",
+    cwd: str | None = None,
+    git_branch: str | None = None,
+    model: str | None = None,
+) -> dict:
+    """Register (or resume) the current Claude session. Idempotent on `external_session_id`."""
+    async with SessionLocal() as db:
+        project_id = await _project_id(db, project)
+        row = await sessions.start_session(
+            db,
+            schemas.SessionStart(
+                external_session_id=external_session_id,
+                project_id=project_id,
+                title=title,
+                cwd=cwd,
+                git_branch=git_branch,
+                model=model,
+            ),
+            ACTOR,
+        )
+        return _dump(schemas.SessionOut, row)
+
+
+@tool
+async def log_session_note(session: str, text: str) -> dict:
+    """Append a timestamped markdown note (decision, finding, blocker) to a session."""
+    async with SessionLocal() as db:
+        row = await sessions.add_note(db, session, schemas.SessionNote(text=text), ACTOR)
+        return _dump(schemas.SessionOut, row)
+
+
+@tool
+async def link_task_to_session(
+    session: str, task_id: int, relation: SessionRelation = SessionRelation.worked_on
+) -> dict:
+    """Link a task to a session as created | worked_on | completed."""
+    async with SessionLocal() as db:
+        await sessions.link_task(
+            db, session, schemas.SessionLink(task_id=task_id, relation=relation), ACTOR
+        )
+        return (await sessions.detail(db, session)).model_dump(mode="json")
+
+
+@tool
+async def end_session(session: str, summary: str = "") -> dict:
+    """Close a session with a markdown summary of what was done and what is left."""
+    async with SessionLocal() as db:
+        await sessions.end_session(db, session, schemas.SessionEnd(summary=summary), ACTOR)
+        return (await sessions.detail(db, session)).model_dump(mode="json")
+
+
+# --- Resources & prompts -----------------------------------------------------
+@mcp.resource("board://{project}", mime_type="application/json")
+async def board_resource(project: str) -> str:
+    """Snapshot of a project's first board (slug or id) as JSON."""
+    return json.dumps(await get_board(project))
+
+
+@mcp.resource("board://{project}/{board}", mime_type="application/json")
+async def project_board_resource(project: str, board: str) -> str:
+    """Snapshot of one board of a project as JSON."""
+    return json.dumps(await get_board(project, board))
+
+
+@mcp.prompt()
+def plan_next_steps(project: str) -> str:
+    """Ask Claude to review a project's board and propose what to work on next."""
+    return (
+        f"Call get_board for project '{project}'. Summarise what is In Progress and blocked, "
+        "then propose the 3 most valuable next tasks (reuse existing ones; only create_task for "
+        "genuinely missing work). Ask before moving or creating anything."
+    )
+
+
+# --- ASGI app ----------------------------------------------------------------
+class BearerAuth:
+    """Reject MCP HTTP requests that lack the tracker bearer token."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = dict(scope["headers"])
+            auth = headers.get(b"authorization", b"").decode()
+            if not _valid(auth.removeprefix("Bearer ").strip() or None):
+                body = b'{"detail":"invalid or missing token"}'
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 401,
+                        "headers": [
+                            (b"content-type", b"application/json"),
+                            (b"content-length", str(len(body)).encode()),
+                        ],
+                    }
+                )
+                await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)
+
+
+def build_app():
+    """Starlette app serving the MCP endpoint at /mcp, behind bearer auth."""
+    return BearerAuth(mcp.streamable_http_app(streamable_http_path="/mcp", stateless_http=True))
