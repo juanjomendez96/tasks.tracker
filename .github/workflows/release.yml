@@ -1,0 +1,73 @@
+name: Release
+
+# On every push to main, work out the next version from Conventional Commits since the last tag:
+#   fix: -> patch, feat: -> minor, feat!: (or BREAKING CHANGE footer) -> major.
+# If a release is due: bump the backend and frontend versions, update CHANGELOG.md, commit,
+# create the vX.Y.Z tag and a GitHub release.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # The release commit itself must not trigger another release.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release)') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate before releasing
+        run: python -m unittest discover -s tests
+
+      - name: Compute next version
+        id: version
+        run: python scripts/next_version.py
+
+      - name: Update CHANGELOG.md and release notes
+        if: steps.version.outputs.bump != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          python scripts/changelog.py --version "$VERSION" --previous "$PREVIOUS" \
+            --repo "$GITHUB_REPOSITORY" --notes-out "$RUNNER_TEMP/release-notes.md"
+
+      - name: Bump versions, commit and tag
+        if: steps.version.outputs.bump != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # Backend and frontend share one version, so both get the new number.
+          python scripts/set_version.py "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/pyproject.toml frontend/package.json frontend/package-lock.json CHANGELOG.md
+          git commit -m "chore(release): $TAG"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin HEAD:main "$TAG"
+
+      - name: Create GitHub release
+        if: steps.version.outputs.bump != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+
+      - name: Nothing to release
+        if: steps.version.outputs.bump == ''
+        run: |
+          echo "No fix/feat commits since ${{ steps.version.outputs.previous }}, so no release."

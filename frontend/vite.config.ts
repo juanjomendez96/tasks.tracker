@@ -1,0 +1,14 @@
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+// In dev the browser talks to Vite, which proxies /api to the api container (no CORS needed).
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  server: {
+    port: 5173,
+    proxy: { "/api": { target: process.env.API_URL ?? "http://api:8000", changeOrigin: true } },
+  },
+});

@@ -1,0 +1,54 @@
+import { FolderPlus } from "lucide-react";
+import { useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Board } from "@/features/board/Board";
+import { Ideas } from "@/features/ideas/Ideas";
+import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
+import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
+import { Sidebar } from "@/features/projects/Sidebar";
+import { Sessions } from "@/features/sessions/Sessions";
+import { Settings } from "@/features/settings/Settings";
+import { useProjects } from "@/lib/queries";
+import { useLiveUpdates } from "@/lib/sse";
+
+function Home() {
+  const { data: projects } = useProjects();
+  const [creating, setCreating] = useState(false);
+  if (!projects) return null;
+  if (projects[0]) return <Navigate to={`/p/${projects[0].slug}`} replace />;
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
+      <FolderPlus size={32} className="text-ink-soft" />
+      <h1 className="text-2xl font-bold">No projects yet</h1>
+      <p className="text-ink-soft">
+        A project groups the boards, tasks and ideas for one thing you are working on. Create your first
+        one to start tracking.
+      </p>
+      <Button onClick={() => setCreating(true)}>Create a project</Button>
+      <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
+    </div>
+  );
+}
+
+export default function App() {
+  useLiveUpdates();
+  return (
+    <div className="flex h-full">
+      <Sidebar />
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/p/:slug" element={<ProjectLayout />}>
+            <Route index element={<ProjectIndex />} />
+            <Route path="b/:board" element={<Board />} />
+            <Route path="ideas" element={<Ideas />} />
+            <Route path="settings" element={<Settings />} />
+          </Route>
+          <Route path="/ideas" element={<Ideas />} />
+          <Route path="/sessions" element={<Sessions />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}

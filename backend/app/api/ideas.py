@@ -1,0 +1,49 @@
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import schemas
+from app.db import get_session
+from app.services import ideas as svc
+
+router = APIRouter(prefix="/ideas", tags=["ideas"])
+DB = Depends(get_session)
+
+
+@router.get("", response_model=list[schemas.IdeaOut])
+async def list_ideas(
+    project: int | None = None,
+    status: str | None = None,
+    tag: str | None = None,
+    sort: str = "newest",
+    db: AsyncSession = DB,
+):
+    """status: new | exploring | promoted | discarded | open (new + exploring)."""
+    return await svc.list_ideas(db, project, status, tag, sort)
+
+
+@router.post("", response_model=schemas.IdeaOut, status_code=201)
+async def create_idea(data: schemas.IdeaCreate, db: AsyncSession = DB):
+    return await svc.create_idea(db, data)
+
+
+@router.get("/{idea_id}", response_model=schemas.IdeaDetail)
+async def get_idea(idea_id: int, db: AsyncSession = DB):
+    return await svc.idea_detail(db, idea_id)
+
+
+@router.patch("/{idea_id}", response_model=schemas.IdeaOut)
+async def update_idea(idea_id: int, data: schemas.IdeaUpdate, db: AsyncSession = DB):
+    return await svc.update_idea(db, idea_id, data)
+
+
+@router.delete("/{idea_id}", status_code=204)
+async def delete_idea(idea_id: int, db: AsyncSession = DB):
+    await svc.delete_idea(db, idea_id)
+    return Response(status_code=204)
+
+
+@router.post("/{idea_id}/promote", response_model=list[schemas.TaskOut])
+async def promote_idea(idea_id: int, data: schemas.IdeaPromote, db: AsyncSession = DB):
+    """One task, or one per entry in `titles`, on a board of the idea's project."""
+    _, created = await svc.promote_idea(db, idea_id, data)
+    return created

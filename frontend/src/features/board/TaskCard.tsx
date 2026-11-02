@@ -1,0 +1,137 @@
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Ban, CalendarDays, Check, FileText, GitPullRequest, Link2, Sparkles } from "lucide-react";
+import type { FieldDef, FieldValue, Task } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { useBoardContext } from "./context";
+
+const PRIORITY_DOT: Record<Task["priority"], string> = {
+  low: "bg-[var(--prio-low)]",
+  medium: "bg-[var(--prio-medium)]",
+  high: "bg-[var(--prio-high)]",
+  urgent: "bg-[var(--prio-urgent)]",
+};
+
+export function TagChip({ name, color }: { name: string; color: string | null | undefined }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-soft">
+      {color && <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />}
+      {name}
+    </span>
+  );
+}
+
+function FieldChip({ def, value }: { def: FieldDef; value: FieldValue }) {
+  if (def.type === "checkbox")
+    return value ? (
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-soft">
+        <Check size={10} /> {def.label}
+      </span>
+    ) : null;
+  const color = def.type === "select" ? def.options.find((o) => o.value === value)?.color : null;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-soft">
+      {color && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+      <span className="truncate">
+        {def.type === "select" ? String(value) : `${def.label}: ${String(value)}`}
+      </span>
+    </span>
+  );
+}
+
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+export function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
+  const { fields, tagColors } = useBoardContext();
+  const shown = fields.filter((f) => f.show_on_card && task.fields[f.key] !== undefined);
+  const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
+  return (
+    <div
+      className={cn(
+        "rounded-chip border bg-surface text-left shadow-[0_1px_0_var(--line)]",
+        "px-[var(--card-pad-x)] py-[var(--card-pad-y)]",
+        task.source === "mcp" ? "border-claude/40" : "border-line",
+        dragging && "rotate-1 shadow-lg",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <span
+          title={`${task.priority} priority`}
+          className={cn("mt-[0.4rem] h-2 w-2 shrink-0 rounded-full", PRIORITY_DOT[task.priority])}
+        />
+        <p className="min-w-0 flex-1 leading-snug break-words">{task.title}</p>
+        {task.source === "mcp" && (
+          <span title="Created by Claude" className="mt-0.5 text-claude">
+            <Sparkles size={13} aria-label="Created by Claude" />
+          </span>
+        )}
+      </div>
+      {(
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-4">
+          <span title="Task key" className="font-mono text-[11px] text-ink-soft">
+            {task.key}
+          </span>
+          {task.blocked && (
+            <span
+              title="Blocked by a task that is not done yet"
+              className="inline-flex items-center gap-1 rounded-full bg-prio-urgent/15 px-1.5 text-[11px] font-semibold text-prio-urgent"
+            >
+              <Ban size={10} /> Blocked
+            </span>
+          )}
+          {task.due_date && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px]",
+                overdue ? "font-semibold text-prio-urgent" : "text-ink-soft",
+              )}
+            >
+              <CalendarDays size={11} /> {shortDate(task.due_date)}
+            </span>
+          )}
+          {task.tags.map((tag) => (
+            <TagChip key={tag} name={tag} color={tagColors[tag]} />
+          ))}
+          {shown.map((def) => (
+            <FieldChip key={def.key} def={def} value={task.fields[def.key]} />
+          ))}
+          {task.pull_requests.length > 0 && (
+            <span title={`${task.pull_requests.length} pull request(s)`} className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft">
+              <GitPullRequest size={11} /> {task.pull_requests.length}
+            </span>
+          )}
+          {task.link_count > 0 && (
+            <span title={`Linked to ${task.link_count} task(s)`} className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft">
+              <Link2 size={11} /> {task.link_count}
+            </span>
+          )}
+          {task.output.trim().length > 0 && (
+            <span title="Has output" className="inline-flex items-center text-ink-soft">
+              <FileText size={11} aria-label="Has output" />
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: `task-${task.id}`,
+    data: { type: "task", task },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-30")}
+      onClick={() => onOpen(task)}
+      {...attributes}
+      {...listeners}
+    >
+      <CardBody task={task} />
+    </div>
+  );
+}

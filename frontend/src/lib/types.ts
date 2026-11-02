@@ -1,0 +1,201 @@
+export type Priority = "low" | "medium" | "high" | "urgent";
+export type Source = "ui" | "mcp" | "api";
+export type FieldType = "text" | "number" | "select" | "date" | "checkbox" | "url";
+export type FieldValue = string | number | boolean;
+
+export interface ProjectSettings {
+  priority_colors: Partial<Record<Priority, string>>;
+}
+
+export interface Project {
+  id: number;
+  slug: string;
+  key: string; // prefix of task keys: TT in TT-001
+  name: string;
+  description: string;
+  color: string;
+  icon: string;
+  archived: boolean;
+  settings: ProjectSettings;
+}
+
+export interface Board {
+  id: number;
+  project_id: number;
+  name: string;
+  slug: string;
+  position: number;
+  color: string | null;
+}
+
+export interface FieldOption {
+  value: string;
+  color: string | null;
+}
+
+export interface FieldDef {
+  id: number;
+  project_id: number;
+  key: string;
+  label: string;
+  type: FieldType;
+  options: FieldOption[];
+  position: number;
+  show_on_card: boolean;
+}
+
+export interface TagInfo {
+  name: string;
+  color: string | null;
+  count: number;
+}
+
+export interface Task {
+  id: number;
+  number: number;
+  key: string; // TT-001
+  project_id: number;
+  column_id: number;
+  title: string;
+  description: string;
+  output: string;
+  pull_requests: string[];
+  priority: Priority;
+  tags: string[];
+  position: number;
+  due_date: string | null;
+  source: Source;
+  fields: Record<string, FieldValue>;
+  idea_id: number | null;
+  link_count: number;
+  blocked: boolean; // an unfinished task blocks this one
+  created_at: string;
+  updated_at: string;
+}
+
+/** A link as seen from one task; the server stores each relationship once. */
+export type LinkKind =
+  | "relates_to"
+  | "blocks"
+  | "blocked_by"
+  | "causes"
+  | "caused_by"
+  | "duplicates"
+  | "duplicated_by"
+  | "follows_up"
+  | "followed_up_by";
+
+export interface TaskRef {
+  id: number;
+  key: string;
+  title: string;
+  column_name: string;
+  board_name: string;
+  board_slug: string;
+  is_done: boolean;
+}
+
+export interface Activity {
+  id: number;
+  action: string;
+  actor: string; // "user" or "claude"
+  summary: string; // e.g. "Moved from Todo to Done"
+  created_at: string;
+}
+
+export interface TaskLink {
+  id: number;
+  kind: LinkKind;
+  label: string; // e.g. "is blocked by"
+  other: TaskRef;
+}
+
+export interface Column {
+  id: number;
+  board_id: number;
+  name: string;
+  position: number;
+  wip_limit: number | null;
+  is_done: boolean;
+  color: string | null;
+  tasks: Task[];
+}
+
+/** Filters that can be applied to a board and saved as a view. */
+export interface Filters {
+  q?: string;
+  priority?: Priority[];
+  tags?: string[];
+  source?: "claude" | "me";
+  due?: "overdue" | "week" | "none";
+  /** select fields: any of the listed values; checkbox fields: "true"/"false". */
+  fields?: Record<string, string[]>;
+}
+
+export interface SavedView {
+  id: number;
+  board_id: number;
+  name: string;
+  filters: Filters;
+  position: number;
+}
+
+export interface BoardView {
+  project: Project;
+  boards: Board[];
+  board: Board;
+  columns: Column[];
+  views: SavedView[];
+  fields: FieldDef[];
+  tags: TagInfo[];
+}
+
+export type IdeaStatus = "new" | "exploring" | "promoted" | "discarded";
+
+export interface Idea {
+  id: number;
+  project_id: number;
+  title: string;
+  body: string;
+  problem: string;
+  outcome: string;
+  impact: number | null;
+  effort: number | null;
+  links: string[];
+  tags: string[];
+  status: IdeaStatus;
+  created_at: string;
+  task_count: number;
+}
+
+export interface IdeaTaskRef {
+  id: number;
+  title: string;
+  board_slug: string;
+  board_name: string;
+  column_name: string;
+}
+
+export interface IdeaDetail extends Idea {
+  tasks: IdeaTaskRef[];
+}
+
+export type IdeaSort = "newest" | "impact" | "effort" | "quick_wins";
+
+export interface ClaudeSession {
+  id: number;
+  external_session_id: string;
+  project_id: number | null;
+  title: string;
+  summary: string;
+  notes: { at: string; text: string }[];
+  cwd: string | null;
+  git_branch: string | null;
+  model: string | null;
+  started_at: string;
+  ended_at: string | null;
+}
+
+export interface SessionDetail extends ClaudeSession {
+  tasks: { task_id: number; title: string; relation: string }[];
+}

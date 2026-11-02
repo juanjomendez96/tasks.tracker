@@ -1,0 +1,84 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+import type { BoardView, IdeaSort } from "./types";
+
+export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
+export const useAllBoards = () => useQuery({ queryKey: ["boards"], queryFn: api.allBoards });
+export const useBoardView = (project: string, board: string) =>
+  useQuery({
+    queryKey: ["board", project, board],
+    queryFn: () => api.boardView(project, board),
+    enabled: !!project && !!board,
+  });
+export const useIdeas = (p: { project?: number; status?: string; tag?: string; sort?: IdeaSort }) =>
+  useQuery({ queryKey: ["ideas", p], queryFn: () => api.ideas(p) });
+export const useIdea = (id: number | null) =>
+  useQuery({ queryKey: ["idea", id], queryFn: () => api.idea(id as number), enabled: id !== null });
+export const useSessions = () => useQuery({ queryKey: ["sessions"], queryFn: api.sessions });
+export const useSession = (id: number | null) =>
+  useQuery({
+    queryKey: ["session", id],
+    queryFn: () => api.session(id as number),
+    enabled: id !== null,
+  });
+
+export const useTaskActivity = (id: number) =>
+  useQuery({ queryKey: ["activity", id], queryFn: () => api.taskActivity(id) });
+
+export const useTaskLinks = (id: number) =>
+  useQuery({ queryKey: ["links", id], queryFn: () => api.taskLinks(id) });
+/** Tasks of a project matching a title fragment, for the link picker. */
+export const useTaskRefs = (projectId: number, q: string, exclude: number) =>
+  useQuery({
+    queryKey: ["taskrefs", projectId, q, exclude],
+    queryFn: () => api.taskRefs(projectId, q, exclude),
+    placeholderData: keepPreviousData,
+  });
+
+/** Move with an optimistic cache update so the card lands instantly; the server result wins. */
+export function useMoveTask(project: string, board: string) {
+  const qc = useQueryClient();
+  const key = ["board", project, board];
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: number; column_id: number; after_id?: number; before_id?: number }) =>
+      api.moveTask(id, data),
+    onMutate: async ({ id, column_id, after_id, before_id }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<BoardView>(key);
+      if (previous) {
+        const task = previous.columns.flatMap((c) => c.tasks).find((t) => t.id === id);
+        if (task) {
+          const columns = previous.columns.map((c) => ({
+            ...c,
+            tasks: c.tasks.filter((t) => t.id !== id),
+          }));
+          const target = columns.find((c) => c.id === column_id);
+          if (target) {
+            const at = after_id
+              ? target.tasks.findIndex((t) => t.id === after_id) + 1
+              : before_id
+                ? target.tasks.findIndex((t) => t.id === before_id)
+                : target.tasks.length;
+            target.tasks.splice(Math.max(at, 0), 0, { ...task, column_id });
+          }
+          qc.setQueryData<BoardView>(key, { ...previous, columns });
+        }
+      }
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["board"] }),
+  });
+}
+
+/** A mutation that refetches the given query-key prefixes when it succeeds. */
+export function useInvalidating<TArgs, TResult>(
+  fn: (args: TArgs) => Promise<TResult>,
+  keys: string[],
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}

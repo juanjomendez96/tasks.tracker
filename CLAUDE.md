@@ -1,0 +1,49 @@
+# Tasks Tracker
+
+Personal agentic Kanban: projects → boards → columns → tasks, plus ideas and Claude session logs. Claude reads/writes the board through an MCP server (`/mcp`); the UI shows changes live via SSE. Everything runs in Docker.
+
+## Stack
+- `backend/`: FastAPI, async SQLAlchemy 2 + asyncpg, Alembic, PostgreSQL 17, `mcp` SDK (`MCPServer`). Managed with uv.
+- `frontend/`: React 19 + Vite + TS + Tailwind v4, TanStack Query, dnd-kit, Radix. Hand-written shadcn-style components in `src/components/ui`. All design tokens live in `src/theme.css`. TypeScript 7: no `baseUrl` (use relative `paths`).
+- Live updates: services publish SSE events; `src/lib/sse.ts` invalidates TanStack queries. Dev UI proxies `/api` to the api container via Vite.
+- `mcp` SDK is 2.x: use `MCPServer` (not FastMCP) and raise `ToolError` (see `tool` decorator in `mcp_server.py`) or Claude only sees a generic error.
+- `.agents/skills` + `make skills-sync`: skill management, unrelated to the app.
+
+## Data model
+- A **project** has several **boards**; a board has **columns** and **saved views** (filter tabs); tasks live in columns. `Task.project_id` is kept (denormalised) so project-wide search, fields and cross-board moves need no join.
+- Project-wide: custom **field definitions** (values in `Task.fields` JSONB, validated by `services/fields.py`), **tag colours** (`Tag`; tasks keep plain `text[]` tags), accent colour and priority colours (`Project.settings`).
+- Every task has a **key** like `TT-001`: `Project.key` (derived from the name, editable in settings, unique) plus `Task.number`, a per-project counter (`Project.task_counter`, handed out atomically in `create_task`, never reused after a delete). The key is computed (`Task.key`, via the always-joined `Task.project`), so renaming a key renames every task. Boards play no part in it. REST paths still use the numeric `id`; MCP tools and the search box also accept keys (`tasks.resolve_id`, `tasks.key_condition`).
+- Tasks also carry `output` (markdown result), `pull_requests` (list of http(s) URLs; `add_pull_request` appends, `update_task` replaces) and typed **links** (`TaskLink`, `services/links.py`). A relationship is stored once as `source -> target` with a canonical type; the API speaks in perspective kinds (`blocked_by`, `caused_by`, ...) that map to it. Links stay within one project, never to the task itself, and `relates_to` is symmetric (one row per pair). `Task.link_count` / `Task.blocked` are transient attributes set by `links.annotate()` for board and task responses.
+- A task's **history** is its `ActivityLog` rows read back by `GET /tasks/{id}/activity` (`tasks.list_activity` turns them into sentences). `update_task` records only fields that really changed; a link is recorded on both tasks, each in its own wording. New task events should go through `events.record` with a payload `_summary` knows how to read.
+- The task dialog (`TaskDialog.tsx`) has no edit mode: every element is click-to-edit in place (`Inline.tsx`: `InlineText`, `InlineMarkdown`, `PickBadge`, `InlineAdd`) and each change is one `PATCH` of just that field, which is also what the history records. Left: title, badges (column, priority, due date, blocked, tags), description, output, linked tasks. Right rail: pull requests, custom fields, creator, history. New properties of a task should follow the same click-to-edit pattern.
+- **Ideas** always belong to a project and are promoted onto a board (one task, or several via `titles`); `Task.idea_id` links back. Never reintroduce `promoted_task_id`.
+- Board APIs address boards by slug or id; omitted board means the project's first board.
+
+## Releases
+- Versioning is automatic: PR titles are Conventional Commits (`fix:` patch, `feat:` minor, `feat!:` major; `docs:`, `chore:`, `ci:`, `test:`, `refactor:` do not release) and PRs are squash-merged, so the title decides the bump. Do not use `feat:` in a commit unless a minor release is intended.
+- Never edit `CHANGELOG.md` or the `version` in `backend/pyproject.toml` / `frontend/package.json` by hand; `.github/workflows/release.yml` does it via `scripts/set_version.py`. Mimics the setup in `/Users/juanjomendez/code/claude.skills`.
+- Release tooling tests: `python3 -m unittest discover -s tests` (stdlib only, runs on the host without Docker).
+- `alembic check` runs in CI: a model change needs a migration that matches it (tests build tables from the models, so they will not notice drift).
+
+## Browser tests and evidence
+- `e2e/` is a Playwright package that drives the running stack (`make e2e`; first `make e2e-install`). Tests seed their own project via `seedProject()` in `e2e/helpers.ts` and delete it in `afterAll`; never rely on or modify the user's real projects. Prefer role/label selectors, and `expect.poll` for anything that reads the API right after a click.
+- A UI change needs a test and a screenshot: call `evidence(page, "kebab-name")` at the state worth showing, then `make evidence` attaches the PNGs to the PR as a comment (`scripts/publish_evidence.py`, images pushed to the `pr-evidence` branch). Look at the PNGs yourself (Read tool) before posting; they are the only way to see the UI in a session without a browser tool.
+- The `e2e` job in `ci.yml` does the same on every same-repo PR, so the PR comment stays current with each push.
+
+## Commands
+- `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`)
+- `make migrate`, `make test`, `make fmt`, `make shell-db`
+- New migration: `docker compose run --rm --no-deps -v "$PWD/backend/alembic:/app/alembic" api alembic revision --autogenerate -m "msg"`
+
+## Conventions
+- Business logic lives in `app/services/*`. Routers (`app/api`) and MCP tools (`app/mcp_server.py`) are thin wrappers that call services. Never put logic in routers.
+- Services take an `AsyncSession`, commit, write an `ActivityLog` row and publish an SSE event.
+- Deleting a board or column never drops tasks silently: services raise `Invalid` unless `move_to` is given (boards also accept an explicit `delete_tasks=true`, never combined with `move_to`). Keep it that way, and keep destructive structure changes (delete board/column/field) out of MCP.
+- Custom field values are validated against the project's definitions; unknown keys are an error (typos must not vanish). On task update, `fields` merges and a null value clears a key.
+- Frontend filtering is client-side (`lib/filters.ts`, pure `matches`), state lives in URL search params so a filtered board is linkable; saved views store the same `Filters` object.
+- Colours: project accent and priority colours are applied as CSS variables by `ProjectLayout`; theme presets are `html[data-preset]` blocks in `theme.css` and must define the full token set for light and dark.
+- Task order uses fractional `position` floats; only the moved row is updated.
+- Migrations with data backfills are written by hand (see `0002`), rehearsed on a restored copy of the dev DB, and take a `pg_dump` first.
+- `uvicorn` runs with `--timeout-graceful-shutdown 2`: an open SSE tab otherwise blocks auto-reload forever.
+- Tests run against a real Postgres (the compose `db`), not mocks.
+- Use ruff (line length 100). Do not reintroduce `ORJSONResponse` (deprecated in current FastAPI).

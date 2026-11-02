@@ -1,0 +1,59 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, text
+
+from app import schemas
+from app.api import router as api_router
+from app.config import settings
+from app.db import SessionLocal, engine
+from app.mcp_server import build_app, mcp
+from app.models import Project
+from app.services import projects
+from app.services.errors import Invalid, NotFound
+
+mcp_app = build_app()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Seed a first project so the board is never empty on a fresh install.
+    async with SessionLocal() as db:
+        if await db.scalar(select(Project.id).limit(1)) is None:
+            await projects.create_project(db, schemas.ProjectCreate(name="Inbox"))
+    async with mcp.session_manager.run():  # sub-app lifespans don't run when mounted
+        yield
+    await engine.dispose()
+
+
+app = FastAPI(title="Tasks Tracker", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(NotFound)
+async def not_found_handler(_: Request, exc: NotFound) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=404)
+
+
+@app.exception_handler(Invalid)
+async def invalid_handler(_: Request, exc: Invalid) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=422)
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
+    return {"status": "ok"}
+
+
+app.include_router(api_router)
+app.mount("/", mcp_app)  # serves /mcp; mounted last so API routes win

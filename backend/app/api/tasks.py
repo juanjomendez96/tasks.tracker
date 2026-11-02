@@ -1,0 +1,73 @@
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import schemas
+from app.db import get_session
+from app.services import tasks as svc
+
+router = APIRouter(prefix="/tasks", tags=["tasks"])
+DB = Depends(get_session)
+
+
+@router.get("", response_model=list[schemas.TaskOut])
+async def search_tasks(
+    project: int | None = None,
+    board: int | None = None,
+    column: int | None = None,
+    tag: str | None = None,
+    q: str | None = None,
+    priority: str | None = None,
+    fields: str | None = None,  # JSON object, e.g. {"skill": "fastapi"}
+    limit: int = 100,
+    db: AsyncSession = DB,
+):
+    try:
+        field_values = json.loads(fields) if fields else None
+    except json.JSONDecodeError:
+        raise HTTPException(422, "fields must be a JSON object") from None
+    if field_values is not None and not isinstance(field_values, dict):
+        raise HTTPException(422, "fields must be a JSON object")
+    return await svc.search_tasks(
+        db,
+        project,
+        column,
+        tag,
+        q,
+        limit,
+        board_id=board,
+        priority=priority,
+        field_values=field_values,
+    )
+
+
+@router.post("", response_model=schemas.TaskOut, status_code=201)
+async def create_task(data: schemas.TaskCreate, db: AsyncSession = DB):
+    return await svc.create_task(db, data)
+
+
+@router.get("/{task_id}", response_model=schemas.TaskOut)
+async def get_task(task_id: int, db: AsyncSession = DB):
+    return await svc.get_task_annotated(db, task_id)
+
+
+@router.get("/{task_id}/activity", response_model=list[schemas.ActivityOut])
+async def task_activity(task_id: int, db: AsyncSession = DB):
+    return await svc.list_activity(db, task_id)
+
+
+@router.patch("/{task_id}", response_model=schemas.TaskOut)
+async def update_task(task_id: int, data: schemas.TaskUpdate, db: AsyncSession = DB):
+    return await svc.update_task(db, task_id, data)
+
+
+@router.post("/{task_id}/move", response_model=schemas.TaskOut)
+async def move_task(task_id: int, data: schemas.TaskMove, db: AsyncSession = DB):
+    return await svc.move_task(db, task_id, data)
+
+
+@router.delete("/{task_id}", status_code=204)
+async def delete_task(task_id: int, db: AsyncSession = DB):
+    await svc.delete_task(db, task_id)
+    return Response(status_code=204)
