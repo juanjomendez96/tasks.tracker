@@ -1,4 +1,4 @@
-.PHONY: skills-sync up down logs migrate test fmt shell-db
+.PHONY: skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -30,3 +30,15 @@ fmt:
 
 shell-db:
 	docker compose exec db psql -U tracker tracker
+
+# --- End-to-end tests (Playwright, against the running stack) -----------------------------
+e2e-install:
+	cd e2e && npm ci --no-fund --no-audit && npx playwright install chromium
+
+# Runs the browser tests against http://localhost:5173 and saves screenshots in e2e/evidence.
+e2e:
+	cd e2e && npx playwright test
+
+# Runs the tests, then attaches their screenshots to the current branch's pull request.
+evidence: e2e
+	python3 scripts/publish_evidence.py

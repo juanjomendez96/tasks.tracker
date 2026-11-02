@@ -22,6 +22,11 @@ Personal agentic Kanban: projects → boards → columns → tasks, plus ideas a
 - Release tooling tests: `python3 -m unittest discover -s tests` (stdlib only, runs on the host without Docker).
 - `alembic check` runs in CI: a model change needs a migration that matches it (tests build tables from the models, so they will not notice drift).
 
+## Browser tests and evidence
+- `e2e/` is a Playwright package that drives the running stack (`make e2e`; first `make e2e-install`). Tests seed their own project via `seedProject()` in `e2e/helpers.ts` and delete it in `afterAll`; never rely on or modify the user's real projects. Prefer role/label selectors, and `expect.poll` for anything that reads the API right after a click.
+- A UI change needs a test and a screenshot: call `evidence(page, "kebab-name")` at the state worth showing, then `make evidence` attaches the PNGs to the PR as a comment (`scripts/publish_evidence.py`, images pushed to the `pr-evidence` branch). Look at the PNGs yourself (Read tool) before posting; they are the only way to see the UI in a session without a browser tool.
+- The `e2e` job in `ci.yml` does the same on every same-repo PR, so the PR comment stays current with each push.
+
 ## Commands
 - `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`)
 - `make migrate`, `make test`, `make fmt`, `make shell-db`

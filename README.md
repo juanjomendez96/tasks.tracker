@@ -70,7 +70,7 @@ density, lane width). The UI components in `frontend/src/components/ui` are plai
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | every PR and push to `main` | unit tests for the version logic; backend: ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend: typecheck and build; and a check that the PR title is a Conventional Commit |
+| [`ci.yml`](.github/workflows/ci.yml) | every PR and push to `main` | unit tests for the version logic; backend: ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend: typecheck and build; end-to-end browser tests with Playwright; and a check that the PR title is a Conventional Commit |
 | [`release.yml`](.github/workflows/release.yml) | push to `main` | works out the next version, updates the version in `backend/pyproject.toml` and `frontend/package.json` (and its lockfile), adds the release entry to [`CHANGELOG.md`](CHANGELOG.md), commits `chore(release): vX.Y.Z`, creates the `vX.Y.Z` tag and a GitHub release with the same notes |
 
 Versioning follows Conventional Commits since the last `v*` tag. The highest bump wins:
@@ -91,6 +91,25 @@ that decides the bump. The scripts live in [`scripts/`](scripts) (`next_version.
 
 The release commit is pushed straight to `main` by the workflow, so branch protection on `main` must
 allow GitHub Actions to push.
+
+## Browser tests and PR evidence
+
+[`e2e/`](e2e) holds [Playwright](https://playwright.dev) tests that drive the real UI of the running
+stack (`make up` first). Each test creates its own throwaway project through the API and deletes it
+afterwards, so your data is untouched; a crashed run is cleaned up at the start of the next one.
+
+```bash
+make e2e-install   # once: npm packages and the Chromium build
+make e2e           # run the tests; screenshots land in e2e/evidence/ (git-ignored)
+make evidence      # run them, then attach the screenshots to this branch's PR
+```
+
+A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence` (and the
+`e2e` CI job, on every PR from this repository) runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py):
+it pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
+PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. Set
+`E2E_BASE_URL` / `TRACKER_TOKEN` to point the tests at another instance. The browser runs on the host;
+only the app is in Docker.
 
 ## Develop
 

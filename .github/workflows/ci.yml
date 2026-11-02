@@ -76,6 +76,58 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    # Pushes screenshots to the pr-evidence branch and comments on the PR (same-repo PRs only).
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Start the stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5173/
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-fund --no-audit
+          npx playwright install --with-deps chromium
+      - name: Run the browser tests
+        working-directory: e2e
+        run: npx playwright test
+      - name: Show the screenshots on the pull request
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/publish_evidence.py \
+            --pr ${{ github.event.pull_request.number }} \
+            --sha ${{ github.event.pull_request.head.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/evidence
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose logs --no-color --tail 200
+
   pr-title:
     name: PR title is a Conventional Commit
     if: github.event_name == 'pull_request'
