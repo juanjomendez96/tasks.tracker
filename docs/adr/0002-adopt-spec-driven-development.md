@@ -1,6 +1,6 @@
 # ADR-0002: Adopt spec-driven development for changes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-02
 - **Change:** TT-005
 - **Requirements:** N/A (process decision; it sets how changes are documented, not a software requirement)
