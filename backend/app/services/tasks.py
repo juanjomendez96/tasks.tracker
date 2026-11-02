@@ -1,8 +1,10 @@
-from sqlalchemy import func, select
+import re
+
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, LinkKind, Task
+from app.models import ActivityLog, Board, Column, LinkKind, Project, Task
 from app.services import boards, events, fields, links, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -15,6 +17,31 @@ async def get_task(db: AsyncSession, task_id: int) -> Task:
     if task is None:
         raise NotFound(f"task {task_id} not found")
     return task
+
+
+KEY_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)-0*(\d+)\s*$")
+
+
+def key_condition(text: str):
+    """A SQL condition for "TT-012" typed as text, or None when it is not a task key."""
+    found = KEY_RE.match(text)
+    if not found:
+        return None
+    prefix, number = found.group(1).upper(), int(found.group(2))
+    return (Task.number == number) & Task.project_id.in_(
+        select(Project.id).where(Project.key == prefix)
+    )
+
+
+async def resolve_id(db: AsyncSession, ref: int | str) -> int:
+    """A task's id from its id ("12", 12) or its key ("TT-012", "tt-12")."""
+    if isinstance(ref, int) or str(ref).strip().isdigit():
+        return (await get_task(db, int(ref))).id
+    condition = key_condition(str(ref))
+    task_id = await db.scalar(select(Task.id).where(condition)) if condition is not None else None
+    if task_id is None:
+        raise NotFound(f"no task {ref!r}: use a key like TT-001 or a task id")
+    return task_id
 
 
 async def get_task_annotated(db: AsyncSession, task_id: int) -> Task:
@@ -77,8 +104,18 @@ async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "
     board = await boards.get_board_row(db, project.id, board_ref)
     column = await boards.resolve_column(db, board.id, data.column_id)
     values = fields.validate_values(await fields.list_defs(db, project.id), data.fields)
+    # Hand out the next number atomically, so concurrent creates never share one.
+    number = await db.scalar(
+        update(Project)
+        .where(Project.id == project.id)
+        .values(task_counter=Project.task_counter + 1)
+        .returning(Project.task_counter)
+        .execution_options(synchronize_session=False)
+    )
     task = Task(
+        project=project,
         project_id=project.id,
+        number=number,
         column_id=column.id,
         title=data.title,
         description=data.description,
@@ -178,7 +215,9 @@ async def search_tasks(
         stmt = stmt.where(Task.tags.contains([tag]))
     if q:
         vector = func.to_tsvector("simple", Task.title + " " + Task.description + " " + Task.output)
-        stmt = stmt.where(vector.op("@@")(func.websearch_to_tsquery("simple", q)))
+        match = vector.op("@@")(func.websearch_to_tsquery("simple", q))
+        by_key = key_condition(q)
+        stmt = stmt.where(match if by_key is None else or_(match, by_key))
     found = list((await db.scalars(stmt)).all())
     await links.annotate(db, found)
     return found

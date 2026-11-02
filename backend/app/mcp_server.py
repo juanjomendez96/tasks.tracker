@@ -318,7 +318,7 @@ async def create_task(
 
 @tool
 async def update_task(
-    task_id: int,
+    task_id: int | str,
     title: str | None = None,
     description: str | None = None,
     output: str | None = None,
@@ -332,6 +332,7 @@ async def update_task(
     Write the result of the work into `output` (markdown) when finishing a task.
 
     `fields` is merged into the custom field values; a null value clears that field.
+    `task_id` is the task's key (e.g. "TT-001") or its numeric id.
     """
     data = schemas.TaskUpdate(
         **_given(
@@ -345,34 +346,39 @@ async def update_task(
         )
     )
     async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
         return _task(await tasks.update_task(db, task_id, data, ACTOR))
 
 
 @tool
-async def get_task(task_id: int) -> dict:
+async def get_task(task_id: int | str) -> dict:
     """One task in full, including its output and its links to other tasks.
+
+    `task_id` is the task's key (e.g. "TT-001") or its numeric id.
 
     Each link is described from this task's point of view, e.g. kind "blocked_by" with label
     "is blocked by" and the other task's title, board and column.
     """
     async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
         task = await tasks.get_task_annotated(db, task_id)
         found = await links.list_links(db, task_id)
         return {**_task(task), "links": [link.model_dump(mode="json") for link in found]}
 
 
 @tool
-async def add_pull_request(task_id: int, url: str) -> dict:
+async def add_pull_request(task_id: int | str, url: str) -> dict:
     """Attach a pull request link to a task without touching the ones already there.
 
     Call this when you open a PR for a task, so the board shows where the work is under review.
     """
     async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
         return _task(await tasks.add_pull_request(db, task_id, url, ACTOR))
 
 
 @tool
-async def link_tasks(task_id: int, other_task_id: int, kind: LinkKind) -> dict:
+async def link_tasks(task_id: int | str, other_task_id: int | str, kind: LinkKind) -> dict:
     """Link two tasks of the same project. `kind` is how task_id relates to other_task_id.
 
     kind: relates_to, blocks, blocked_by, causes, caused_by, duplicates, duplicated_by,
@@ -380,21 +386,27 @@ async def link_tasks(task_id: int, other_task_id: int, kind: LinkKind) -> dict:
     ("blocks" on A reads "is blocked by" on B).
     """
     async with SessionLocal() as db:
-        data = schemas.LinkCreate(other_id=other_task_id, kind=kind)
+        task_id = await tasks.resolve_id(db, task_id)
+        other = await tasks.resolve_id(db, other_task_id)
+        data = schemas.LinkCreate(other_id=other, kind=kind)
         return (await links.add_link(db, task_id, data, ACTOR)).model_dump(mode="json")
 
 
 @tool
-async def unlink_tasks(task_id: int, other_task_id: int, kind: LinkKind | None = None) -> dict:
+async def unlink_tasks(
+    task_id: int | str, other_task_id: int | str, kind: LinkKind | None = None
+) -> dict:
     """Remove the link(s) between two tasks; pass `kind` to remove only that one."""
     async with SessionLocal() as db:
-        removed = await links.remove_between(db, task_id, other_task_id, kind, ACTOR)
+        task_id = await tasks.resolve_id(db, task_id)
+        other = await tasks.resolve_id(db, other_task_id)
+        removed = await links.remove_between(db, task_id, other, kind, ACTOR)
         return {"removed": removed}
 
 
 @tool
 async def move_task(
-    task_id: int, column: str, board: str | None = None, position: str = "bottom"
+    task_id: int | str, column: str, board: str | None = None, position: str = "bottom"
 ) -> dict:
     """Move a task to a column (by name or id), optionally on another board of its project.
 
@@ -403,6 +415,7 @@ async def move_task(
     if position not in ("top", "bottom"):
         raise ValueError("position must be 'top' or 'bottom'")
     async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
         task = await tasks.get_task(db, task_id)
         board_ref = board
         if board_ref is None:

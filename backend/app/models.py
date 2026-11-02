@@ -97,6 +97,10 @@ class Project(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(80), unique=True)
+    # Short prefix of the task keys ("TT" in TT-001); unique across projects.
+    key: Mapped[str] = mapped_column(String(10), unique=True)
+    # Highest task number handed out so far. Numbers are never reused after a task is deleted.
+    task_counter: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     color: Mapped[str] = mapped_column(String(20), default="#ff6b57")
@@ -196,12 +200,15 @@ class Task(TimestampMixin, Base):
     __table_args__ = (
         Index("ix_tasks_column_position", "column_id", "position"),
         Index("ix_tasks_project", "project_id"),
+        UniqueConstraint("project_id", "number", name="uq_tasks_project_number"),
         Index("ix_tasks_tags", "tags", postgresql_using="gin"),
         Index("ix_tasks_fields", "fields", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    # Position in the project's sequence (the 1 in TT-001), whatever board the task is on.
+    number: Mapped[int] = mapped_column(Integer)
     column_id: Mapped[int] = mapped_column(ForeignKey("columns.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
@@ -219,6 +226,12 @@ class Task(TimestampMixin, Base):
     )
 
     column: Mapped[Column] = relationship(back_populates="tasks")
+    # Only read, to build `key`; always loaded together with the task.
+    project: Mapped[Project] = relationship(lazy="joined", innerjoin=True, viewonly=True)
+
+    @property
+    def key(self) -> str:
+        return f"{self.project.key}-{self.number:03d}"
 
     # Not columns: filled in by services.links.annotate() so cards can show link indicators.
     link_count = 0

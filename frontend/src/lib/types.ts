@@ -10,6 +10,7 @@ export interface ProjectSettings {
 export interface Project {
   id: number;
   slug: string;
+  key: string; // prefix of task keys: TT in TT-001
   name: string;
   description: string;
   color: string;
@@ -51,6 +52,8 @@ export interface TagInfo {
 
 export interface Task {
   id: number;
+  number: number;
+  key: string; // TT-001
   project_id: number;
   column_id: number;
   title: string;
@@ -84,6 +87,7 @@ export type LinkKind =
 
 export interface TaskRef {
   id: number;
+  key: string;
   title: string;
   column_name: string;
   board_name: string;

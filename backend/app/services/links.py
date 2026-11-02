@@ -10,9 +10,17 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Board, Column, LinkKind, LinkType, Task, TaskLink
+from app.models import Board, Column, LinkKind, LinkType, Project, Task, TaskLink
 from app.services import events
 from app.services.errors import Invalid, NotFound
+
+
+def tasks_key_condition(text: str):
+    # Imported late: services.tasks imports this module.
+    from app.services.tasks import key_condition
+
+    return key_condition(text)
+
 
 # kind -> (stored type, True when the current task is the *target* of the stored row)
 KINDS: dict[LinkKind, tuple[LinkType, bool]] = {
@@ -57,16 +65,32 @@ async def _task(db: AsyncSession, task_id: int) -> Task:
 
 async def _refs(db: AsyncSession, task_ids: set[int]) -> dict[int, schemas.TaskRef]:
     rows = await db.execute(
-        select(Task.id, Task.title, Column.name, Column.is_done, Board.name, Board.slug)
+        select(
+            Task.id,
+            Task.title,
+            Column.name,
+            Column.is_done,
+            Board.name,
+            Board.slug,
+            Project.key,
+            Task.number,
+        )
+        .join(Project, Project.id == Task.project_id)
         .join(Column, Column.id == Task.column_id)
         .join(Board, Board.id == Column.board_id)
         .where(Task.id.in_(task_ids))
     )
     return {
         i: schemas.TaskRef(
-            id=i, title=title, column_name=col, is_done=done, board_name=board, board_slug=slug
+            id=i,
+            key=f"{key}-{number:03d}",
+            title=title,
+            column_name=col,
+            is_done=done,
+            board_name=board,
+            board_slug=slug,
         )
-        for i, title, col, done, board, slug in rows
+        for i, title, col, done, board, slug, key, number in rows
     }
 
 
@@ -96,7 +120,9 @@ async def search_refs(
         .limit(limit)
     )
     if q.strip():
-        stmt = stmt.where(Task.title.icontains(q.strip(), autoescape=True))
+        by_title = Task.title.icontains(q.strip(), autoescape=True)
+        by_key = tasks_key_condition(q)
+        stmt = stmt.where(by_title if by_key is None else (by_title | by_key))
     if exclude is not None:
         stmt = stmt.where(Task.id != exclude)
     ids = list((await db.scalars(stmt)).all())

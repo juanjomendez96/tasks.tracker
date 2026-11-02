@@ -7,6 +7,11 @@ from app.models import FieldType, IdeaStatus, LinkKind, Priority, SessionRelatio
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Score = Annotated[int, Field(ge=1, le=5)]
+ProjectKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{1,9}$")]
+
+
+def _upper(value):
+    return value.strip().upper() if isinstance(value, str) else value
 
 
 class ORM(BaseModel):
@@ -32,23 +37,30 @@ class ProjectSettings(BaseModel):
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str | None = None
+    key: ProjectKey | None = None  # task key prefix; derived from the name when omitted
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
 
+    _key = field_validator("key", mode="before")(_upper)
+
 
 class ProjectUpdate(BaseModel):
     name: str | None = None
+    key: ProjectKey | None = None
     description: str | None = None
     color: Color | None = None
     icon: str | None = None
     archived: bool | None = None
     settings: ProjectSettings | None = None
 
+    _key = field_validator("key", mode="before")(_upper)
+
 
 class ProjectOut(ORM):
     id: int
     slug: str
+    key: str
     name: str
     description: str
     color: str
@@ -210,6 +222,8 @@ class TaskMove(BaseModel):
 
 class TaskOut(ORM):
     id: int
+    number: int  # per project: 3 in TT-003
+    key: str  # "TT-003", what people and Claude use to refer to the task
     project_id: int
     column_id: int
     title: str
@@ -236,6 +250,7 @@ class LinkCreate(BaseModel):
 
 class TaskRef(BaseModel):
     id: int
+    key: str
     title: str
     column_name: str
     board_name: str

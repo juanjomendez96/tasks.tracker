@@ -39,69 +39,107 @@ test("cards show a Blocked chip and indicators for pull requests and output", as
   await evidence(page, "board-with-blocked-card");
 });
 
-test("a task opens read-only with output, pull requests and its inverse link", async ({ page }) => {
+test("a task opens with everything on one screen: keys, output, pull requests, links and history", async ({ page }) => {
   await board(page);
   await card(page, "Release v0.0.1").click();
   const dialog = page.getByRole("dialog");
 
-  await expect(dialog.getByRole("heading", { name: "Release v0.0.1" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect(dialog.getByRole("textbox")).toHaveCount(0); // nothing editable while reading
+  await expect(dialog.getByRole("heading", { name: /Release v0\.0\.1/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Task key .*-001\./ })).toBeVisible();
   await expect(dialog.getByText("changelog written")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /acme\/app#1/ })).toBeVisible();
   await expect(dialog.getByText("Is blocked by", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /Show output in the task dialog/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /-002 Show output in the task dialog/ })).toBeVisible();
 
-  // The rail on the right: facts, who made it, and what happened to it.
+  // The rail on the right: who made it and what happened to it.
   const rail = dialog.getByRole("complementary");
   await expect(rail.getByText("Pull requests")).toBeVisible();
   await expect(rail.getByText("You", { exact: true }).first()).toBeVisible();
   await expect(rail.getByText("Created the task")).toBeVisible();
   await expect(rail.getByText(/Marked as is blocked by/)).toBeVisible();
-  await evidence(page, "task-dialog-read-only");
+  await evidence(page, "task-dialog");
 });
 
-test("editing adds an output, a pull request and a link, then returns to reading", async ({ page }) => {
-  const target = await seed.task("Plan the next release", Object.keys(seed.columns)[0]);
+test("every part is edited in place: click it, change it, no edit mode", async ({ page }) => {
+  const id = await seed.task("Plan the next release", Object.keys(seed.columns)[0]);
   await board(page);
   await card(page, "Plan the next release").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Edit" }).click();
+  await expect(dialog.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
 
-  await dialog.getByLabel("Output").fill("Decided to ship on **Friday**.");
+  // title
+  await dialog.getByRole("button", { name: /^Title:/ }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Plan the 0.1 release");
+  await dialog.getByLabel("Title", { exact: true }).press("Enter");
+  await expect(dialog.getByRole("heading", { name: /Plan the 0\.1 release/ })).toBeVisible();
+
+  // description and output
+  await dialog.getByRole("button", { name: /^Description\. Click to edit/ }).click();
+  await dialog.getByLabel("Description", { exact: true }).fill("Decide **scope** first.");
+  await evidence(page, "task-dialog-editing-description");
+  await dialog.getByRole("button", { name: "Save description" }).click();
+  await expect(dialog.locator("strong", { hasText: "scope" })).toBeVisible();
+  await dialog.getByRole("button", { name: /^Output\. Click to edit/ }).click();
+  await dialog.getByLabel("Output", { exact: true }).fill("Decided to ship on **Friday**.");
+  await dialog.getByRole("button", { name: "Save output" }).click();
+  await expect(dialog.locator("strong", { hasText: "Friday" })).toBeVisible();
+
+  // badges: priority, column, tag, due date
+  await dialog.getByLabel("Priority", { exact: true }).selectOption("high");
+  await dialog.getByLabel("Column", { exact: true }).selectOption({ label: Object.keys(seed.columns)[2] });
+  await dialog.getByRole("button", { name: "Tag", exact: true }).click();
+  await dialog.getByLabel("Tag", { exact: true }).fill("planning");
+  await dialog.getByLabel("Tag", { exact: true }).press("Enter");
+  await dialog.getByLabel("Due date").fill("2030-01-15");
+
+  // pull request and a link, both saved at once
   await dialog.getByLabel("Pull request link").fill("https://github.com/acme/app/pull/7");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-
+  await dialog.getByRole("button", { name: "Add link" }).click();
   await dialog.locator('select:has(option[value="caused_by"])').selectOption("caused_by");
   await dialog.getByLabel("…this task (search by title)").fill("Release");
   await dialog.getByRole("button", { name: /Release v0\.0\.1/ }).click();
   await expect(dialog.getByRole("button", { name: "Remove link to Release v0.0.1" })).toBeVisible();
-  await page.setViewportSize({ width: 1440, height: 1500 }); // the whole form in one shot
-  await evidence(page, "task-dialog-edit");
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect(dialog.getByText("Friday")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: /acme\/app#7/ })).toBeVisible();
   await expect(dialog.getByText("Is caused by", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("complementary").getByText("Edited output, pull requests", { exact: false })).toBeVisible();
 
-  // The link is stored once and reads correctly from the other side.
+  // everything reached the server, and the history says so
+  await expect
+    .poll(async () => (await (await seed.api.get(`/api/tasks/${id}`)).json()).priority)
+    .toBe("high");
+  const saved = await (await seed.api.get(`/api/tasks/${id}`)).json();
+  expect(saved).toMatchObject({
+    title: "Plan the 0.1 release",
+    description: "Decide **scope** first.",
+    output: "Decided to ship on **Friday**.",
+    tags: ["planning"],
+    due_date: "2030-01-15",
+    pull_requests: ["https://github.com/acme/app/pull/7"],
+  });
+  await expect(dialog.getByRole("complementary").getByText(/Edited .*title/)).toBeVisible();
+  await evidence(page, "task-dialog-edited");
+
   const back = await (await seed.api.get(`/api/tasks/${releaseId}/links`)).json();
-  expect(back.some((l: { kind: string; other: { id: number } }) => l.kind === "causes" && l.other.id === target)).toBe(true);
+  expect(back.some((l: { kind: string; other: { id: number } }) => l.kind === "causes" && l.other.id === id)).toBe(true);
 });
 
 test("deleting a task asks for confirmation first", async ({ page }) => {
   const id = await seed.task("Throwaway task", Object.keys(seed.columns)[0]);
   await board(page);
   await card(page, "Throwaway task").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("button", { name: "Delete task" }).first().click();
-  await expect(page.getByRole("dialog", { name: /Delete “Throwaway task”\?/ })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete task" }).click();
+  await expect(page.getByRole("dialog", { name: /Delete .* “Throwaway task”\?/ })).toBeVisible();
   await evidence(page, "task-delete-confirmation");
   await page.getByRole("button", { name: "Cancel" }).last().click();
   expect((await seed.api.get(`/api/tasks/${id}`)).ok()).toBe(true);
+});
+
+test("tasks are numbered per project and found by their key", async ({ page }) => {
+  const task = await (await seed.api.get(`/api/tasks/${blockerId}`)).json();
+  expect(task.key).toMatch(/^[A-Z0-9]+-002$/);
+  await board(page);
+  await page.getByPlaceholder("Search tasks").fill(task.key.toLowerCase());
+  await expect(card(page, "Show output in the task dialog")).toBeVisible();
+  await expect(card(page, "Write the changelog")).toBeHidden();
 });
 
 test("a link to a task opens it from the ?task= deep link", async ({ page }) => {

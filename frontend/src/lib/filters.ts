@@ -22,7 +22,7 @@ function dueMatches(due: Filters["due"], task: Task, now = Date.now()): boolean 
 /** Pure predicate: does the task pass every active filter? (Filters combine with AND.) */
 export function matches(task: Task, f: Filters, defs: FieldDef[]): boolean {
   if (f.q) {
-    const hay = `${task.title} ${task.description} ${task.tags.join(" ")}`.toLowerCase();
+    const hay = `${task.key} ${task.title} ${task.description} ${task.tags.join(" ")}`.toLowerCase();
     if (!hay.includes(f.q.toLowerCase())) return false;
   }
   if (f.priority?.length && !f.priority.includes(task.priority)) return false;

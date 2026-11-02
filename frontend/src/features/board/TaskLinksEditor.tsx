@@ -5,17 +5,18 @@ import { api } from "@/lib/api";
 import { useDebounced } from "@/lib/hooks";
 import { LINK_KINDS, isWebUrl, sentenceCase } from "@/lib/links";
 import { useInvalidating, useTaskLinks, useTaskRefs } from "@/lib/queries";
-import type { LinkKind, Task } from "@/lib/types";
+import type { LinkKind, Task, TaskRef } from "@/lib/types";
 import { PullRequestLink } from "./PullRequestLink";
 
 const input = "w-full rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
 
 /** Links to other tasks. Each add and remove is saved at once, since a link is its own record. */
-export function TaskLinksEditor({ task }: { task: Task }) {
+export function TaskLinksEditor({ task, onOpen }: { task: Task; onOpen?: (other: TaskRef) => void }) {
   const { data: links = [] } = useTaskLinks(task.id);
   const [kind, setKind] = useState<LinkKind>("relates_to");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const { data: matches = [] } = useTaskRefs(task.project_id, useDebounced(query), task.id);
   const add = useInvalidating(
     (otherId: number) => api.addLink(task.id, { other_id: otherId, kind }),
@@ -29,10 +30,23 @@ export function TaskLinksEditor({ task }: { task: Task }) {
       {links.length === 0 && <p className="text-ink-soft">Not linked to any other task.</p>}
       <ul className="flex flex-col gap-1">
         {links.map((l) => (
-          <li key={l.id} className="flex items-center gap-2 rounded-chip border border-line px-2.5 py-1.5">
-            <span className="shrink-0 text-xs text-ink-soft">{sentenceCase(l.label)}</span>
-            <span className="min-w-0 flex-1 truncate">{l.other.title}</span>
-            <span className="shrink-0 text-xs text-ink-soft">{l.other.board_name}</span>
+          <li key={l.id} className="flex items-center gap-2 rounded-chip border border-line bg-surface px-3 py-1.5">
+            <span className="shrink-0 rounded-full bg-surface-2 px-2 py-px text-[11px] font-semibold text-ink-soft">
+              {sentenceCase(l.label)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpen?.(l.other)}
+              className="flex min-w-0 flex-1 items-baseline gap-2 text-left hover:underline"
+            >
+              <span className="shrink-0 font-mono text-[11px] text-ink-soft">{l.other.key}</span>
+              <span className={l.other.is_done ? "truncate text-ink-soft line-through" : "truncate"}>
+                {l.other.title}
+              </span>
+            </button>
+            <span className="shrink-0 rounded-full bg-surface-2 px-2 py-px text-[11px] text-ink-soft">
+              {l.other.board_name} · {l.other.column_name}
+            </span>
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove link to ${l.other.title}`} onClick={() => remove.mutate(l.id)}>
               <X size={13} />
             </Button>
@@ -40,6 +54,14 @@ export function TaskLinksEditor({ task }: { task: Task }) {
         ))}
       </ul>
 
+      {!adding && (
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(true)}>
+            <Plus size={13} /> Add link
+          </Button>
+        </div>
+      )}
+      {adding && (
       <div className="flex flex-wrap items-start gap-2">
         <label className="flex flex-col gap-1 text-xs text-ink-soft">
           This task
@@ -83,11 +105,13 @@ export function TaskLinksEditor({ task }: { task: Task }) {
                           onSuccess: () => {
                             setQuery("");
                             setOpen(false);
+                            setAdding(false);
                           },
                         })
                       }
                       className="flex w-full items-baseline gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50"
                     >
+                      <span className="shrink-0 font-mono text-[11px] text-ink-soft">{m.key}</span>
                       <span className="min-w-0 flex-1 truncate">{m.title}</span>
                       <span className="shrink-0 text-xs text-ink-soft">
                         {m.board_name} · {m.column_name}
@@ -100,6 +124,7 @@ export function TaskLinksEditor({ task }: { task: Task }) {
           )}
         </div>
       </div>
+      )}
       {(add.error || remove.error) && <p className="text-prio-urgent">{String((add.error ?? remove.error)?.message)}</p>}
     </div>
   );

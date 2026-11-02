@@ -258,3 +258,23 @@ async def test_add_pull_request_appends_without_overwriting(client):
         await call("add_pull_request", task_id=t["id"], url="github.com/o/r/pull/3")
     with pytest.raises(ToolError, match="not found"):
         await call("add_pull_request", task_id=99999, url="https://github.com/o/r/pull/3")
+
+
+async def test_claude_can_refer_to_tasks_by_key(client):
+    await client.post("/api/projects", json={"name": "Alpha Beta"})
+    first = payload(await call("create_task", project="alpha-beta", title="First"))
+    second = payload(await call("create_task", project="alpha-beta", title="Second"))
+    assert (first["key"], second["key"]) == ("AB-001", "AB-002")
+
+    got = payload(await call("get_task", task_id="ab-1"))  # case and zero padding don't matter
+    assert got["title"] == "First"
+    await call("link_tasks", task_id="AB-001", other_task_id="AB-002", kind="blocks")
+    linked = payload(await call("get_task", task_id="AB-002"))
+    assert linked["links"][0]["other"]["key"] == "AB-001"
+    moved = payload(await call("move_task", task_id="AB-002", column="Done"))
+    assert moved["key"] == "AB-002"
+    # a plain number is still the global id
+    assert payload(await call("get_task", task_id=first["id"]))["key"] == "AB-001"
+
+    with pytest.raises(ToolError, match="no task 'ZZ-9'"):
+        await call("get_task", task_id="ZZ-9")

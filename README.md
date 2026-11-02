@@ -55,13 +55,17 @@ table** and light/dark mode in the sidebar.
 (1-5) and links. "Make tasks" puts an idea on a board of its project as one task, or splits it
 into several; "Quick wins first" sorts high impact / low effort to the top.
 
-**Tasks** open read-only, with an **Edit** button for the form. Besides the description a task has an
-**Output** (what the work produced, in markdown), **Pull requests** (links, shown as `owner/repo#12`)
-and **linked tasks**: relates to, blocks / is blocked by, causes / is caused by, duplicates and
-follows up, between any two tasks of the same project. You link once and the other task shows the
-inverse. A task whose blocker is not in a done column gets a red **Blocked** chip, and cards show
-small indicators for pull requests, links and output. Claude can read and write all of it
-(`get_task`, `add_pull_request`, `link_tasks`).
+**Tasks** have a key such as `TT-001`: the project's key plus a number that counts per project, across
+all its boards (set the key in the project's settings; Claude and the search box accept it too). A task
+opens in one dialog with no edit mode: click the title, a badge (column, priority, due date, tags), the
+description, the output or any other part and change it in place; every change is saved at once and
+shows up in the task's **history** on the right, together with who created it and its pull requests.
+Besides the description a task has an **Output** (what the work produced, in markdown), **Pull
+requests** (links, shown as `owner/repo#12`) and **linked tasks**: relates to, blocks / is blocked by,
+causes / is caused by, duplicates and follows up, between any two tasks of the same project. You link
+once and the other task shows the inverse. A task whose blocker is not in a done column gets a red
+**Blocked** badge, and cards show indicators for pull requests, links and output. Claude can read and
+write all of it (`get_task`, `add_pull_request`, `link_tasks`, all taking a key like `TT-001`).
 
 Everything visual is a CSS variable in `frontend/src/theme.css` (colours, radius, fonts, card
 density, lane width). The UI components in `frontend/src/components/ui` are plain code you own.

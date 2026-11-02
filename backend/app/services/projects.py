@@ -23,6 +23,18 @@ def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "project"
 
 
+def make_key(name: str, taken: set[str]) -> str:
+    """ "Tasks Tracker" -> TT, "Portfolio" -> POR; a number is added when the prefix is taken."""
+    words = re.findall(r"[A-Za-z0-9]+", name)
+    base = "".join(w[0] for w in words[:4]) if len(words) > 1 else (words[0][:3] if words else "")
+    base = re.sub(r"^[0-9]+", "", base.upper()).ljust(2, "X")[:8] or "PR"
+    key, n = base, 1
+    while key in taken:
+        n += 1
+        key = f"{base}{n}"
+    return key
+
+
 def default_columns() -> list[Column]:
     return [
         Column(name=name, position=(i + 1) * STEP, is_done=done)
@@ -55,8 +67,12 @@ async def create_project(
     slug = data.slug or slugify(data.name)
     if await db.scalar(select(Project.id).where(Project.slug == slug)):
         raise Invalid(f"a project with this name already exists (its address would be {slug!r})")
+    taken = set((await db.scalars(select(Project.key))).all())
+    if data.key and data.key in taken:
+        raise Invalid(f"the key {data.key} is already used by another project")
     project = Project(
         slug=slug,
+        key=data.key or make_key(data.name, taken),
         name=data.name,
         description=data.description,
         color=data.color,
@@ -75,6 +91,13 @@ async def update_project(
     db: AsyncSession, project_id: int, data: schemas.ProjectUpdate, actor: str = "user"
 ) -> Project:
     project = await get_project(db, project_id)
+    taken_by_other = (
+        data.key
+        and data.key != project.key
+        and await db.scalar(select(Project.id).where(Project.key == data.key))
+    )
+    if taken_by_other:
+        raise Invalid(f"the key {data.key} is already used by another project")
     apply_changes(project, data.model_dump(exclude_unset=True, mode="json"))
     events.record(db, "project", project.id, "updated", actor)
     await db.commit()

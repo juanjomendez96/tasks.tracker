@@ -15,6 +15,7 @@ export function Badge({
   tone = "neutral",
   color,
   icon,
+  trailing,
   children,
   className,
   title,
@@ -22,6 +23,7 @@ export function Badge({
   tone?: Tone;
   color?: string | null;
   icon?: ReactNode;
+  trailing?: ReactNode;
   children: ReactNode;
   className?: string;
   title?: string;
@@ -46,6 +48,7 @@ export function Badge({
       {color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />}
       {icon}
       <span className="truncate">{children}</span>
+      {trailing}
     </span>
   );
 }

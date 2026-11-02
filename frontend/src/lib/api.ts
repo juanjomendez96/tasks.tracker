@@ -70,7 +70,7 @@ export const api = {
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
     id: number,
-    data: Partial<Pick<Project, "name" | "description" | "color">> & { settings?: ProjectSettings },
+    data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
   allBoards: () => request<Board[]>("/boards"),
   boardView: (project: string, board: string) =>

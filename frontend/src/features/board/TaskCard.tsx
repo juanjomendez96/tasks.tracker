@@ -46,14 +46,6 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
   const { fields, tagColors } = useBoardContext();
   const shown = fields.filter((f) => f.show_on_card && task.fields[f.key] !== undefined);
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
-  const hasMeta =
-    task.tags.length > 0 ||
-    shown.length > 0 ||
-    task.due_date ||
-    task.blocked ||
-    task.link_count > 0 ||
-    task.pull_requests.length > 0 ||
-    task.output.trim().length > 0;
   return (
     <div
       className={cn(
@@ -75,8 +67,11 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
           </span>
         )}
       </div>
-      {hasMeta && (
+      {(
         <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-4">
+          <span title="Task key" className="font-mono text-[11px] text-ink-soft">
+            {task.key}
+          </span>
           {task.blocked && (
             <span
               title="Blocked by a task that is not done yet"

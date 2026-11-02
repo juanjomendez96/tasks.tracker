@@ -143,15 +143,17 @@ function ConfirmDelete({
 // --- General -------------------------------------------------------------------------------
 function General({ project }: { project: Project }) {
   const [name, setName] = useState(project.name);
+  const [key, setKey] = useState(project.key);
   const [description, setDescription] = useState(project.description);
   const [color, setColor] = useState(project.color);
   useEffect(() => {
     setName(project.name);
+    setKey(project.key);
     setDescription(project.description);
     setColor(project.color);
   }, [project]);
   const save = useInvalidating(
-    () => api.updateProject(project.id, { name: name.trim() || project.name, description, color }),
+    () => api.updateProject(project.id, { name: name.trim() || project.name, key: key.trim() || project.key, description, color }),
     ["projects", "board"],
   );
   return (
@@ -159,6 +161,19 @@ function General({ project }: { project: Project }) {
       <label className="flex flex-col gap-1 text-xs text-ink-soft">
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-ink-soft">
+        Task key
+        <input
+          value={key}
+          maxLength={10}
+          onChange={(e) => setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+          className={`${input} w-40 font-mono uppercase`}
+        />
+        <span>
+          Tasks are numbered per project, across all its boards: {key || "KEY"}-001, {key || "KEY"}-002… Changing the
+          key renames them everywhere.
+        </span>
       </label>
       <label className="flex flex-col gap-1 text-xs text-ink-soft">
         Description
