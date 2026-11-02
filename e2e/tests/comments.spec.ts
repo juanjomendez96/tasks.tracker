@@ -26,7 +26,9 @@ test("comments are written in the task dialog, kept in order and can be deleted"
   await thread.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(thread.locator("strong", { hasText: "Friday" })).toBeVisible();
   await expect(thread.getByLabel("Write a comment")).toHaveValue("");
+  await page.setViewportSize({ width: 1440, height: 1250 }); // the whole dialog in one shot
   await evidence(page, "task-comments");
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   const items = thread.getByRole("listitem");
   await expect(items).toHaveCount(2);

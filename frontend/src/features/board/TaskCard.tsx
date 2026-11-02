@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Ban, CalendarDays, Check, FileText, GitPullRequest, Link2, Sparkles } from "lucide-react";
+import { Ban, CalendarDays, Check, FileText, GitPullRequest, Link2, ListChecks, Sparkles } from "lucide-react";
 import type { FieldDef, FieldValue, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useBoardContext } from "./context";
@@ -99,6 +99,15 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
           {task.pull_requests.length > 0 && (
             <span title={`${task.pull_requests.length} pull request(s)`} className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft">
               <GitPullRequest size={11} /> {task.pull_requests.length}
+            </span>
+          )}
+          {task.subtask_count > 0 && (
+            <span
+              aria-label={`Subtasks: ${task.subtasks_done} of ${task.subtask_count} done`}
+              title={`${task.subtasks_done} of ${task.subtask_count} subtasks done`}
+              className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft"
+            >
+              <ListChecks size={11} /> {task.subtasks_done}/{task.subtask_count}
             </span>
           )}
           {task.link_count > 0 && (

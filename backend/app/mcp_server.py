@@ -296,8 +296,11 @@ async def create_task(
     priority: Priority = Priority.medium,
     tags: list[str] | None = None,
     fields: dict | None = None,
+    parent: int | str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    Pass `parent` (a task key like "TT-001", or its id) to create a subtask of that task.
 
     `description` says what to do; `output` is the result once it is done (markdown).
 
@@ -306,6 +309,7 @@ async def create_task(
     async with SessionLocal() as db:
         proj, brd = await _board(db, project, board)
         col = await boards.resolve_column(db, brd.id, column)
+        parent_id = await tasks.resolve_id(db, parent) if parent is not None else None
         task = await tasks.create_task(
             db,
             schemas.TaskCreate(
@@ -319,6 +323,7 @@ async def create_task(
                 priority=priority,
                 tags=tags or [],
                 fields=fields or {},
+                parent_id=parent_id,
                 source=Source.mcp,
             ),
             ACTOR,
@@ -378,6 +383,7 @@ async def get_task(task_id: int | str) -> dict:
             **_task(task),
             "links": [link.model_dump(mode="json") for link in found],
             "comments": [_dump(schemas.CommentOut, c) for c in notes],
+            "subtasks": [s.model_dump(mode="json") for s in await tasks.list_subtasks(db, task_id)],
         }
 
 

@@ -121,7 +121,13 @@ export const api = {
   deleteView: (id: number) => request<void>(`/views/${id}`, send("DELETE")),
 
   // tasks
-  createTask: (data: { project_id: number; board_id?: number; column_id?: number; title: string }) =>
+  createTask: (data: {
+    project_id: number;
+    board_id?: number;
+    column_id?: number;
+    title: string;
+    parent_id?: number;
+  }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
@@ -137,6 +143,8 @@ export const api = {
   task: (id: number) => request<Task>(`/tasks/${id}`),
 
   // links between tasks
+  taskSubtasks: (id: number) => request<TaskRef[]>(`/tasks/${id}/subtasks`),
+  taskParent: (id: number) => request<TaskRef | null>(`/tasks/${id}/parent`),
   taskComments: (id: number) => request<Comment[]>(`/tasks/${id}/comments`),
   addComment: (id: number, body: string) =>
     request<Comment>(`/tasks/${id}/comments`, send("POST", { body })),

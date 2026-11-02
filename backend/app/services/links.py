@@ -6,7 +6,7 @@ perspective kinds ("blocked_by"), which map to a stored type plus whether source
 
 from collections.abc import Sequence
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -63,7 +63,7 @@ async def _task(db: AsyncSession, task_id: int) -> Task:
     return task
 
 
-async def _refs(db: AsyncSession, task_ids: set[int]) -> dict[int, schemas.TaskRef]:
+async def refs(db: AsyncSession, task_ids: set[int]) -> dict[int, schemas.TaskRef]:
     rows = await db.execute(
         select(
             Task.id,
@@ -98,13 +98,13 @@ async def _out(
     db: AsyncSession, links: Sequence[TaskLink], task_id: int
 ) -> list[schemas.TaskLinkOut]:
     others = {link.target_id if link.source_id == task_id else link.source_id for link in links}
-    refs = await _refs(db, others)
+    found = await refs(db, others)
     out = []
     for link in links:
         other_id = link.target_id if link.source_id == task_id else link.source_id
         kind = kind_from(link, task_id)
         out.append(
-            schemas.TaskLinkOut(id=link.id, kind=kind, label=LABELS[kind], other=refs[other_id])
+            schemas.TaskLinkOut(id=link.id, kind=kind, label=LABELS[kind], other=found[other_id])
         )
     return out
 
@@ -126,8 +126,8 @@ async def search_refs(
     if exclude is not None:
         stmt = stmt.where(Task.id != exclude)
     ids = list((await db.scalars(stmt)).all())
-    refs = await _refs(db, set(ids))
-    return [refs[i] for i in ids]
+    found = await refs(db, set(ids))
+    return [found[i] for i in ids]
 
 
 async def list_links(db: AsyncSession, task_id: int) -> list[schemas.TaskLinkOut]:
@@ -240,7 +240,7 @@ async def remove_between(
 
 
 async def annotate(db: AsyncSession, tasks: Sequence[Task]) -> None:
-    """Set `link_count` and `blocked` on each task (read by TaskOut) in a few queries."""
+    """Set link_count, blocked and the subtask counts on each task (read by TaskOut), in few queries."""
     ids = {t.id for t in tasks}
     if not ids:
         return
@@ -267,6 +267,19 @@ async def annotate(db: AsyncSession, tasks: Sequence[Task]) -> None:
             )
         )
     blocked = {t for s, t, kind in rows if kind == LinkType.blocks.value and s in open_blockers}
+    # Subtask progress rides along: the same callers need both for their cards.
+    progress = {
+        parent: (total, done)
+        for parent, total, done in (
+            await db.execute(
+                select(Task.parent_id, func.count(), func.count().filter(Column.is_done.is_(True)))
+                .join(Column, Column.id == Task.column_id)
+                .where(Task.parent_id.in_(ids))
+                .group_by(Task.parent_id)
+            )
+        ).all()
+    }
     for task in tasks:
         task.link_count = counts.get(task.id, 0)
         task.blocked = task.id in blocked
+        task.subtask_count, task.subtasks_done = progress.get(task.id, (0, 0))

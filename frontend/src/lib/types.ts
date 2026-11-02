@@ -67,6 +67,9 @@ export interface Task {
   source: Source;
   fields: Record<string, FieldValue>;
   idea_id: number | null;
+  parent_id: number | null; // set on a subtask
+  subtask_count: number;
+  subtasks_done: number;
   link_count: number;
   blocked: boolean; // an unfinished task blocks this one
   created_at: string;

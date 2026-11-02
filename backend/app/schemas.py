@@ -193,6 +193,7 @@ class TaskCreate(BaseModel):
     source: Source = Source.ui
     fields: dict[str, Any] = {}
     idea_id: int | None = None
+    parent_id: int | None = None  # makes this a subtask
 
     _urls = field_validator("pull_requests")(clean_urls)
 
@@ -205,6 +206,7 @@ class TaskUpdate(BaseModel):
     priority: Priority | None = None
     tags: list[str] | None = None
     due_date: date | None = None
+    parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
 
@@ -237,6 +239,9 @@ class TaskOut(ORM):
     source: str
     fields: dict[str, Any]
     idea_id: int | None
+    parent_id: int | None
+    subtask_count: int = 0
+    subtasks_done: int = 0  # of those, how many sit in a done column
     link_count: int = 0
     blocked: bool = False  # an unfinished task blocks this one
     created_at: datetime

@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, Check, ClipboardCheck, Copy, FileText, Lightbulb, Link2, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
+import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -8,12 +8,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
-import { useInvalidating, useTaskActivity } from "@/lib/queries";
+import { useInvalidating, useTaskActivity, useTaskParent } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "./Inline";
 import { TaskComments } from "./TaskComments";
+import { TaskSubtasks } from "./TaskSubtasks";
 import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
 import { PullRequestsEditor, TaskLinksEditor } from "./TaskLinksEditor";
 
@@ -181,6 +182,7 @@ function TaskDetails({
   }, keys);
   const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links"]);
 
+  const { data: parent } = useTaskParent(task.id, task.parent_id !== null);
   const column = view.columns.find((c) => c.id === task.column_id);
   const tagColors = Object.fromEntries(view.tags.map((t) => [t.name, t.color]));
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
@@ -206,6 +208,18 @@ function TaskDetails({
           {task.key}
           {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
         </button>
+        {parent && (
+          <button
+            type="button"
+            onClick={() => onOpenTask(parent)}
+            className="flex w-fit max-w-full items-center gap-1 rounded px-1 py-0.5 text-xs text-ink-soft hover:bg-surface-2 hover:text-ink"
+          >
+            <CornerLeftUp size={12} className="shrink-0" />
+            <span className="truncate">
+              Subtask of {parent.key} {parent.title}
+            </span>
+          </button>
+        )}
         <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight font-bold">
           <InlineText label="Title" value={task.title} onSave={(title) => patch.mutateAsync({ title })} />
         </h2>
@@ -233,6 +247,12 @@ function TaskDetails({
           )}
         />
       </Section>
+
+      {task.parent_id === null && (
+        <Section title="Subtasks" icon={<ListChecks size={14} />}>
+          <TaskSubtasks task={task} boardId={view.board.id} onOpen={onOpenTask} />
+        </Section>
+      )}
 
       <Section title="Linked tasks" icon={<Link2 size={14} />}>
         <TaskLinksEditor task={task} onOpen={onOpenTask} />
