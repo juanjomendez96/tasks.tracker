@@ -589,6 +589,12 @@ class CreatedCompletedOut(BaseModel):
     weeks: list[CreatedCompletedWeek]
 
 
+class DurationOut(BaseModel):
+    median_days: float | None
+    p85_days: float | None
+    count: int  # tasks in the sample
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -598,4 +604,6 @@ class KpisOut(BaseModel):
     window_start: datetime  # UTC
     window_end: datetime  # UTC
     throughput: ThroughputOut
+    lead_time: DurationOut
+    cycle_time: DurationOut
     created_vs_completed: CreatedCompletedOut

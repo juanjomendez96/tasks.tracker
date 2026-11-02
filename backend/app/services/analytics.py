@@ -69,6 +69,7 @@ class Item:
     at: datetime
     column_id: int | None = None
     actor: str | None = None
+    started_at: datetime | None = None  # cycle time: when the work left the first column
 
 
 @dataclass
@@ -224,6 +225,47 @@ def created_items(ctx: Ctx) -> list[Item]:
     return [Item(t, t.created_at) for t in ctx.tasks if ctx.in_window(t.created_at)]
 
 
+def first_done_entries(ctx: Ctx) -> list[Item]:
+    """The earliest done entry of each task that has one (it may fall outside the period)."""
+    first: dict[int, Item] = {}
+    for entry in done_entries(ctx):
+        if entry.task.id not in first or entry.at < first[entry.task.id].at:
+            first[entry.task.id] = entry
+    return list(first.values())
+
+
+def lead_items(ctx: Ctx) -> list[Item]:
+    """Tasks whose first done entry is in the period; `at` is that entry."""
+    return [e for e in first_done_entries(ctx) if ctx.in_window(e.at)]
+
+
+def cycle_items(ctx: Ctx) -> list[Item]:
+    """Of those, the ones that left the first column of their board no later than they finished."""
+    first_column = {}
+    for col in sorted(ctx.columns.values(), key=lambda c: c.position):
+        first_column.setdefault(col.board_id, col.id)
+    sample = []
+    for entry in lead_items(ctx):
+        start = first_column[ctx.columns[entry.task.column_id].board_id]
+        left = next((m.at for m in ctx.moves.get(entry.task.id, []) if m.src == start), None)
+        if left is not None and left <= entry.at:
+            sample.append(Item(entry.task, entry.at, entry.column_id, started_at=left))
+    return sample
+
+
+def _days(seconds: float | None) -> float | None:
+    return None if seconds is None else round(seconds / 86400, 1)
+
+
+def _duration(items: list[Item], since) -> schemas.DurationOut:
+    seconds = [(i.at - since(i)).total_seconds() for i in items]
+    return schemas.DurationOut(
+        median_days=_days(percentile(seconds, 0.5)),
+        p85_days=_days(percentile(seconds, 0.85)),
+        count=len(items),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -247,6 +289,8 @@ def summary(ctx: Ctx) -> schemas.KpisOut:
         window_start=ctx.start,
         window_end=ctx.now,
         throughput=schemas.ThroughputOut(total=sum(done.values()), weeks=_weeks(ctx, done)),
+        lead_time=_duration(lead_items(ctx), lambda i: i.task.created_at),
+        cycle_time=_duration(cycle_items(ctx), lambda i: i.started_at),
         created_vs_completed=schemas.CreatedCompletedOut(
             weeks=[
                 schemas.CreatedCompletedWeek(

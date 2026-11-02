@@ -235,3 +235,47 @@ async def test_only_project_admins_see_analytics(client, project, team, anon, ma
     )
     assert (await (await as_user(boss)).get(url(project))).status_code == 403
     assert (await anon.get(url(project))).status_code == 401
+
+
+async def test_lead_time_median_and_p85(client, project, seed):
+    """TEST-TT-009-02 verifies REQ-TT-009-02: first done entry minus creation, in days."""
+    for days in (1, 2, 10):
+        t = await seed.task("2026-10-10T00:00:00")
+        done = at("2026-10-10T00:00:00").replace(day=10 + days)
+        await seed.done(t, done.isoformat())
+    reopened = await seed.task("2026-10-10T00:00:00")
+    await seed.done(reopened, "2026-10-11T00:00:00")  # first entry: 1 day
+    await seed.move(reopened, "Todo", "2026-10-12T00:00:00")
+    await seed.done(reopened, "2026-10-30T00:00:00")  # the second entry is not used
+    await seed.task("2026-10-10T00:00:00")  # still open: not in the sample
+    await seed.save()
+    lead = (await kpis(client, project))["lead_time"]
+    # sample 1, 1, 2, 10: median 1.5, p85 = 2 + (10 - 2) * 0.55
+    assert lead == {"median_days": 1.5, "p85_days": 6.4, "count": 4}
+
+
+async def test_lead_time_without_a_sample(client, project, seed):
+    """TEST-TT-009-02 verifies REQ-TT-009-02: no sample, null values and a count of 0."""
+    await seed.task("2026-10-10T00:00:00")
+    await seed.save()
+    data = await kpis(client, project)
+    assert data["lead_time"] == {"median_days": None, "p85_days": None, "count": 0}
+    assert data["cycle_time"] == {"median_days": None, "p85_days": None, "count": 0}
+
+
+async def test_cycle_time_starts_when_work_leaves_the_first_column(client, project, seed):
+    """TEST-TT-009-03 verifies REQ-TT-009-03: first move out of the first column to done."""
+    a = await seed.task("2026-10-10T00:00:00", column="Backlog")
+    await seed.move(a, "In Progress", "2026-10-12T00:00:00")  # leaves Backlog after 2 days
+    await seed.done(a, "2026-10-15T00:00:00")  # 3 days of cycle
+    b = await seed.task("2026-10-10T00:00:00", column="In Progress")  # created past the first
+    await seed.done(b, "2026-10-12T00:00:00")
+    c = await seed.task("2026-10-10T00:00:00", column="Backlog")
+    await seed.done(c, "2026-10-14T00:00:00")  # straight to done: leaves and finishes together
+    d = await seed.task("2026-10-10T00:00:00", column="Backlog")  # never finished
+    await seed.move(d, "Todo", "2026-10-11T00:00:00")
+    await seed.save()
+    data = await kpis(client, project)
+    assert data["cycle_time"]["count"] == 2  # a (3 days) and c (0 days)
+    assert data["cycle_time"]["median_days"] == 1.5
+    assert data["lead_time"]["count"] == 3
