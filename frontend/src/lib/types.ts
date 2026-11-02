@@ -365,3 +365,60 @@ export interface DrillRow {
   column_name: string;
   at: string;
 }
+
+// --- Roadmap (project admins) ---------------------------------------------------
+export interface RoadmapBar {
+  task: TaskRef;
+  priority: Priority;
+  start: string; // first day of the bar (start date, else creation date)
+  end: string; // last day: the due date
+  row: number; // within its lane
+  done: boolean;
+  overdue: boolean;
+  conflict: boolean; // a blocker is due after this task starts
+  parent_id: number | null;
+  milestone_id: number | null;
+}
+export interface RoadmapLane {
+  board: { slug: string; name: string; color: string | null };
+  rows: RoadmapBar[];
+}
+export interface RoadmapDependency {
+  from_id: number; // the blocker
+  to_id: number; // the blocked task
+  conflict: boolean;
+}
+export interface RoadmapUnscheduled {
+  task: TaskRef;
+  priority: Priority;
+  start_date: string | null;
+}
+export interface RoadmapIdea {
+  id: number;
+  project_id: number;
+  title: string;
+  impact: number | null;
+  effort: number | null;
+  status: IdeaStatus;
+  tags: string[];
+}
+export interface RoadmapMilestone extends Milestone {
+  done: number;
+  total: number;
+  late: boolean;
+}
+export interface Roadmap {
+  today: string; // the server's date: the today line, overdue flags and creation dates agree
+  window: { start: string; end: string };
+  lanes: RoadmapLane[];
+  dependencies: RoadmapDependency[];
+  unscheduled: RoadmapUnscheduled[];
+  later: RoadmapIdea[];
+  milestones: RoadmapMilestone[];
+}
+export interface RoadmapFilters {
+  board?: string;
+  tag?: string;
+  months?: number;
+}
+export type Zoom = "week" | "month" | "quarter";

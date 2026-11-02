@@ -38,6 +38,8 @@ import type {
   Kpis,
   KpiFilters,
   Milestone,
+  Roadmap,
+  RoadmapFilters,
   DrillQuery,
   DrillRow,
 } from "./types";
@@ -91,6 +93,9 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
+
+  // roadmap (project admins)
+  roadmap: (project: string, f: RoadmapFilters) => request<Roadmap>(`/projects/${project}/roadmap${qs({ ...f })}`),
 
   // milestones (project admins)
   milestones: (project: string | number) => request<Milestone[]>(`/projects/${project}/milestones`),

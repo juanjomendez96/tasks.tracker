@@ -10,6 +10,7 @@ import { SecuritySettings } from "@/features/auth/SecuritySettings";
 import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { Ideas } from "@/features/ideas/Ideas";
+import { RoadmapPage } from "@/features/roadmap/RoadmapPage";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
 import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
@@ -70,6 +71,7 @@ function Workspace() {
             <Route path="b/:board" element={<Board />} />
             <Route path="ideas" element={<Ideas />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="roadmap" element={<RoadmapPage />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="/ideas" element={<Ideas />} />

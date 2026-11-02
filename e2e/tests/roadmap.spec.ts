@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { createPerson, retire } from "../auth";
 import { type Seed, evidence, seedProject, sessionApi } from "../helpers";
@@ -76,4 +78,243 @@ test("project admins pick a milestone in the dialog, everyone else only reads it
     await retire(admin, editor);
     await admin.dispose();
   }
+});
+
+// --- the timeline -------------------------------------------------------------------------------
+
+const DAY = 86_400_000;
+const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
+const isoIn = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+
+type Plan = {
+  seed: Seed;
+  ids: Record<string, number>;
+  ops: string;
+  v1: number;
+  v2: number;
+};
+let plan: Plan;
+
+async function seedPlan(): Promise<Plan> {
+  const seed = await seedProject("roadmap plan");
+  const ops = (await (await seed.api.post(`/api/projects/${seed.project.id}/boards`, { data: { name: "Ops" } })).json()) as { slug: string };
+  const opsView = (await (await seed.api.get(`/api/projects/${seed.project.id}/boards/${ops.slug}`)).json()) as { board: { id: number }; columns: { id: number; name: string }[] };
+  const v1 = (await (await seed.api.post(`/api/projects/${seed.project.id}/milestones`, { data: { name: "v1", target_date: isoIn(14) } })).json()) as { id: number };
+  const v2 = (await (await seed.api.post(`/api/projects/${seed.project.id}/milestones`, { data: { name: "v2", target_date: isoIn(40) } })).json()) as { id: number };
+  const ids: Record<string, number> = {};
+  ids.design = await seed.task("Design the API", "In Progress", { start_date: isoIn(-10), due_date: isoIn(5), priority: "high", milestone_id: v1.id });
+  ids.build = await seed.task("Build the screens", "Todo", { start_date: isoIn(2), due_date: isoIn(20), tags: ["web"], milestone_id: v1.id });
+  ids.docs = await seed.task("Write the docs", "Done", { start_date: isoIn(-12), due_date: isoIn(-3), milestone_id: v1.id });
+  ids.late = await seed.task("Fix the build", "Todo", { due_date: isoIn(-4) });
+  ids.later = await seed.task("Polish", "Backlog", { start_date: isoIn(22), due_date: isoIn(35), milestone_id: v2.id });
+  ids.undated = await seed.task("Think about pricing", "Backlog", { priority: "urgent" });
+  const res = await seed.api.post("/api/tasks", {
+    data: { project_id: seed.project.id, board_id: opsView.board.id, column_id: opsView.columns[1].id, title: "Deploy it", start_date: isoIn(8), due_date: isoIn(12) },
+  });
+  ids.deploy = (await res.json()).id;
+  await seed.api.post(`/api/tasks/${ids.design}/links`, { data: { other_id: ids.build, kind: "blocks" } });
+  await seed.api.post(`/api/tasks/${ids.build}/links`, { data: { other_id: ids.deploy, kind: "blocks" } });
+  return { seed, ids, ops: ops.slug, v1: v1.id, v2: v2.id };
+}
+
+test.describe("the timeline", () => {
+  test.beforeAll(async () => {
+    plan = await seedPlan();
+  });
+  test.afterAll(async () => {
+    await plan.seed.cleanup();
+  });
+
+  const open = async (page: Page, query = "") => {
+    await page.goto(`/p/${plan.seed.project.slug}/roadmap${query}`);
+    await expect(page.getByTestId("timeline")).toHaveAttribute("data-bars", /^[1-9]/);
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+  };
+  /** A point on a bar, in page coordinates, worked out from the same scale the chart uses. */
+  const onBar = async (page: Page, id: number, where: "middle" | "start" | "end" = "middle") => {
+    const rail = page.locator(`button[data-task-id="${id}"]`);
+    const box = (await page.getByTestId("timeline").boundingBox())!;
+    const ppd = Number(await page.getByTestId("timeline").getAttribute("data-px-per-day"));
+    const first = Number(await page.getByTestId("timeline").getAttribute("data-start-day"));
+    const x0 = box.x + (dayNumber((await rail.getAttribute("data-start"))!) - first) * ppd;
+    const x1 = box.x + (dayNumber((await rail.getAttribute("data-end"))!) + 1 - first) * ppd;
+    const y = box.y + Number(await rail.getAttribute("data-row")) * 28 + 14;
+    return { x: where === "start" ? x0 + 2 : where === "end" ? x1 - 2 : (x0 + x1) / 2, y, x0, x1 };
+  };
+  const task = async (id: number) => (await (await plan.seed.api.get(`/api/tasks/${id}`)).json()) as { start_date: string | null; due_date: string | null; title: string };
+
+  test("lanes, bars, today line and milestone markers are on the page", async ({ page }) => {
+    // TEST-TT-010-22 verifies REQ-TT-010-21 (and TEST-TT-010-11 for the page: one bar per dated task).
+    await page.goto(`/p/${plan.seed.project.slug}`);
+    await page.getByRole("link", { name: "Roadmap", exact: true }).click();
+    await expect(page).toHaveURL(/\/roadmap/);
+    await expect(page.getByRole("heading", { name: "Roadmap", level: 2 })).toBeVisible();
+    const timeline = page.getByTestId("timeline");
+    await expect(timeline).toHaveAttribute("data-bars", "6"); // the undated task has none
+    const rail = page.getByRole("list", { name: "Tasks on the roadmap" });
+    await expect(rail.getByText("Board", { exact: true })).toBeVisible();
+    await expect(rail.getByText("Ops", { exact: true })).toBeVisible();
+    await expect(rail.getByRole("button")).toHaveCount(6);
+    await expect(rail.getByRole("button", { name: /Think about pricing/ })).toHaveCount(0);
+    await expect(page.getByRole("img", { name: "Roadmap timeline" }).locator("canvas")).toBeVisible();
+
+    // the today pill and the milestone chips sit on their days of the same scale as the canvas
+    const box = (await timeline.boundingBox())!;
+    const ppd = Number(await timeline.getAttribute("data-px-per-day"));
+    const first = Number(await timeline.getAttribute("data-start-day"));
+    const pill = (await page.getByTestId("today-pill").boundingBox())!;
+    expect(pill.x + pill.width / 2).toBeCloseTo(box.x + (dayNumber(isoIn(0)) + 0.5 - first) * ppd, -1);
+    const chip = page.getByRole("button", { name: /^v1,/ });
+    await expect(chip).toContainText("1/3"); // one of its three tasks is done
+    const chipBox = (await chip.boundingBox())!;
+    expect(chipBox.x).toBeCloseTo(box.x + (dayNumber(isoIn(14)) + 0.5 - first) * ppd - 7, -1);
+    await expect(page.getByRole("button", { name: /^v2,/ })).toContainText("0/1");
+    await page.waitForTimeout(300);
+    await evidence(page, "roadmap-overview");
+  });
+
+  test("zoom, board and window are kept in the URL", async ({ page }) => {
+    // TEST-TT-010-23 verifies REQ-TT-010-22.
+    await open(page);
+    const timeline = page.getByTestId("timeline");
+    await expect(timeline).toHaveAttribute("data-px-per-day", "6");
+    await page.getByRole("button", { name: "Weeks" }).click();
+    await expect(page).toHaveURL(/zoom=week/);
+    await expect(timeline).toHaveAttribute("data-px-per-day", "16");
+    await page.getByRole("combobox", { name: "Board" }).selectOption({ label: "Ops" });
+    await expect(page).toHaveURL(/board=ops/);
+    await page.getByRole("combobox", { name: "Window" }).selectOption("12");
+    await expect(page).toHaveURL(/months=12/);
+    await expect(page.getByRole("list", { name: "Tasks on the roadmap" }).getByRole("button")).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Weeks" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("ops");
+    await expect(page.getByRole("combobox", { name: "Window" })).toHaveValue("12");
+    await expect(page.getByTestId("timeline")).toHaveAttribute("data-px-per-day", "16");
+    await expect(page.getByRole("button", { name: /Deploy it/ })).toBeVisible();
+    await page.getByRole("combobox", { name: "Board" }).selectOption("");
+    await page.getByRole("combobox", { name: "Tag" }).selectOption("web");
+    await expect(page).toHaveURL(/tag=web/);
+    await expect(page.getByRole("list", { name: "Tasks on the roadmap" }).getByRole("button")).toHaveCount(1);
+    await page.getByRole("button", { name: "Quarters" }).click();
+    await expect(page.getByTestId("timeline")).toHaveAttribute("data-px-per-day", "2.4");
+    await evidence(page, "roadmap-quarter-zoom");
+  });
+
+  test("a click on a bar opens the task, a click on a milestone highlights its tasks", async ({ page }) => {
+    // TEST-TT-010-21 verifies REQ-TT-010-20.
+    await open(page);
+    const at = await onBar(page, plan.ids.design);
+    await page.mouse.click(at.x, at.y);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Design the API", { exact: true }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    const chip = page.getByRole("button", { name: /^v1,/ });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(200);
+    await evidence(page, "roadmap-milestone-highlight");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("the timeline is an ECharts canvas and no other timeline library is installed", async () => {
+    // TEST-TT-010-31 verifies REQ-TT-010-30.
+    const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../frontend/package.json"), "utf8")) as { dependencies: Record<string, string> };
+    expect(manifest.dependencies.echarts).toBe("6.1.0");
+    const others = Object.keys(manifest.dependencies).filter((d) => /gantt|timeline|vis-|frappe|dhtmlx|fullcalendar|bryntum/i.test(d));
+    expect(others).toEqual([]);
+  });
+
+  test("the chart does not animate when the system asks for less motion", async ({ page }) => {
+    // TEST-TT-010-29 verifies REQ-TT-010-28.
+    await open(page);
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-animation", "on");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-animation", "off");
+    await page.getByRole("button", { name: "Weeks" }).click();
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-animation", "off");
+  });
+
+  test("Tab reaches the bars in order and Enter opens the task", async ({ page }) => {
+    // TEST-TT-010-34 verifies REQ-TT-010-33.
+    await open(page);
+    const rail = page.getByRole("list", { name: "Tasks on the roadmap" });
+    await rail.getByRole("button").first().focus();
+    const first = await page.evaluate(() => document.activeElement?.getAttribute("data-task-id"));
+    await page.keyboard.press("Tab");
+    const second = await page.evaluate(() => document.activeElement?.getAttribute("data-task-id"));
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // Start and Due are native date fields: reachable and editable with the keyboard
+    await dialog.getByLabel("Start date", { exact: true }).focus();
+    await expect(dialog.getByLabel("Start date", { exact: true })).toBeFocused();
+    await dialog.getByLabel("Due date", { exact: true }).focus();
+    await expect(dialog.getByLabel("Due date", { exact: true })).toBeFocused();
+  });
+
+  test("the Milestones section creates, renames, re-dates and deletes milestones", async ({ page }) => {
+    // TEST-TT-010-05 verifies REQ-TT-010-05 in the browser.
+    await open(page);
+    const section = page.getByRole("region", { name: "Milestones" });
+    await section.getByLabel("New milestone").fill("Beta");
+    await section.getByLabel("Target date", { exact: true }).fill(isoIn(400));
+    await section.getByRole("button", { name: "Add milestone" }).click();
+    await expect(section.getByRole("button", { name: /Name of Beta/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Beta/ })).toHaveCount(0); // a year away: outside the window
+    await section.getByRole("button", { name: /Name of Beta/ }).click();
+    await section.getByLabel("Name of Beta").fill("Beta 2");
+    await section.getByLabel("Name of Beta").press("Enter");
+    await expect(section.getByRole("button", { name: /Name of Beta 2/ })).toBeVisible();
+    await section.getByLabel("Target date of Beta 2").fill(isoIn(30));
+    await expect(page.getByRole("button", { name: /^Beta 2,/ })).toBeVisible();
+    await evidence(page, "roadmap-milestones");
+    await section.getByRole("button", { name: "Delete Beta 2" }).click();
+    await page.getByRole("button", { name: "Delete milestone" }).click();
+    await expect(section.getByRole("button", { name: /Name of Beta 2/ })).toHaveCount(0);
+    const left = (await (await plan.seed.api.get(`/api/projects/${plan.seed.project.id}/milestones`)).json()) as { name: string }[];
+    expect(left.map((m) => m.name)).toEqual(["v1", "v2"]);
+  });
+
+  test("a date change made elsewhere reaches every open roadmap", async ({ page, context }) => {
+    // TEST-TT-010-27 verifies REQ-TT-010-26 in the browser.
+    await open(page);
+    const other = await context.newPage();
+    await other.goto(`/p/${plan.seed.project.slug}/roadmap`);
+    await expect(other.getByTestId("timeline")).toHaveAttribute("data-bars", "6");
+    const target = isoIn(9);
+    await plan.seed.api.patch(`/api/tasks/${plan.ids.build}`, { data: { due_date: target } });
+    for (const view of [page, other])
+      await expect(view.locator(`button[data-task-id="${plan.ids.build}"]`)).toHaveAttribute("data-end", target, { timeout: 4000 });
+    await plan.seed.api.patch(`/api/tasks/${plan.ids.build}`, { data: { due_date: isoIn(20) } });
+    await other.close();
+  });
+
+  test("project members who are not admins have no Roadmap tab", async ({ browser }) => {
+    // TEST-TT-010-24 verifies REQ-TT-010-23 in the browser.
+    const admin = await sessionApi();
+    const editor = await createPerson(admin);
+    try {
+      await plan.seed.api.post(`/api/projects/${plan.seed.project.id}/members`, { data: { username: editor.username, role: "editor" } });
+      const context = await browser.newContext({ storageState: editor.storageState, viewport: { width: 1440, height: 900 } });
+      const page = await context.newPage();
+      await page.goto(`/p/${plan.seed.project.slug}`);
+      await expect(page.getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Roadmap", exact: true })).toHaveCount(0);
+      await page.goto(`/p/${plan.seed.project.slug}/roadmap`);
+      await expect(page.getByText("The roadmap is for project admins.")).toBeVisible();
+      await evidence(page, "roadmap-refused");
+      expect((await editor.api.get(`/api/projects/${plan.seed.project.id}/roadmap`)).status()).toBe(403);
+      await context.close();
+    } finally {
+      await retire(admin, editor);
+      await admin.dispose();
+    }
+  });
 });
