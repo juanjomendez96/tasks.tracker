@@ -682,3 +682,14 @@ class KpisOut(BaseModel):
     created_vs_completed: CreatedCompletedOut
     claude_share: ClaudeShareOut
     ideas_funnel: IdeasFunnelOut
+
+
+class DrillRow(BaseModel):
+    """One task behind a KPI number, and the moment that puts it there."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    column_name: str  # "deleted column" when the move went to a column that no longer exists
+    at: datetime

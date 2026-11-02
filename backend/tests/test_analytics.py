@@ -425,3 +425,92 @@ async def test_ideas_funnel_snapshot(client, project, seed, db):
     await db.delete(ideas[3])  # the link on the tasks is cleared
     await db.commit()
     assert (await kpis(client, project))["ideas_funnel"]["tasks_from_ideas"] == 0
+
+
+def drill_url(project, kpi, **params):
+    query = "&".join(f"{k}={v}" for k, v in {"kpi": kpi, **params}.items())
+    return f"/api/projects/{project['id']}/analytics/tasks?{query}"
+
+
+async def drill(client, project, kpi, **params):
+    r = await client.get(drill_url(project, kpi, **params))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_drill_down_lists_exactly_what_each_number_counts(client, project, seed, db):
+    """TEST-TT-009-11 verifies REQ-TT-009-11: a list as long as the number it explains."""
+    from app.models import Idea, TaskLink
+
+    idea = Idea(project_id=project["id"], title="i", status="promoted")
+    db.add(idea)
+    await db.flush()
+    a = await seed.task("2026-10-07T09:00:00", actor="claude", idea=idea.id, due="2026-10-20")
+    await seed.move(a, "In Progress", "2026-10-08T09:00:00")
+    await seed.done(a, "2026-10-14T09:00:00")
+    await seed.move(a, "Review", "2026-10-15T09:00:00")
+    await seed.done(a, "2026-10-28T09:00:00")
+    b = await seed.task("2026-10-21T09:00:00", due="2026-10-22")
+    c = await seed.task("2026-10-22T09:00:00", column="In Progress", due="2026-11-01")
+    await seed.save()
+    db.add(TaskLink(source_id=c.id, target_id=b.id, type="blocks"))
+    await db.commit()
+    data = await kpis(client, project)
+
+    expected = {
+        "throughput": data["throughput"]["total"],
+        "created": sum(w["created"] for w in data["created_vs_completed"]["weeks"]),
+        "lead_time": data["lead_time"]["count"],
+        "cycle_time": data["cycle_time"]["count"],
+        "wip": sum(w["count"] for w in data["wip"]["columns"]),
+        "blocked": data["blocked"]["count"],
+        "overdue": data["overdue"]["count"],
+        "activity": sum(
+            data["claude_share"]["totals"][k] for k in ("activity_claude", "activity_user")
+        ),
+        "ideas": data["ideas_funnel"]["tasks_from_ideas"],
+    }
+    assert expected["throughput"] == 2 and expected["overdue"] == 2 and expected["blocked"] == 1
+    for kpi, number in expected.items():
+        rows = await drill(client, project, kpi)
+        assert len(rows) == number, kpi
+    assert len(await drill(client, project, "oldest_open")) == 2
+
+    row = (await drill(client, project, "throughput", week="2026-10-26"))[0]
+    assert (row["key"], row["title"], row["column_name"], row["board_name"]) == (
+        "ALP-001",
+        a.title,
+        "Done",
+        "Board",
+    )
+    assert row["at"].startswith("2026-10-28T09:00")
+    assert len(await drill(client, project, "throughput", week="2026-10-12")) == 1
+    assert len(await drill(client, project, "created", actor="claude")) == 1
+    assert len(await drill(client, project, "wip", column=seed.columns["In Progress"].id)) == 1
+    assert len(await drill(client, project, "activity", actor="claude")) == 1
+    assert len(await drill(client, project, "activity", actor="user")) == 6
+
+
+async def test_drill_down_names_a_deleted_column(client, project, seed, db):
+    """TEST-TT-009-17 verifies REQ-TT-009-17 (c): the move is listed, as "deleted column"."""
+    temp = Column(board_id=seed.columns["Done"].board_id, name="Temp", position=9.0, is_done=True)
+    db.add(temp)
+    await db.flush()
+    t = await seed.task("2026-10-10T09:00:00")
+    await seed.move(t, temp, "2026-10-11T09:00:00")
+    await seed.move(t, "Todo", "2026-10-12T09:00:00")
+    await seed.save()
+    await db.delete(temp)
+    await db.commit()
+    rows = await drill(client, project, "activity")
+    assert sorted(r["column_name"] for r in rows) == ["Todo", "Todo", "deleted column"]
+    assert await drill(client, project, "throughput") == []
+
+
+async def test_drill_down_rules(client, project, seed, team):
+    """TEST-TT-009-11 verifies REQ-TT-009-11: unknown kpi is 422; admins only (REQ-TT-009-12)."""
+    assert (await client.get(drill_url(project, "nope"))).status_code == 422
+    link = drill_url(project, "wip")
+    assert (await team["admin"].get(link)).status_code == 200
+    assert (await team["editor"].get(link)).status_code == 403
+    assert (await team["outsider"].get(link)).status_code == 404

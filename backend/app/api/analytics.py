@@ -23,3 +23,25 @@ async def analytics(
 ):
     """All KPIs of a project; project admins only. period: 7, 30 or 90 days."""
     return await svc.kpis(db, who, ref, period=period, board=board, tag=tag, tz=tz)
+
+
+@router.get("/projects/{ref}/analytics/tasks", response_model=list[schemas.DrillRow])
+async def analytics_tasks(
+    ref: str,
+    kpi: str,
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """The tasks behind one KPI number. week: the Monday of a weekly point; column: for wip;
+    actor (claude or user): for created and activity."""
+    return await svc.tasks_for(
+        db, who, ref, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
+        column=column, actor=actor,
+    )  # fmt: skip

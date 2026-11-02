@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -20,6 +20,10 @@ from app.services.principal import Principal
 
 PERIODS = (7, 30, 90)
 LIST_LIMIT = 10
+DRILL_KPIS = (
+    "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
+    "oldest_open", "activity", "ideas",
+)  # fmt: skip
 DELETED_COLUMN = "deleted column"
 
 
@@ -85,6 +89,7 @@ class Ctx:
     weeks: list[date]
     columns: dict[int, ColumnRow]
     tasks: list[TaskRow]  # the tasks the filters let through
+    everything: list[TaskRow]  # every task of the project
     moves: dict[int, list[Move]] = field(default_factory=dict)
     activity: list[Item] = field(default_factory=list)  # task activity in the period
     created_by: dict[int, Item] = field(default_factory=dict)  # task id -> its `created` row
@@ -92,6 +97,9 @@ class Ctx:
     def week_of(self, when: datetime) -> date:
         local = when.astimezone(self.tz).date()
         return local - timedelta(days=local.weekday())
+
+    def local_midnight(self, day: date) -> datetime:
+        return datetime.combine(day, time.min, tzinfo=self.tz).astimezone(UTC)
 
     def in_window(self, when: datetime) -> bool:
         return self.start <= when <= self.now
@@ -169,25 +177,28 @@ async def _context(
             Task.idea_id,
         ).where(Task.project_id == project.id)
     )
-    tasks = []
-    for t in task_rows.all():
-        if board_id is not None and columns[t.column_id].board_id != board_id:
-            continue
-        if filters.tag and filters.tag not in (t.tags or []):
-            continue
-        tasks.append(
-            TaskRow(
-                t.id,
-                f"{project.key}-{t.number:03d}",
-                t.title,
-                t.created_at,
-                list(t.tags or []),
-                t.due_date,
-                t.column_id,
-                t.idea_id,
-            )
+    everything = [
+        TaskRow(
+            t.id,
+            f"{project.key}-{t.number:03d}",
+            t.title,
+            t.created_at,
+            list(t.tags or []),
+            t.due_date,
+            t.column_id,
+            t.idea_id,
         )
-    ctx = Ctx(project.id, filters, board_id, tz, now, today, start, weeks, columns, tasks)
+        for t in task_rows.all()
+    ]
+    tasks = [
+        t
+        for t in everything
+        if (board_id is None or columns[t.column_id].board_id == board_id)
+        and (not filters.tag or filters.tag in t.tags)
+    ]
+    ctx = Ctx(
+        project.id, filters, board_id, tz, now, today, start, weeks, columns, tasks, everything
+    )
     await _load_moves(db, ctx)
     await _load_activity(db, ctx)
     return ctx
@@ -406,17 +417,25 @@ def claude_created_items(ctx: Ctx) -> list[Item]:
     return [i for i in ctx.created_by.values() if ctx.in_window(i.at)]
 
 
-async def ideas_funnel(db: AsyncSession, ctx: Ctx) -> schemas.IdeasFunnelOut:
+async def _ideas(db: AsyncSession, ctx: Ctx) -> list[tuple[int, str]]:
     stmt = select(Idea.id, Idea.status).where(Idea.project_id == ctx.project_id)
     if ctx.filters.tag:
         stmt = stmt.where(Idea.tags.contains([ctx.filters.tag]))
-    found = (await db.execute(stmt)).all()
-    ids = {i for i, _ in found}
-    produced = await db.scalar(select(func.count()).select_from(Task).where(Task.idea_id.in_(ids)))
+    return [(i, status) for i, status in (await db.execute(stmt)).all()]
+
+
+def tasks_from_ideas(ctx: Ctx, idea_ids: set[int]) -> list[TaskRow]:
+    """Board and tag filters do not apply: the funnel counts every task an idea produced."""
+    return [t for t in ctx.everything if t.idea_id in idea_ids]
+
+
+async def ideas_funnel(db: AsyncSession, ctx: Ctx) -> schemas.IdeasFunnelOut:
+    found = await _ideas(db, ctx)
     counts = {s.value: 0 for s in IdeaStatus}
     for _, status in found:
         counts[status] += 1
-    return schemas.IdeasFunnelOut(**counts, tasks_from_ideas=produced or 0)
+    produced = tasks_from_ideas(ctx, {i for i, _ in found})
+    return schemas.IdeasFunnelOut(**counts, tasks_from_ideas=len(produced))
 
 
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
@@ -501,3 +520,75 @@ async def kpis(
 ) -> schemas.KpisOut:
     filters = _filters(period, board, tag, tz)
     return await summary(db, await _context(db, principal, project_ref, filters))
+
+
+async def _drill_items(
+    db: AsyncSession, ctx: Ctx, kpi: str, week: date | None, column: int | None, actor: str | None
+) -> list[Item]:
+    def plain(tasks):  # a task listed for its own sake: it enters at its creation
+        return [Item(t, t.created_at) for t in tasks]
+
+    def only_week(items):
+        return [i for i in items if week is None or ctx.week_of(i.at) == week]
+
+    def only_actor(items):
+        return [i for i in items if actor is None or i.actor == actor]
+
+    if kpi == "throughput":
+        return only_week(throughput_items(ctx))
+    if kpi == "created":
+        return only_week(only_actor(claude_created_items(ctx)))
+    if kpi == "activity":
+        return only_week(only_actor(ctx.activity))
+    if kpi == "lead_time":
+        return lead_items(ctx)
+    if kpi == "cycle_time":
+        return cycle_items(ctx)
+    if kpi == "wip":
+        return plain(t for t in open_tasks(ctx) if column in (None, t.column_id))
+    if kpi == "blocked":
+        return plain(await blocked_tasks(db, ctx))
+    if kpi == "overdue":
+        return [Item(t, ctx.local_midnight(t.due_date)) for t in overdue_tasks(ctx)]
+    if kpi == "oldest_open":
+        return plain(oldest_open_tasks(ctx))
+    if kpi == "ideas":
+        return plain(tasks_from_ideas(ctx, {i for i, _ in await _ideas(db, ctx)}))
+    raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
+
+
+async def tasks_for(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    kpi: str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+) -> list[schemas.DrillRow]:
+    """The tasks behind one number (or one weekly point of it)."""
+    filters = _filters(period, board, tag, tz)
+    try:
+        monday = date.fromisoformat(week) if week else None
+    except ValueError as exc:
+        raise Invalid(f"week must be a date like 2026-10-26, not {week!r}") from exc
+    if actor not in (None, "claude", "user"):
+        raise Invalid(f"actor must be claude or user, not {actor!r}")
+    ctx = await _context(db, principal, project_ref, filters)
+    items = await _drill_items(db, ctx, kpi, monday, column, actor)
+    return [
+        schemas.DrillRow(
+            task_id=i.task.id,
+            key=i.task.key,
+            title=i.task.title,
+            board_name=ctx.columns[i.task.column_id].board_name,
+            column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
+            at=i.at,
+        )
+        for i in items
+    ]
