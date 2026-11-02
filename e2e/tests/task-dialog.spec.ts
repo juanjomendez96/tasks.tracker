@@ -115,8 +115,19 @@ test("every part is edited in place: click it, change it, no edit mode", async (
     due_date: "2030-01-15",
     pull_requests: ["https://github.com/acme/app/pull/7"],
   });
-  await expect(dialog.getByRole("complementary").getByText(/Edited .*title/)).toBeVisible();
   await evidence(page, "task-dialog-edited");
+
+  // The rail shows the two latest changes; the rest lives in the full history.
+  const rail = dialog.getByRole("complementary");
+  await expect(rail.getByText("Marked as is caused by")).toBeVisible();
+  await expect(rail.getByText("Created the task")).toBeHidden();
+  await rail.getByRole("button", { name: /View full history/ }).click();
+  const history = page.getByRole("dialog", { name: "Task history" });
+  await expect(history.getByText("Created the task")).toBeVisible();
+  await expect(history.getByText(/Edited .*title/)).toBeVisible();
+  await expect(history.getByText(/Moved from/)).toBeVisible();
+  await evidence(page, "task-history");
+  await history.getByRole("button", { name: "Close" }).click();
 
   const back = await (await seed.api.get(`/api/tasks/${releaseId}/links`)).json();
   expect(back.some((l: { kind: string; other: { id: number } }) => l.kind === "causes" && l.other.id === id)).toBe(true);

@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
 import { useInvalidating, useTaskActivity } from "@/lib/queries";
-import type { BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
+import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "./Inline";
@@ -42,11 +42,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function History({ taskId }: { taskId: number }) {
-  const { data: entries = [] } = useTaskActivity(taskId);
-  if (entries.length === 0) return <p className="text-ink-soft">Nothing recorded yet.</p>;
+function HistoryList({ entries }: { entries: Activity[] }) {
   return (
-    <ol className="flex max-h-64 flex-col gap-2.5 overflow-y-auto border-l border-line pl-3">
+    <ol className="flex flex-col gap-2.5 border-l border-line pl-3">
       {entries.map((e) => (
         <li key={e.id} className="relative text-xs">
           <span
@@ -62,6 +60,39 @@ function History({ taskId }: { taskId: number }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The latest two changes; the rest opens in its own dialog. */
+function History({ task }: { task: Task }) {
+  const { data: entries = [] } = useTaskActivity(task.id);
+  const [all, setAll] = useState(false);
+  if (entries.length === 0) return <p className="text-ink-soft">Nothing recorded yet.</p>;
+  return (
+    <>
+      <HistoryList entries={entries.slice(0, 2)} />
+      {entries.length > 2 && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="self-start text-xs font-semibold text-accent underline underline-offset-2 hover:brightness-90"
+        >
+          View full history ({entries.length})
+        </button>
+      )}
+      <Dialog open={all} onOpenChange={setAll} title="Task history">
+        <div className="flex flex-col gap-4">
+          <div className="mr-8">
+            <p className="font-mono text-xs text-ink-soft">{task.key}</p>
+            <h2 className="text-lg font-bold">History</h2>
+            <p className="text-ink-soft">{task.title}</p>
+          </div>
+          <div className="max-h-[60vh] overflow-y-auto pr-1 pl-2">
+            <HistoryList entries={entries} />
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
@@ -163,86 +194,20 @@ function TaskDetails({
 
   const main = (
     <>
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-1.5">
+        <button
+          type="button"
+          onClick={copyKey}
+          title="Copy the task key"
+          aria-label={`Task key ${task.key}. Click to copy`}
+          className="inline-flex w-fit items-center gap-1 rounded px-1 py-0.5 font-mono text-xs font-semibold text-ink-soft hover:bg-surface-2 hover:text-ink"
+        >
+          {task.key}
+          {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
+        </button>
         <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight font-bold">
           <InlineText label="Title" value={task.title} onSave={(title) => patch.mutateAsync({ title })} />
         </h2>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <PickBadge
-            label="Column"
-            value={String(task.column_id)}
-            options={view.columns.map((c) => ({ value: String(c.id), label: c.name }))}
-            onChange={(v) => moveColumn.mutate(Number(v))}
-            color={column?.color ?? "var(--ink-soft)"}
-            icon={column?.is_done ? <Check size={12} className="text-ok" aria-label="Done" /> : undefined}
-          >
-            {column?.name ?? "?"}
-          </PickBadge>
-          <PickBadge
-            label="Priority"
-            value={task.priority}
-            options={PRIORITIES.map((p) => ({ value: p, label: sentenceCase(p) }))}
-            onChange={(v) => patch.mutate({ priority: v as Priority })}
-            color={`var(--prio-${task.priority})`}
-          >
-            {sentenceCase(task.priority)} priority
-          </PickBadge>
-          <span className="relative inline-flex items-center gap-0.5">
-            <span className="relative inline-flex">
-              {task.due_date ? (
-                <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
-                  {overdue ? "Overdue · " : "Due "}
-                  {formatDay(task.due_date)}
-                </Badge>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
-                  <CalendarDays size={12} /> Due date
-                </span>
-              )}
-              <input
-                type="date"
-                aria-label="Due date"
-                value={task.due_date ?? ""}
-                onChange={(e) => patch.mutate({ due_date: e.target.value || null })}
-                onClick={(e) => e.currentTarget.showPicker?.()}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              />
-            </span>
-            {task.due_date && (
-              <button
-                type="button"
-                aria-label="Clear due date"
-                onClick={() => patch.mutate({ due_date: null })}
-                className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </span>
-          {task.blocked && (
-            <Badge tone="danger" icon={<Ban size={12} />} title="Blocked by a task that is not done yet">
-              Blocked
-            </Badge>
-          )}
-          {task.tags.map((t) => (
-            <span key={t} className="group/tag relative inline-flex">
-              <Badge color={tagColors[t] ?? "var(--ink-soft)"}>{t}</Badge>
-              <button
-                type="button"
-                aria-label={`Remove tag ${t}`}
-                onClick={() => patch.mutate({ tags: task.tags.filter((x) => x !== t) })}
-                className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 place-items-center rounded-full border border-line bg-surface text-ink-soft group-hover/tag:grid hover:text-ink"
-              >
-                <X size={10} />
-              </button>
-            </span>
-          ))}
-          <InlineAdd
-            label="Tag"
-            placeholder="New tag"
-            onAdd={(tag) => !task.tags.includes(tag) && patch.mutate({ tags: [...task.tags, tag] })}
-          />
-        </div>
       </header>
 
       <Section title="Description" icon={<FileText size={14} />}>
@@ -278,6 +243,95 @@ function TaskDetails({
 
   const side = (
     <>
+      <SideSection title="Properties">
+        <dl className="flex flex-col gap-2">
+          <Fact label="Status">
+            <PickBadge
+              label="Column"
+              value={String(task.column_id)}
+              options={view.columns.map((c) => ({ value: String(c.id), label: c.name }))}
+              onChange={(v) => moveColumn.mutate(Number(v))}
+              color={column?.color ?? "var(--ink-soft)"}
+              icon={column?.is_done ? <Check size={12} className="text-ok" aria-label="Done" /> : undefined}
+            >
+              {column?.name ?? "?"}
+            </PickBadge>
+          </Fact>
+          <Fact label="Priority">
+            <PickBadge
+              label="Priority"
+              value={task.priority}
+              options={PRIORITIES.map((p) => ({ value: p, label: sentenceCase(p) }))}
+              onChange={(v) => patch.mutate({ priority: v as Priority })}
+              color={`var(--prio-${task.priority})`}
+            >
+              {sentenceCase(task.priority)}
+            </PickBadge>
+          </Fact>
+          <Fact label="Due">
+            <span className="relative inline-flex items-center gap-0.5">
+              <span className="relative inline-flex">
+                {task.due_date ? (
+                  <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
+                    {overdue ? "Overdue · " : ""}
+                    {formatDay(task.due_date)}
+                  </Badge>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
+                    <CalendarDays size={12} /> Set date
+                  </span>
+                )}
+                <input
+                  type="date"
+                  aria-label="Due date"
+                  value={task.due_date ?? ""}
+                  onChange={(e) => patch.mutate({ due_date: e.target.value || null })}
+                  onClick={(e) => e.currentTarget.showPicker?.()}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </span>
+              {task.due_date && (
+                <button
+                  type="button"
+                  aria-label="Clear due date"
+                  onClick={() => patch.mutate({ due_date: null })}
+                  className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          </Fact>
+          {task.blocked && (
+            <Fact label="Blocked">
+              <Badge tone="danger" icon={<Ban size={12} />} title="Blocked by a task that is not done yet">
+                By an open task
+              </Badge>
+            </Fact>
+          )}
+        </dl>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {task.tags.map((t) => (
+            <span key={t} className="group/tag relative inline-flex">
+              <Badge color={tagColors[t] ?? "var(--ink-soft)"}>{t}</Badge>
+              <button
+                type="button"
+                aria-label={`Remove tag ${t}`}
+                onClick={() => patch.mutate({ tags: task.tags.filter((x) => x !== t) })}
+                className="absolute -top-1.5 -right-1.5 hidden h-4 w-4 place-items-center rounded-full border border-line bg-surface text-ink-soft group-hover/tag:grid hover:text-ink"
+              >
+                <X size={10} />
+              </button>
+            </span>
+          ))}
+          <InlineAdd
+            label="Tag"
+            placeholder="New tag"
+            onAdd={(tag) => !task.tags.includes(tag) && patch.mutate({ tags: [...task.tags, tag] })}
+          />
+        </div>
+      </SideSection>
+
       <SideSection title="Pull requests">
         <PullRequestsEditor
           value={task.pull_requests}
@@ -325,7 +379,7 @@ function TaskDetails({
       </SideSection>
 
       <SideSection title="History">
-        <History taskId={task.id} />
+        <History task={task} />
       </SideSection>
     </>
   );
@@ -350,17 +404,6 @@ function TaskDetails({
                 </option>
               ))}
             </select>
-            <span>›</span>
-            <button
-              type="button"
-              onClick={copyKey}
-              title="Copy the task key"
-              aria-label={`Task key ${task.key}. Click to copy`}
-              className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono font-semibold text-ink hover:bg-surface-2"
-            >
-              {task.key}
-              {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} className="text-ink-soft" />}
-            </button>
           </>
         }
         actions={
