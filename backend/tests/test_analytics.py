@@ -279,3 +279,149 @@ async def test_cycle_time_starts_when_work_leaves_the_first_column(client, proje
     assert data["cycle_time"]["count"] == 2  # a (3 days) and c (0 days)
     assert data["cycle_time"]["median_days"] == 1.5
     assert data["lead_time"]["count"] == 3
+
+
+async def test_wip_per_open_column_with_limits(client, project, seed, db):
+    """TEST-TT-009-04 verifies REQ-TT-009-04: open tasks per non-done column, flag over limit."""
+    seed.columns["In Progress"].wip_limit = 2
+    seed.columns["Review"].wip_limit = 1
+    for _ in range(3):
+        await seed.task("2026-09-01T09:00:00", column="In Progress", tags=["x"])
+    await seed.task("2026-09-01T09:00:00", column="Review")
+    await seed.task("2026-09-01T09:00:00", column="Done")
+    await seed.save()
+    data = await kpis(client, project)
+    cols = {c["name"]: c for c in data["wip"]["columns"]}
+    assert "Done" not in cols
+    assert (cols["In Progress"]["count"], cols["In Progress"]["over_limit"]) == (3, True)
+    assert (cols["Review"]["count"], cols["Review"]["over_limit"]) == (1, False)  # equal: fine
+    assert cols["Backlog"]["wip_limit"] is None and cols["Backlog"]["over_limit"] is False
+    # the period does not change WIP; the tag does
+    assert (await kpis(client, project, period=7))["wip"] == data["wip"]
+    tagged = {
+        c["name"]: c["count"] for c in (await kpis(client, project, tag="x"))["wip"]["columns"]
+    }
+    assert tagged["In Progress"] == 3 and tagged["Review"] == 0
+
+
+async def test_blocked_tasks_with_age(client, project, seed, db):
+    """TEST-TT-009-05 verifies REQ-TT-009-05: blocked by an open task, once, oldest first."""
+    from app.models import TaskLink
+
+    blocker1 = await seed.task("2026-10-01T12:00:00", column="In Progress")
+    blocker2 = await seed.task("2026-10-01T12:00:00", column="Todo")
+    finished = await seed.task("2026-10-01T12:00:00", column="Done")
+    twice = await seed.task("2026-10-20T12:00:00", title="blocked twice")
+    older = await seed.task("2026-10-10T12:00:00", title="blocked by a done one")
+    oldest = await seed.task("2026-10-02T12:00:00", title="blocked oldest")
+    await seed.save()
+    for source, target in (
+        (blocker1, twice),
+        (blocker2, twice),
+        (finished, older),
+        (blocker1, oldest),
+    ):
+        db.add(TaskLink(source_id=source.id, target_id=target.id, type="blocks"))
+    await db.commit()
+    blocked = (await kpis(client, project))["blocked"]
+    assert blocked["count"] == 2
+    assert [t["title"] for t in blocked["tasks"]] == ["blocked oldest", "blocked twice"]
+    assert blocked["tasks"][0]["age_days"] == 33.0  # 2026-10-02 12:00 to 2026-11-04 12:00
+
+
+async def test_overdue_and_oldest_open(client, project, seed):
+    """TEST-TT-009-06 verifies REQ-TT-009-06: overdue by local day, lists capped at 10."""
+    for n in range(12):
+        await seed.task(f"2026-09-{n + 1:02d}T09:00:00", due=f"2026-10-{n + 1:02d}", title=f"o{n}")
+    await seed.task("2026-10-30T09:00:00", due="2026-11-03", title="yesterday")
+    await seed.task("2026-10-30T09:00:00", due="2026-11-04", title="today")
+    done = await seed.task("2026-09-01T09:00:00", due="2026-10-01", title="finished")
+    await seed.done(done, "2026-10-02T09:00:00")
+    await seed.save()
+    data = await kpis(client, project)
+    overdue = data["overdue"]
+    assert overdue["count"] == 13  # 12 + yesterday
+    assert len(overdue["tasks"]) == 10
+    assert [t["title"] for t in overdue["tasks"][:2]] == ["o0", "o1"]
+    assert overdue["tasks"][0]["days_overdue"] == 34
+    oldest = data["oldest_open"]["tasks"]
+    assert len(oldest) == 10 and oldest[0]["title"] == "o0"
+    assert oldest[0]["age_days"] == round(
+        (NOW - at("2026-09-01T09:00:00")).total_seconds() / 86400, 1
+    )
+    # far east it is already the 5th, so the task due on the 4th is overdue too
+    late = await kpis(client, project, tz="Pacific/Kiritimati")  # already the 5th there
+    assert late["overdue"]["count"] == 14
+
+
+async def test_claude_share_per_week(client, project, seed):
+    """TEST-TT-009-08 verifies REQ-TT-009-08: tasks created and activity rows by actor."""
+    a = await seed.task("2026-10-27T09:00:00", actor="claude")
+    await seed.task("2026-10-28T09:00:00", actor="user")
+    await seed.task("2026-10-29T09:00:00", actor="user")
+    await seed.log(a, "updated", "2026-10-29T10:00:00", "claude")
+    b = await seed.task("2026-10-13T09:00:00", actor="user")
+    gone = await seed.task("2026-10-27T09:00:00", actor="claude")
+    await seed.save()
+    await seed.db.delete(gone)
+    await seed.db.commit()
+    data = await kpis(client, project)
+    weeks = {w["week"]: w for w in data["claude_share"]["weeks"]}
+    week = weeks["2026-10-26"]
+    assert (week["created_claude"], week["created_user"]) == (1, 2)
+    assert week["created_share"] == 33.3
+    assert (week["activity_claude"], week["activity_user"]) == (2, 2)
+    assert week["activity_share"] == 50.0
+    empty = weeks["2026-10-19"]
+    assert empty["created_share"] is None and empty["activity_share"] is None
+    totals = data["claude_share"]["totals"]
+    assert (totals["activity_claude"], totals["activity_user"]) == (2, 3)
+    assert b.id  # the 13th falls in the week of 10-12, counted for the user
+    assert weeks["2026-10-12"]["created_user"] == 1
+
+
+async def test_changes_count_includes_moves_into_a_deleted_column(client, project, seed, db):
+    """TEST-TT-009-17 verifies REQ-TT-009-17 (c): the move counts as activity, not as done."""
+    temp = Column(board_id=seed.columns["Done"].board_id, name="Temp", position=9.0, is_done=True)
+    db.add(temp)
+    await db.flush()
+    t = await seed.task("2026-10-10T09:00:00")
+    await seed.move(t, temp, "2026-10-11T09:00:00")
+    await seed.move(t, "Todo", "2026-10-12T09:00:00")
+    await seed.save()
+    await db.delete(temp)
+    await db.commit()
+    data = await kpis(client, project)
+    assert data["throughput"]["total"] == 0
+    assert data["claude_share"]["totals"]["activity_user"] == 3
+
+
+async def test_ideas_funnel_snapshot(client, project, seed, db):
+    """TEST-TT-009-09 verifies REQ-TT-009-09: ideas by status and tasks that came from ideas."""
+    from app.models import Idea
+
+    ideas = [
+        Idea(project_id=project["id"], title=f"i{n}", status=s, tags=tags)
+        for n, (s, tags) in enumerate(
+            [("new", []), ("new", ["t"]), ("exploring", []), ("promoted", ["t"]), ("discarded", [])]
+        )
+    ]
+    db.add_all(ideas)
+    await db.flush()
+    await seed.task("2026-10-10T09:00:00", idea=ideas[3].id)
+    await seed.task("2026-10-10T09:00:00", idea=ideas[3].id)
+    await seed.task("2026-10-10T09:00:00")
+    await seed.save()
+    funnel = (await kpis(client, project))["ideas_funnel"]
+    assert funnel == {
+        "new": 2,
+        "exploring": 1,
+        "promoted": 1,
+        "discarded": 1,
+        "tasks_from_ideas": 2,
+    }
+    tagged = (await kpis(client, project, tag="t", board="board", period=7))["ideas_funnel"]
+    assert tagged["new"] == 1 and tagged["promoted"] == 1 and tagged["exploring"] == 0
+    await db.delete(ideas[3])  # the link on the tasks is cleared
+    await db.commit()
+    assert (await kpis(client, project))["ideas_funnel"]["tasks_from_ideas"] == 0

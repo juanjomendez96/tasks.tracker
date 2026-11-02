@@ -9,16 +9,17 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, Task
+from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Task, TaskLink
 from app.services import boards, clock, permissions, projects
 from app.services.errors import Invalid
 from app.services.principal import Principal
 
 PERIODS = (7, 30, 90)
+LIST_LIMIT = 10
 DELETED_COLUMN = "deleted column"
 
 
@@ -85,6 +86,8 @@ class Ctx:
     columns: dict[int, ColumnRow]
     tasks: list[TaskRow]  # the tasks the filters let through
     moves: dict[int, list[Move]] = field(default_factory=dict)
+    activity: list[Item] = field(default_factory=list)  # task activity in the period
+    created_by: dict[int, Item] = field(default_factory=dict)  # task id -> its `created` row
 
     def week_of(self, when: datetime) -> date:
         local = when.astimezone(self.tz).date()
@@ -186,6 +189,7 @@ async def _context(
         )
     ctx = Ctx(project.id, filters, board_id, tz, now, today, start, weeks, columns, tasks)
     await _load_moves(db, ctx)
+    await _load_activity(db, ctx)
     return ctx
 
 
@@ -203,6 +207,38 @@ async def _load_moves(db: AsyncSession, ctx: Ctx) -> None:
     )
     for task_id, when, payload in rows.all():
         ctx.moves.setdefault(task_id, []).append(Move(when, payload.get("from"), payload.get("to")))
+
+
+async def _load_activity(db: AsyncSession, ctx: Ctx) -> None:
+    """Task activity rows in the period, and the `created` row of every task."""
+    by_id = {t.id: t for t in ctx.tasks}
+    rows = await db.execute(
+        select(
+            ActivityLog.entity_id,
+            ActivityLog.action,
+            ActivityLog.actor,
+            ActivityLog.created_at,
+            ActivityLog.payload,
+        )
+        .join(Task, Task.id == ActivityLog.entity_id)
+        .where(
+            Task.project_id == ctx.project_id,
+            ActivityLog.entity_type == "task",
+            (ActivityLog.created_at >= ctx.start) | (ActivityLog.action == "created"),
+        )
+        .order_by(ActivityLog.created_at, ActivityLog.id)
+    )
+    for task_id, action, actor, when, payload in rows.all():
+        task = by_id.get(task_id)
+        if task is None:
+            continue
+        # a move shows the column it went to, so a deleted one reads "deleted column"
+        column = payload.get("to") if action == "moved" else task.column_id
+        item = Item(task, when, column, actor)
+        if action == "created":
+            ctx.created_by[task_id] = item
+        if ctx.in_window(when):
+            ctx.activity.append(item)
 
 
 def done_entries(ctx: Ctx) -> list[Item]:
@@ -266,6 +302,123 @@ def _duration(items: list[Item], since) -> schemas.DurationOut:
     )
 
 
+def open_tasks(ctx: Ctx) -> list[TaskRow]:
+    return [t for t in ctx.tasks if ctx.is_open(t)]
+
+
+def wip_columns(ctx: Ctx) -> list[schemas.WipColumn]:
+    counts: dict[int, int] = {}
+    for task in open_tasks(ctx):
+        counts[task.column_id] = counts.get(task.column_id, 0) + 1
+    shown = [
+        c
+        for c in ctx.columns.values()
+        if not c.is_done and (ctx.board_id is None or c.board_id == ctx.board_id)
+    ]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    return [
+        schemas.WipColumn(
+            column_id=c.id,
+            name=c.name,
+            board_id=c.board_id,
+            board_name=c.board_name,
+            count=counts.get(c.id, 0),
+            wip_limit=c.wip_limit,
+            over_limit=c.wip_limit is not None and counts.get(c.id, 0) > c.wip_limit,
+        )
+        for c in shown
+    ]
+
+
+async def blocked_tasks(db: AsyncSession, ctx: Ctx) -> list[TaskRow]:
+    """Open tasks that an open task blocks, once each, oldest first."""
+    by_id = {t.id: t for t in ctx.tasks}
+    rows = await db.execute(
+        select(TaskLink.source_id, TaskLink.target_id)
+        .join(Task, Task.id == TaskLink.target_id)
+        .where(Task.project_id == ctx.project_id, TaskLink.type == "blocks")
+    )
+    open_here = {t.id for t in open_tasks(ctx)}
+    open_anywhere = await _open_ids(db, ctx)
+    blocked = {t for source, t in rows.all() if source in open_anywhere and t in open_here}
+    return sorted((by_id[i] for i in blocked), key=lambda t: t.created_at)
+
+
+async def _open_ids(db: AsyncSession, ctx: Ctx) -> set[int]:
+    """Open tasks of the whole project (a blocker may sit on another board or lack the tag)."""
+    rows = await db.execute(
+        select(Task.id, Task.column_id).where(Task.project_id == ctx.project_id)
+    )
+    return {task_id for task_id, column_id in rows.all() if not ctx.is_done(column_id)}
+
+
+def overdue_tasks(ctx: Ctx) -> list[TaskRow]:
+    late = [t for t in open_tasks(ctx) if t.due_date and t.due_date < ctx.today]
+    return sorted(late, key=lambda t: (t.due_date, t.created_at))
+
+
+def oldest_open_tasks(ctx: Ctx) -> list[TaskRow]:
+    return sorted(open_tasks(ctx), key=lambda t: t.created_at)
+
+
+def _age(ctx: Ctx, task: TaskRow) -> float:
+    return _days((ctx.now - task.created_at).total_seconds())
+
+
+def _share(claude: int, user: int) -> float | None:
+    return round(100 * claude / (claude + user), 1) if claude + user else None
+
+
+def _by_actor(ctx: Ctx, items: list[Item]) -> dict[date | None, dict[str, int]]:
+    """Counts of items per week and actor; the None key holds the totals."""
+    out: dict[date | None, dict[str, int]] = {
+        w: {"claude": 0, "user": 0} for w in [*ctx.weeks, None]
+    }
+    for item in items:
+        for key in (ctx.week_of(item.at), None):
+            out[key][item.actor] += 1
+    return out
+
+
+def claude_share(ctx: Ctx) -> schemas.ClaudeShareOut:
+    created = _by_actor(ctx, claude_created_items(ctx))
+    activity = _by_actor(ctx, ctx.activity)
+
+    def row(key):
+        c, a = created[key], activity[key]
+        return {
+            "created_claude": c["claude"],
+            "created_user": c["user"],
+            "created_share": _share(c["claude"], c["user"]),
+            "activity_claude": a["claude"],
+            "activity_user": a["user"],
+            "activity_share": _share(a["claude"], a["user"]),
+        }
+
+    return schemas.ClaudeShareOut(
+        weeks=[schemas.ClaudeShareWeek(week=w.isoformat(), **row(w)) for w in ctx.weeks],
+        totals=schemas.ClaudeShareTotals(**row(None)),
+    )
+
+
+def claude_created_items(ctx: Ctx) -> list[Item]:
+    """The `created` rows (with their actor) of tasks created in the period."""
+    return [i for i in ctx.created_by.values() if ctx.in_window(i.at)]
+
+
+async def ideas_funnel(db: AsyncSession, ctx: Ctx) -> schemas.IdeasFunnelOut:
+    stmt = select(Idea.id, Idea.status).where(Idea.project_id == ctx.project_id)
+    if ctx.filters.tag:
+        stmt = stmt.where(Idea.tags.contains([ctx.filters.tag]))
+    found = (await db.execute(stmt)).all()
+    ids = {i for i, _ in found}
+    produced = await db.scalar(select(func.count()).select_from(Task).where(Task.idea_id.in_(ids)))
+    counts = {s.value: 0 for s in IdeaStatus}
+    for _, status in found:
+        counts[status] += 1
+    return schemas.IdeasFunnelOut(**counts, tasks_from_ideas=produced or 0)
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -277,9 +430,11 @@ def _weeks(ctx: Ctx, counts: dict[date, int]) -> list[schemas.WeekCount]:
     return [schemas.WeekCount(week=w.isoformat(), count=counts[w]) for w in ctx.weeks]
 
 
-def summary(ctx: Ctx) -> schemas.KpisOut:
+async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
     done = _per_week(ctx, throughput_items(ctx))
     created = _per_week(ctx, created_items(ctx))
+    blocked = await blocked_tasks(db, ctx)
+    late = overdue_tasks(ctx)
     return schemas.KpisOut(
         project_id=ctx.project_id,
         period=ctx.filters.period,
@@ -291,6 +446,35 @@ def summary(ctx: Ctx) -> schemas.KpisOut:
         throughput=schemas.ThroughputOut(total=sum(done.values()), weeks=_weeks(ctx, done)),
         lead_time=_duration(lead_items(ctx), lambda i: i.task.created_at),
         cycle_time=_duration(cycle_items(ctx), lambda i: i.started_at),
+        wip=schemas.WipOut(columns=wip_columns(ctx)),
+        blocked=schemas.BlockedOut(
+            count=len(blocked),
+            tasks=[
+                schemas.AgedTask(task_id=t.id, key=t.key, title=t.title, age_days=_age(ctx, t))
+                for t in blocked
+            ],
+        ),
+        overdue=schemas.OverdueOut(
+            count=len(late),
+            tasks=[
+                schemas.OverdueTask(
+                    task_id=t.id,
+                    key=t.key,
+                    title=t.title,
+                    due_date=t.due_date,
+                    days_overdue=(ctx.today - t.due_date).days,
+                )
+                for t in late[:LIST_LIMIT]
+            ],
+        ),
+        oldest_open=schemas.OldestOpenOut(
+            tasks=[
+                schemas.AgedTask(task_id=t.id, key=t.key, title=t.title, age_days=_age(ctx, t))
+                for t in oldest_open_tasks(ctx)[:LIST_LIMIT]
+            ]
+        ),
+        claude_share=claude_share(ctx),
+        ideas_funnel=await ideas_funnel(db, ctx),
         created_vs_completed=schemas.CreatedCompletedOut(
             weeks=[
                 schemas.CreatedCompletedWeek(
@@ -316,4 +500,4 @@ async def kpis(
     tz: str = "UTC",
 ) -> schemas.KpisOut:
     filters = _filters(period, board, tag, tz)
-    return summary(await _context(db, principal, project_ref, filters))
+    return await summary(db, await _context(db, principal, project_ref, filters))

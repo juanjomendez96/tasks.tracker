@@ -595,6 +595,75 @@ class DurationOut(BaseModel):
     count: int  # tasks in the sample
 
 
+class WipColumn(BaseModel):
+    column_id: int
+    name: str
+    board_id: int
+    board_name: str
+    count: int
+    wip_limit: int | None
+    over_limit: bool
+
+
+class WipOut(BaseModel):
+    columns: list[WipColumn]
+
+
+class AgedTask(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    age_days: float
+
+
+class BlockedOut(BaseModel):
+    count: int
+    tasks: list[AgedTask]
+
+
+class OverdueTask(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    due_date: date
+    days_overdue: int
+
+
+class OverdueOut(BaseModel):
+    count: int
+    tasks: list[OverdueTask]  # at most 10, oldest due first
+
+
+class OldestOpenOut(BaseModel):
+    tasks: list[AgedTask]  # at most 10
+
+
+class ClaudeShareTotals(BaseModel):
+    created_claude: int
+    created_user: int
+    created_share: float | None  # percent of the tasks created; None when there are none
+    activity_claude: int
+    activity_user: int
+    activity_share: float | None
+
+
+class ClaudeShareWeek(ClaudeShareTotals):
+    week: str
+
+
+class ClaudeShareOut(BaseModel):
+    weeks: list[ClaudeShareWeek]
+    totals: ClaudeShareTotals
+
+
+class IdeasFunnelOut(BaseModel):
+    new: int
+    exploring: int
+    promoted: int
+    discarded: int
+    tasks_from_ideas: int
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -606,4 +675,10 @@ class KpisOut(BaseModel):
     throughput: ThroughputOut
     lead_time: DurationOut
     cycle_time: DurationOut
+    wip: WipOut
+    blocked: BlockedOut
+    overdue: OverdueOut
+    oldest_open: OldestOpenOut
     created_vs_completed: CreatedCompletedOut
+    claude_share: ClaudeShareOut
+    ideas_funnel: IdeasFunnelOut
