@@ -318,3 +318,107 @@ test.describe("the timeline", () => {
     }
   });
 });
+
+// --- dependencies and conflicts -----------------------------------------------------------------
+
+test.describe("dependencies", () => {
+  let links: Seed;
+  let ids: Record<string, number>;
+  test.beforeAll(async () => {
+    links = await seedProject("roadmap links");
+    ids = {};
+    ids.fine = await links.task("Blocker that ends in time", "Todo", { start_date: isoIn(-2), due_date: isoIn(3) });
+    ids.clash = await links.task("Blocker that ends too late", "Todo", { start_date: isoIn(-2), due_date: isoIn(9) });
+    ids.ok = await links.task("Starts after its blocker", "Todo", { start_date: isoIn(6), due_date: isoIn(12) });
+    ids.bad = await links.task("Starts before its blocker is done", "Todo", { start_date: isoIn(4), due_date: isoIn(14) });
+    await links.api.post(`/api/tasks/${ids.fine}/links`, { data: { other_id: ids.ok, kind: "blocks" } });
+    await links.api.post(`/api/tasks/${ids.clash}/links`, { data: { other_id: ids.bad, kind: "blocks" } });
+    await links.api.post(`/api/tasks/${ids.fine}/links`, { data: { other_id: await links.task("Not on the plan", "Todo"), kind: "blocks" } });
+  });
+  test.afterAll(async () => {
+    await links.cleanup();
+  });
+
+  /** The strongest non-background colour in a small box of the canvas (css pixels). */
+  const inkAt = async (page: Page, x: number, y: number, size = 4) =>
+    page.getByRole("img", { name: "Roadmap timeline" }).locator("canvas").evaluate(
+      (canvas: HTMLCanvasElement, [px, py, s]) => {
+        const rect = canvas.getBoundingClientRect();
+        const k = canvas.width / rect.width;
+        const ctx = canvas.getContext("2d")!;
+        let best = { r: 255, g: 255, b: 255, spread: 0 };
+        for (let dx = -s; dx <= s; dx++)
+          for (let dy = -s; dy <= s; dy++) {
+            const [r, g, b] = ctx.getImageData(Math.round((px - rect.left + dx) * k), Math.round((py - rect.top + dy) * k), 1, 1).data;
+            const spread = Math.max(r, g, b) - Math.min(r, g, b) + (255 - Math.min(r, g, b));
+            if (spread > best.spread) best = { r, g, b, spread };
+          }
+        return best;
+      },
+      [x, y, size] as [number, number, number],
+    );
+  const red = (c: { r: number; g: number; b: number }) => c.r > 170 && c.g < 120 && c.b < 120;
+
+  test("arrows join blocking tasks that are both on the plan", async ({ page }) => {
+    // TEST-TT-010-15 verifies REQ-TT-010-14.
+    await page.goto(`/p/${links.project.slug}/roadmap`);
+    const timeline = page.getByTestId("timeline");
+    await expect(timeline).toHaveAttribute("data-bars", "4");
+    await expect(timeline).toHaveAttribute("data-dependencies", "2"); // the link to the undated task has no arrow
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+    const list = page.getByRole("list", { name: "Dependencies" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await expect(list).toContainText("blocks");
+    await page.waitForTimeout(300);
+
+    const box = (await timeline.boundingBox())!;
+    const ppd = Number(await timeline.getAttribute("data-px-per-day"));
+    const first = Number(await timeline.getAttribute("data-start-day"));
+    const rowOf = async (id: number) => Number(await page.locator(`button[data-task-id="${id}"]`).getAttribute("data-row"));
+    const endOf = async (id: number) => dayNumber((await page.locator(`button[data-task-id="${id}"]`).getAttribute("data-end"))!);
+    // the first leg of an arrow leaves the end of the blocker and turns down at +8 px
+    for (const [from, to] of [[ids.fine, ids.ok], [ids.clash, ids.bad]] as const) {
+      const x = box.x + (((await endOf(from)) + 1 - first) * ppd) + 8;
+      const y1 = box.y + ((await rowOf(from)) + 0.5) * 28;
+      const y2 = box.y + ((await rowOf(to)) + 0.5) * 28;
+      const found = await inkAt(page, x, y1 + (y2 - y1) / 4, 2);
+      expect(Math.min(found.r, found.g, found.b)).toBeLessThan(150); // a dark line, not the pale grid
+    }
+    await evidence(page, "roadmap-dependencies");
+  });
+
+  test("a blocker due after the blocked task starts is a conflict on the arrow and on the task", async ({ page }) => {
+    // TEST-TT-010-35 verifies REQ-TT-010-15.
+    await page.goto(`/p/${links.project.slug}/roadmap`);
+    const timeline = page.getByTestId("timeline");
+    await expect(timeline).toHaveAttribute("data-conflicts", "1");
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+    await expect(page.getByRole("list", { name: "Dependencies" }).getByRole("listitem").filter({ hasText: "scheduling conflict" })).toHaveCount(1);
+    await expect(page.locator(`button[data-task-id="${ids.bad}"]`)).toHaveAttribute("aria-label", /starts before a blocker is finished/);
+    await expect(page.locator(`button[data-task-id="${ids.ok}"]`)).not.toHaveAttribute("aria-label", /starts before a blocker/);
+    await page.waitForTimeout(300);
+
+    const box = (await timeline.boundingBox())!;
+    const ppd = Number(await timeline.getAttribute("data-px-per-day"));
+    const first = Number(await timeline.getAttribute("data-start-day"));
+    const row = async (id: number) => Number(await page.locator(`button[data-task-id="${id}"]`).getAttribute("data-row"));
+    const attr = async (id: number, name: string) => dayNumber((await page.locator(`button[data-task-id="${id}"]`).getAttribute(name))!);
+    // the arrow: red when it is the conflict, grey otherwise (dashes leave gaps, so look along the line)
+    const along = async (from: number, to: number) => {
+      const x = box.x + (((await attr(from, "data-end")) + 1 - first) * ppd) + 8;
+      const y1 = box.y + ((await row(from)) + 0.5) * 28;
+      const y2 = box.y + ((await row(to)) + 0.5) * 28;
+      const found = [];
+      for (const f of [0.15, 0.25, 0.35, 0.45]) found.push(await inkAt(page, x, y1 + (y2 - y1) * f, 1));
+      return found;
+    };
+    expect((await along(ids.clash, ids.bad)).some(red)).toBeTruthy();
+    expect((await along(ids.fine, ids.ok)).some(red)).toBeFalsy();
+    // the blocked task's bar has a red outline, the other one has none
+    const edge = async (id: number) =>
+      inkAt(page, box.x + ((await attr(id, "data-start")) - first) * ppd, box.y + ((await row(id)) + 0.5) * 28, 1);
+    expect(red(await edge(ids.bad))).toBeTruthy();
+    expect(red(await edge(ids.ok))).toBeFalsy();
+    await evidence(page, "roadmap-conflict");
+  });
+});
