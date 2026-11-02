@@ -606,6 +606,8 @@ class WipColumn(BaseModel):
 
 
 class WipOut(BaseModel):
+    total: int  # open tasks in the columns listed
+    over_limit_count: int  # how many columns are over their limit
     columns: list[WipColumn]
 
 

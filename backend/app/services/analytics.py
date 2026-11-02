@@ -344,6 +344,15 @@ def wip_columns(ctx: Ctx) -> list[schemas.WipColumn]:
     ]
 
 
+def _wip(ctx: Ctx) -> schemas.WipOut:
+    columns = wip_columns(ctx)
+    return schemas.WipOut(
+        total=sum(c.count for c in columns),
+        over_limit_count=sum(c.over_limit for c in columns),
+        columns=columns,
+    )
+
+
 async def blocked_tasks(db: AsyncSession, ctx: Ctx) -> list[TaskRow]:
     """Open tasks that an open task blocks, once each, oldest first."""
     by_id = {t.id: t for t in ctx.tasks}
@@ -468,7 +477,7 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         throughput=schemas.ThroughputOut(total=sum(done.values()), weeks=_weeks(ctx, done)),
         lead_time=_duration(lead_items(ctx), lambda i: i.task.created_at),
         cycle_time=_duration(cycle_items(ctx), lambda i: i.started_at),
-        wip=schemas.WipOut(columns=wip_columns(ctx)),
+        wip=_wip(ctx),
         blocked=schemas.BlockedOut(
             count=len(blocked),
             tasks=[

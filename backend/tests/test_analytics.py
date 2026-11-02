@@ -295,6 +295,7 @@ async def test_wip_per_open_column_with_limits(client, project, seed, db):
     data = await kpis(client, project)
     cols = {c["name"]: c for c in data["wip"]["columns"]}
     assert "Done" not in cols
+    assert (data["wip"]["total"], data["wip"]["over_limit_count"]) == (4, 1)
     assert (cols["In Progress"]["count"], cols["In Progress"]["over_limit"]) == (3, True)
     assert (cols["Review"]["count"], cols["Review"]["over_limit"]) == (1, False)  # equal: fine
     assert cols["Backlog"]["wip_limit"] is None and cols["Backlog"]["over_limit"] is False

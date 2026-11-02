@@ -2,6 +2,7 @@ import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
 import { SecurityEvents } from "@/features/admin/SecurityEvents";
 import { Users } from "@/features/admin/Users";
 import { ChangePassword } from "@/features/auth/ChangePassword";
@@ -68,6 +69,7 @@ function Workspace() {
             <Route index element={<ProjectIndex />} />
             <Route path="b/:board" element={<Board />} />
             <Route path="ideas" element={<Ideas />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="/ideas" element={<Ideas />} />

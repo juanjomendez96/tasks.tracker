@@ -35,6 +35,10 @@ import type {
   TaskLink,
   TaskRef,
   LinkKind,
+  Kpis,
+  KpiFilters,
+  DrillQuery,
+  DrillRow,
 } from "./types";
 
 let csrfToken = "";
@@ -81,6 +85,12 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  // analytics (project admins)
+  kpis: (project: string, f: KpiFilters, tz: string) =>
+    request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
+  kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
+    request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
+
   // signing in
   me: () => request<Me>("/auth/me").catch((e) => (e instanceof ApiError && e.status === 401 ? null : Promise.reject(e))),
   signIn: (username: string, password: string) =>
