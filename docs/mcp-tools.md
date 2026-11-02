@@ -1,0 +1,96 @@
+# MCP tools
+
+The MCP server is defined in [`backend/app/mcp_server.py`](../backend/app/mcp_server.py) and mounted at
+`http://localhost:8000/mcp`. It needs the bearer token (see [architecture.md](architecture.md#authentication)).
+Each tool is a thin wrapper over a service, and it runs as the actor `claude`.
+
+Conventions used below:
+
+- Arguments are listed as `name` (type, default). An argument with no default is required.
+- `project` and `board` are a slug or an id. When `board` is left out, the project's first board is used.
+- `column` is a column name or id, for example `In Progress`.
+- Wherever a task is expected, `task_id` accepts a task key such as `TT-001` or a numeric id. The
+  exception is `link_task_to_session`, which takes a numeric `task_id` only.
+- `session` is a Claude session id (the external id given to `start_session`) or the internal id.
+- Enumerated values: `priority` is `low`, `medium`, `high` or `urgent`. `type` in `define_field` is `text`,
+  `number`, `select`, `date`, `checkbox` or `url`.
+- A domain error (an unknown project, a bad column name, an invalid link) is returned to Claude with its
+  message. The tool does not fail with a generic error.
+
+## Projects and boards
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `list_projects` | none | List active projects (id, slug, name, description). |
+| `get_board` | `project` (str), `board` (str, default first board) | A board with its columns and tasks, the project's boards and its custom field definitions. |
+| `create_project` | `name` (str), `description` (str, `""`) | Create a project with one board ("Board") and the default columns. |
+| `update_project` | `project` (str), `name` (str), `description` (str), `color` (str, `#rrggbb`), `priority_colors` (map of priority to colour) | Change a project's name, description, accent colour (#rrggbb) or priority colours. All but `project` are optional. |
+| `list_boards` | `project` (str) | List a project's boards in order. |
+| `create_board` | `project` (str), `name` (str), `copy_columns_from` (str, board), `color` (str) | Add a board to a project. It gets the default columns, or a copy of another board's. |
+| `add_column` | `project` (str), `name` (str), `board` (str), `color` (str), `wip_limit` (int), `is_done` (bool, `false`) | Add a column at the end of a board. |
+| `update_column` | `project` (str), `column` (str), `board` (str), `name` (str), `color` (str), `wip_limit` (int), `is_done` (bool) | Rename or restyle a column (found by name or id). Only the values you pass change. |
+
+## Customisation
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `define_field` | `project` (str), `label` (str), `type` (see above), `options` (list of str, required for `select`), `show_on_card` (bool, `false`) | Define a custom task field for a project (shared by all its boards). The field key is derived from the label, e.g. "Skill" becomes `skill`. |
+| `set_tag_color` | `project` (str), `tag` (str), `color` (str, `#rrggbb`) | Give a tag a colour (#rrggbb) within a project. |
+
+## Tasks
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `search_tasks` | `query` (str), `project` (str), `board` (str, needs `project`), `tag` (str), `column` (str, needs `project`), `priority` (see above), `fields` (object, e.g. `{"skill": "fastapi"}`), `limit` (int, `50`) | Search tasks by text, tag, priority or custom field values (exact match). |
+| `get_task` | `task_id` (key or id) | One task in full, including its output, its links to other tasks and its comments. |
+| `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. |
+| `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. |
+| `move_task` | `task_id` (key or id), `column` (str), `board` (str, defaults to the task's board), `position` (`top` or `bottom`, `bottom`) | Move a task to a column (by name or id), optionally on another board of its project. |
+| `add_pull_request` | `task_id` (key or id), `url` (str) | Attach a pull request link to a task without touching the ones already there. |
+
+## Links and comments
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `link_tasks` | `task_id` (key or id), `other_task_id` (key or id), `kind` (see below) | Link two tasks of the same project. `kind` is how `task_id` relates to `other_task_id`. |
+| `unlink_tasks` | `task_id` (key or id), `other_task_id` (key or id), `kind` (see below, optional) | Remove the link(s) between two tasks; pass `kind` to remove only that one. |
+| `add_comment` | `task_id` (key or id), `text` (str, markdown) | Comment on a task (markdown). Use it to leave what a session found out or decided on the task it belongs to: the session id or link, the branch, decisions, blockers. |
+
+Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplicates`, `duplicated_by`,
+`follows_up`, `followed_up_by`. Linking once is enough, because the other task shows the inverse. See
+[data-model.md](data-model.md#links).
+
+## Ideas
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). |
+| `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. |
+| `list_ideas` | `project` (str), `status` (str), `tag` (str), `sort` (str, `newest`) | List ideas. `status` is `new`, `exploring`, `promoted`, `discarded` or `open` (new and exploring). `sort` is `newest`, `impact`, `effort` or `quick_wins` (high impact for low effort first). |
+| `promote_idea` | `idea_id` (int), `board` (str), `column` (str), `titles` (list of str) | Turn an idea into tasks on a board of its project; returns the created tasks. Without `titles` the idea becomes one task carrying its problem, outcome and notes. With `titles` it is split into one task per title. `board` defaults to the first board, `column` to its first. |
+
+Idea statuses: `new`, `exploring`, `promoted`, `discarded`.
+
+## Claude sessions
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `start_session` | `external_session_id` (str), `project` (str), `title` (str, `""`), `cwd` (str), `git_branch` (str), `model` (str) | Register (or resume) the current Claude session. Idempotent on `external_session_id`. |
+| `log_session_note` | `session` (str), `text` (str, markdown) | Append a timestamped markdown note (decision, finding, blocker) to a session. |
+| `link_task_to_session` | `session` (str), `task_id` (int), `relation` (`created`, `worked_on` or `completed`, default `worked_on`) | Link a task to a session as created, worked on, or completed. |
+| `end_session` | `session` (str), `summary` (str, `""`) | Close a session with a markdown summary of what was done and what is left. |
+
+## Resources and prompts
+
+These are not tools, but Claude can read or run them through MCP:
+
+| Name | Kind | What it does |
+|---|---|---|
+| `board://{project}` | resource (JSON) | Snapshot of a project's first board (slug or id). |
+| `board://{project}/{board}` | resource (JSON) | Snapshot of one board of a project. |
+| `plan_next_steps` | prompt, takes `project` | Asks Claude to review a project's board, summarise what is in progress and blocked, and propose the three most valuable next tasks. It asks before it moves or creates anything. |
+
+## Deliberately not in MCP
+
+Deleting projects, boards, columns and fields is only possible in the UI. The project rule is to keep
+destructive structure changes out of MCP.

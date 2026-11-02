@@ -6,6 +6,12 @@ Personal agentic Kanban: projects → boards → columns → tasks, plus ideas a
 
 The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition of done) apply to every change.
 
+## Further docs
+- [docs/architecture.md](docs/architecture.md): containers, layering, how a change reaches the UI, auth, the MCP mount.
+- [docs/data-model.md](docs/data-model.md): every entity, how they relate, task keys, subtasks and links.
+- [docs/mcp-tools.md](docs/mcp-tools.md): every MCP tool with its arguments.
+- [docs/samd/sdlc.md](docs/samd/sdlc.md): the SDLC guide (written on another branch).
+
 ## Stack
 - `backend/`: FastAPI, async SQLAlchemy 2 + asyncpg, Alembic, PostgreSQL 17, `mcp` SDK (`MCPServer`). Managed with uv.
 - `frontend/`: React 19 + Vite + TS + Tailwind v4, TanStack Query, dnd-kit, Radix. Hand-written shadcn-style components in `src/components/ui`. All design tokens live in `src/theme.css`. TypeScript 7: no `baseUrl` (use relative `paths`).
