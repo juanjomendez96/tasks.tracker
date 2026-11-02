@@ -3,6 +3,8 @@ from enum import StrEnum
 from typing import ClassVar
 
 from sqlalchemy import (
+    DDL,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -11,9 +13,11 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -79,6 +83,23 @@ class SessionRelation(StrEnum):
     created = "created"
     worked_on = "worked_on"
     completed = "completed"
+
+
+class AppRole(StrEnum):
+    """What a person may do in the application as a whole (one per user)."""
+
+    admin = "admin"
+    user = "user"
+    auditor = "auditor"
+
+
+class MemberRole(StrEnum):
+    """What a member may do in one project (or, as an override, on one board)."""
+
+    admin = "admin"
+    editor = "editor"
+    reviewer = "reviewer"
+    auditor = "auditor"
 
 
 class TimestampMixin:
@@ -330,6 +351,145 @@ class ActivityLog(Base):
     entity_type: Mapped[str] = mapped_column(String(30))
     entity_id: Mapped[int] = mapped_column(Integer)
     action: Mapped[str] = mapped_column(String(30))
+    # "claude" when the change came through the MCP endpoint, "user" otherwise.
     actor: Mapped[str] = mapped_column(String(10), default="user")
+    # Who did it. Empty for rows written before accounts existed (and for system actions).
+    actor_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# The audit trail is append-only below the application: the database refuses UPDATE and DELETE.
+APPEND_ONLY_FUNCTION = """
+CREATE OR REPLACE FUNCTION activity_log_append_only() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'activity_log is append-only';
+END;
+$$ LANGUAGE plpgsql
+"""
+APPEND_ONLY_TRIGGER = """
+CREATE TRIGGER activity_log_append_only BEFORE UPDATE OR DELETE ON activity_log
+FOR EACH ROW EXECUTE FUNCTION activity_log_append_only()
+"""
+# Tests build tables from the models, so the trigger is attached to table creation too.
+event.listen(ActivityLog.__table__, "after_create", DDL(APPEND_ONLY_FUNCTION))
+event.listen(ActivityLog.__table__, "after_create", DDL(APPEND_ONLY_TRIGGER))
+
+
+class User(TimestampMixin, Base):
+    """A person with an account. Never deleted (disabled instead), so history keeps its names."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("app_role IN ('admin', 'user', 'auditor')", name="ck_users_app_role"),
+        CheckConstraint("username ~ '^[a-z0-9._-]{3,40}$'", name="ck_users_username"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(40), unique=True)  # stored lower-case
+    display_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    password_hash: Mapped[str] = mapped_column(Text)
+    app_role: Mapped[str] = mapped_column(
+        String(10), default=AppRole.user.value, server_default=AppRole.user.value
+    )
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    failed_sign_ins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TotpCredential(Base):
+    """A user's authenticator secret, encrypted. Unconfirmed until the first code is proven."""
+
+    __tablename__ = "totp_credentials"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    secret_encrypted: Mapped[bytes] = mapped_column(LargeBinary)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class RecoveryCode(Base):
+    __tablename__ = "recovery_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 hex
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserSession(Base):
+    """A signed-in browser. Only the SHA-256 of the cookie value is stored."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Sent by the page as X-CSRF-Token on writes; useless without the cookie.
+    csrf_token: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PendingLogin(Base):
+    """Between the password step and the code step. Short-lived and single use."""
+
+    __tablename__ = "pending_logins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ApiToken(Base):
+    """A personal token for Claude and scripts. Only the SHA-256 of the value is stored."""
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    token_prefix: Mapped[str] = mapped_column(String(12))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProjectMembership(Base):
+    __tablename__ = "project_memberships"
+    __table_args__ = (
+        UniqueConstraint("project_id", "user_id"),
+        CheckConstraint(
+            "role IN ('admin', 'editor', 'reviewer', 'auditor')", name="ck_project_memberships_role"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+
+
+class BoardMembership(Base):
+    """A member's role on one board, in place of their project role. Never admin."""
+
+    __tablename__ = "board_memberships"
+    __table_args__ = (
+        UniqueConstraint("board_id", "user_id"),
+        CheckConstraint(
+            "role IN ('editor', 'reviewer', 'auditor')", name="ck_board_memberships_role"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board_id: Mapped[int] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(10))

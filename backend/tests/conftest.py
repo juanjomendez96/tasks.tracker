@@ -5,15 +5,26 @@ _base = os.environ.get("DATABASE_URL", "postgresql+asyncpg://tracker:tracker@db:
 TEST_DB = "tracker_test"
 os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
 os.environ["TRACKER_TOKEN"] = "test-token"
+os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE="  # 32 bytes
+os.environ["TRACKER_ADMIN_USERNAME"] = ""
+os.environ["TRACKER_ADMIN_PASSWORD"] = ""
+os.environ["TRACKER_ADMIN_TOTP_SECRET"] = ""
 
 import pytest
 import pytest_asyncio
+from argon2 import PasswordHasher
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import Base, SessionLocal, engine
 from app.main import app
+from app.services import clock, passwords, users
+
+# Cheap Argon2 parameters keep the suite fast; the hashes are still Argon2id.
+passwords.hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+
+PASSWORD = "correct horse battery"
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -63,3 +74,31 @@ async def db():
 @pytest.fixture
 def anon():
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.fixture
+def frozen_clock(monkeypatch):
+    """A clock the test can move: `frozen_clock.advance(seconds=5)`."""
+    from datetime import UTC, datetime, timedelta
+
+    class Frozen:
+        value = datetime.now(UTC)
+
+        def advance(self, **kwargs):
+            self.value += timedelta(**kwargs)
+
+    frozen = Frozen()
+    monkeypatch.setattr(clock, "now", lambda: frozen.value)
+    return frozen
+
+
+@pytest_asyncio.fixture
+async def make_user(db):
+    """Create an account directly: `await make_user("alice", "auditor")`."""
+
+    async def make(username="alice.example", role="user", password=PASSWORD, **kwargs):
+        user = await users.add_user(db, username, password, role, **kwargs)
+        await db.commit()
+        return user
+
+    return make
