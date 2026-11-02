@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project are documented here. Entries are generated on release from
+Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
+
+## [0.0.1](https://github.com/juanjomendez96/tasks.tracker/releases/tag/v0.0.1) - 2026-11-02
+
+2 commits: 1 fix, 1 other change.
+
+### Bug fixes
+
+- add the tasks tracker app with CI and semantic release ([`9c7b7a6`](https://github.com/juanjomendez96/tasks.tracker/commit/9c7b7a6aadf819078a06741a4b8a89cd62aa7137)) - Juan José Méndez Torrero, 2026-11-02
+
+### Other changes
+
+- Initial commit ([`f88c12e`](https://github.com/juanjomendez96/tasks.tracker/commit/f88c12e1d4f04f382855849ac3c7f170caa077f2)) - Juanjo Méndez, 2026-11-02
