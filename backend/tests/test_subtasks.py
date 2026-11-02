@@ -1,9 +1,11 @@
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from tests.mcp_helpers import call, payload
 from tests.test_api import board, make_project
 from tests.test_links import task
-from tests.test_mcp import call, payload
+
+pytestmark = pytest.mark.usefixtures("claude_acts_as_the_admin")
 
 
 async def subtask(client, project_id, title, parent_id, **extra):

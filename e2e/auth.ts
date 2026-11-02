@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { type APIRequestContext, expect, request } from "@playwright/test";
 import { msToNextStep, totpCode } from "./totp";
@@ -45,4 +45,59 @@ export async function signIn(account: Account): Promise<{ api: APIRequestContext
     await new Promise((r) => setTimeout(r, msToNextStep() + 500));
   }
   throw new Error("could not sign in as " + account.username);
+}
+
+export type Person = {
+  username: string;
+  id: number;
+  password: string;
+  totpSecret: string;
+  /** A signed-in API context (session cookie plus CSRF header). */
+  api: APIRequestContext;
+  /** A saved browser session: `browser.newContext({ storageState: person.storageState })`. */
+  storageState: string;
+};
+
+let counter = 0;
+
+/**
+ * A new, fully set up account made through the real endpoints: the admin creates it with a
+ * temporary password, then the person enrols an authenticator and chooses their own password.
+ */
+export async function createPerson(admin: APIRequestContext, role: "user" | "auditor" | "admin" = "user"): Promise<Person> {
+  const username = `e2e.${role}.${Date.now().toString(36)}${counter++}`;
+  const temporary = `temp-${Math.random().toString(36).slice(2)}-passphrase`;
+  const made = await admin.post("/api/users", { data: { username, password: temporary, app_role: role } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const id = (await made.json()).id as number;
+
+  const api = await request.newContext({ baseURL: BASE });
+  const first = await api.post("/api/auth/sign-in", { data: { username, password: temporary } });
+  expect((await first.json()).state).toBe("enrol_required");
+  const uri = ((await (await api.post("/api/auth/enrol/start")).json()) as { otpauth_uri: string }).otpauth_uri;
+  const totpSecret = new URL(uri).searchParams.get("secret")!;
+  const confirmed = await api.post("/api/auth/enrol/confirm", { data: { code: totpCode(totpSecret) } });
+  expect(confirmed.ok(), await confirmed.text()).toBeTruthy();
+  const csrf = (await confirmed.json()).csrf_token as string;
+  const password = `own-${Math.random().toString(36).slice(2)}-passphrase`;
+  const changed = await api.post("/api/auth/password", {
+    headers: { "X-CSRF-Token": csrf },
+    data: { current_password: temporary, new_password: password },
+  });
+  expect(changed.status()).toBe(204);
+
+  mkdirSync(AUTH_DIR, { recursive: true });
+  const storageState = path.join(AUTH_DIR, `${username}.json`);
+  await api.storageState({ path: storageState });
+  await api.dispose();
+  const authed = await request.newContext({ baseURL: BASE, storageState, extraHTTPHeaders: { "X-CSRF-Token": csrf } });
+  return { username, id, password, totpSecret, api: authed, storageState };
+}
+
+/** Accounts are never deleted: a test disables the ones it made. */
+export async function retire(admin: APIRequestContext, ...people: Person[]) {
+  for (const p of people) {
+    await admin.patch(`/api/users/${p.id}`, { data: { disabled: true } });
+    await p.api.dispose();
+  }
 }

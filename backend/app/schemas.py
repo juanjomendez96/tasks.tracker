@@ -3,7 +3,16 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.models import AppRole, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+from app.models import (
+    AppRole,
+    FieldType,
+    IdeaStatus,
+    LinkKind,
+    MemberRole,
+    Priority,
+    SessionRelation,
+    Source,
+)
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Score = Annotated[int, Field(ge=1, le=5)]
@@ -41,6 +50,8 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
+    # Required when an application admin creates a project; becomes its first project admin.
+    first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
 
@@ -67,6 +78,8 @@ class ProjectOut(ORM):
     icon: str
     archived: bool
     settings: ProjectSettings
+    # The caller's role in this project (admin, editor, reviewer, auditor); the UI hides what it forbids.
+    my_role: str | None = None
 
 
 # --- Boards & columns --------------------------------------------------------
@@ -274,7 +287,8 @@ class TaskLinkOut(BaseModel):
 class ActivityOut(BaseModel):
     id: int
     action: str  # created, updated, moved, linked, unlinked, pull_request_added
-    actor: str  # "user" or "claude"
+    actor: str  # "user" or "claude": the channel
+    actor_name: str | None = None  # who; None for entries made before accounts existed
     summary: str  # readable sentence, e.g. "Moved from Todo to Done"
     created_at: datetime
 
@@ -484,3 +498,29 @@ class UserOut(BaseModel):
     locked: bool
     mfa_enrolled: bool
     created_at: datetime
+
+
+# --- Members ------------------------------------------------------------------------------
+class BoardRole(BaseModel):
+    board_id: int
+    role: str
+
+
+class MemberOut(BaseModel):
+    user_id: int
+    username: str
+    role: str
+    boards: list[BoardRole] = []  # roles of their own on single boards
+
+
+class MemberAdd(BaseModel):
+    username: str = Field(max_length=100)
+    role: MemberRole = MemberRole.editor
+
+
+class MemberUpdate(BaseModel):
+    role: MemberRole
+
+
+class BoardMemberSet(BaseModel):
+    role: str  # editor, reviewer or auditor (checked by the service: admin is a 422)

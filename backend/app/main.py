@@ -5,7 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 
-from app import schemas
 from app.api import router as api_router
 from app.config import settings
 from app.db import SessionLocal, engine
@@ -23,7 +22,7 @@ async def lifespan(_: FastAPI):
     async with SessionLocal() as db:
         # Seed a first project so the board is never empty on a fresh install.
         if await db.scalar(select(Project.id).limit(1)) is None:
-            await projects.create_project(db, schemas.ProjectCreate(name="Inbox"))
+            await projects.seed_first_project(db)
         await users.bootstrap_admin(db)
     async with mcp.session_manager.run():  # sub-app lifespans don't run when mounted
         yield

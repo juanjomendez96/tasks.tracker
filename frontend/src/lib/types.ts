@@ -17,6 +17,17 @@ export interface Project {
   icon: string;
   archived: boolean;
   settings: ProjectSettings;
+  /** The caller's role here; the server refuses what it does not allow. */
+  my_role: MemberRole | null;
+}
+
+export type MemberRole = "admin" | "editor" | "reviewer" | "auditor";
+
+export interface Member {
+  user_id: number;
+  username: string;
+  role: MemberRole;
+  boards: { board_id: number; role: MemberRole }[]; // roles of their own on single boards
 }
 
 export interface Board {
@@ -102,7 +113,8 @@ export interface TaskRef {
 export interface Activity {
   id: number;
   action: string;
-  actor: string; // "user" or "claude"
+  actor: string; // "user" or "claude": the channel
+  actor_name: string | null; // who; null for entries made before accounts existed
   summary: string; // e.g. "Moved from Todo to Done"
   created_at: string;
 }

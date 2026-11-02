@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
+from app.auth import WHO
 from app.db import get_session
 from app.services import ideas as svc
+from app.services.principal import Principal
 
 router = APIRouter(prefix="/ideas", tags=["ideas"])
 DB = Depends(get_session)
@@ -16,34 +18,39 @@ async def list_ideas(
     tag: str | None = None,
     sort: str = "newest",
     db: AsyncSession = DB,
+    who: Principal = WHO,
 ):
     """status: new | exploring | promoted | discarded | open (new + exploring)."""
-    return await svc.list_ideas(db, project, status, tag, sort)
+    return await svc.list_ideas(db, who, project, status, tag, sort)
 
 
 @router.post("", response_model=schemas.IdeaOut, status_code=201)
-async def create_idea(data: schemas.IdeaCreate, db: AsyncSession = DB):
-    return await svc.create_idea(db, data)
+async def create_idea(data: schemas.IdeaCreate, db: AsyncSession = DB, who: Principal = WHO):
+    return await svc.create_idea(db, who, data)
 
 
 @router.get("/{idea_id}", response_model=schemas.IdeaDetail)
-async def get_idea(idea_id: int, db: AsyncSession = DB):
-    return await svc.idea_detail(db, idea_id)
+async def get_idea(idea_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    return await svc.idea_detail(db, who, idea_id)
 
 
 @router.patch("/{idea_id}", response_model=schemas.IdeaOut)
-async def update_idea(idea_id: int, data: schemas.IdeaUpdate, db: AsyncSession = DB):
-    return await svc.update_idea(db, idea_id, data)
+async def update_idea(
+    idea_id: int, data: schemas.IdeaUpdate, db: AsyncSession = DB, who: Principal = WHO
+):
+    return await svc.update_idea(db, who, idea_id, data)
 
 
 @router.delete("/{idea_id}", status_code=204)
-async def delete_idea(idea_id: int, db: AsyncSession = DB):
-    await svc.delete_idea(db, idea_id)
+async def delete_idea(idea_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    await svc.delete_idea(db, who, idea_id)
     return Response(status_code=204)
 
 
 @router.post("/{idea_id}/promote", response_model=list[schemas.TaskOut])
-async def promote_idea(idea_id: int, data: schemas.IdeaPromote, db: AsyncSession = DB):
+async def promote_idea(
+    idea_id: int, data: schemas.IdeaPromote, db: AsyncSession = DB, who: Principal = WHO
+):
     """One task, or one per entry in `titles`, on a board of the idea's project."""
-    _, created = await svc.promote_idea(db, idea_id, data)
+    _, created = await svc.promote_idea(db, who, idea_id, data)
     return created

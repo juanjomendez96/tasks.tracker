@@ -12,6 +12,7 @@ const AFFECTS: Record<string, string[]> = {
   tag: ["board"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea"],
   idea: ["ideas", "idea"],
   session: ["sessions", "session"],
 };
@@ -24,7 +25,7 @@ const EVENTS = [
   "link.created", "link.deleted", "comment.created", "comment.deleted",
   "project.created", "project.updated", "project.deleted",
   "idea.created", "idea.updated", "idea.deleted",
-  "session.updated",
+  "member.updated", "session.updated",
 ];
 
 /** Refetch whatever changed on the server (MCP edits, other tabs) as soon as it happens. */

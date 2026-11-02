@@ -19,9 +19,20 @@ import { useLiveUpdates } from "@/lib/sse";
 
 function Home() {
   const { data: projects } = useProjects();
+  const me = useMe();
   const [creating, setCreating] = useState(false);
   if (!projects) return null;
   if (projects[0]) return <Navigate to={`/p/${projects[0].slug}`} replace />;
+  if (me?.app_role !== "admin")
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
+        <FolderPlus size={32} className="text-ink-soft" />
+        <h1 className="text-2xl font-bold">No projects yet</h1>
+        <p className="text-ink-soft">
+          You are not a member of any project. Ask an administrator to add you to one.
+        </p>
+      </div>
+    );
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
       <FolderPlus size={32} className="text-ink-soft" />

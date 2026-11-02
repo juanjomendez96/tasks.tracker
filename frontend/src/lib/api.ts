@@ -23,6 +23,8 @@ import type {
   Priority,
   Subtask,
   Me,
+  Member,
+  MemberRole,
   User,
   AppRole,
   SignInState,
@@ -101,13 +103,24 @@ export const api = {
 
   // projects & boards
   projects: () => request<Project[]>("/projects"),
-  createProject: (data: { name: string; description?: string; color?: string }) =>
+  createProject: (data: { name: string; description?: string; color?: string; first_admin_username: string }) =>
     request<Project>("/projects", send("POST", data)),
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
     id: number,
     data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
+  members: (projectId: number) => request<Member[]>(`/projects/${projectId}/members`),
+  addMember: (projectId: number, data: { username: string; role: MemberRole }) =>
+    request<Member>(`/projects/${projectId}/members`, send("POST", data)),
+  setMemberRole: (projectId: number, userId: number, role: MemberRole) =>
+    request<void>(`/projects/${projectId}/members/${userId}`, send("PATCH", { role })),
+  removeMember: (projectId: number, userId: number) =>
+    request<void>(`/projects/${projectId}/members/${userId}`, send("DELETE")),
+  setBoardRole: (boardId: number, userId: number, role: MemberRole) =>
+    request<void>(`/boards/${boardId}/members/${userId}`, send("PUT", { role })),
+  clearBoardRole: (boardId: number, userId: number) =>
+    request<void>(`/boards/${boardId}/members/${userId}`, send("DELETE")),
   allBoards: () => request<Board[]>("/boards"),
   boardView: (project: string, board: string) =>
     request<BoardView>(`/projects/${project}/boards/${board}`),

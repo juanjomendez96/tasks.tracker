@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Board, Column, LinkKind, LinkType, Project, Task, TaskLink
-from app.services import events
+from app.services import events, projects
 from app.services.errors import Invalid, NotFound
+from app.services.principal import Principal
 
 
 def tasks_key_condition(text: str):
@@ -56,11 +57,11 @@ def kind_from(link: TaskLink, task_id: int) -> LinkKind:
     raise Invalid(f"unknown link type {link.type!r}")
 
 
-async def _task(db: AsyncSession, task_id: int) -> Task:
-    task = await db.get(Task, task_id)
-    if task is None:
-        raise NotFound(f"task {task_id} not found")
-    return task
+async def _task(db: AsyncSession, principal: Principal, task_id: int, action: str = "read") -> Task:
+    # Imported late: services.tasks imports this module.
+    from app.services.tasks import get_task
+
+    return await get_task(db, principal, task_id, action)
 
 
 async def refs(db: AsyncSession, task_ids: set[int]) -> dict[int, schemas.TaskRef]:
@@ -110,9 +111,15 @@ async def _out(
 
 
 async def search_refs(
-    db: AsyncSession, project_id: int, q: str = "", exclude: int | None = None, limit: int = 12
+    db: AsyncSession,
+    principal: Principal,
+    project_id: int,
+    q: str = "",
+    exclude: int | None = None,
+    limit: int = 12,
 ) -> list[schemas.TaskRef]:
     """Tasks of a project whose title contains `q` (newest first), for the link picker."""
+    await projects.get_project(db, principal, project_id)
     stmt = (
         select(Task.id)
         .where(Task.project_id == project_id)
@@ -130,8 +137,10 @@ async def search_refs(
     return [found[i] for i in ids]
 
 
-async def list_links(db: AsyncSession, task_id: int) -> list[schemas.TaskLinkOut]:
-    await _task(db, task_id)
+async def list_links(
+    db: AsyncSession, principal: Principal, task_id: int
+) -> list[schemas.TaskLinkOut]:
+    await _task(db, principal, task_id)
     stmt = (
         select(TaskLink)
         .where(or_(TaskLink.source_id == task_id, TaskLink.target_id == task_id))
@@ -141,10 +150,10 @@ async def list_links(db: AsyncSession, task_id: int) -> list[schemas.TaskLinkOut
 
 
 async def add_link(
-    db: AsyncSession, task_id: int, data: schemas.LinkCreate, actor: str = "user"
+    db: AsyncSession, principal: Principal, task_id: int, data: schemas.LinkCreate
 ) -> schemas.TaskLinkOut:
-    task = await _task(db, task_id)
-    other = await _task(db, data.other_id)
+    task = await _task(db, principal, task_id, "write")
+    other = await _task(db, principal, data.other_id, "write")
     if task.id == other.id:
         raise Invalid("a task cannot be linked to itself")
     if task.project_id != other.project_id:
@@ -177,45 +186,51 @@ async def add_link(
     await db.flush()
     # Both tasks remember it, each in its own wording ("blocks" here, "is blocked by" there).
     events.record(
-        db, "task", task.id, "linked", actor, {"other": other.id, "kind": data.kind.value}
+        db, "task", task.id, "linked", principal, {"other": other.id, "kind": data.kind.value}
     )
     events.record(
         db,
         "task",
         other.id,
         "linked",
-        actor,
+        principal,
         {"other": task.id, "kind": kind_from(link, other.id).value},
     )
     await db.commit()
     events.publish(
-        "link.created", {"task_id": task.id, "other_id": other.id, "project_id": task.project_id}
+        "link.created",
+        {"task_id": task.id, "other_id": other.id, "project_id": task.project_id},
+        task.project_id,
     )
     return (await _out(db, [link], task.id))[0]
 
 
-async def remove_link(db: AsyncSession, link_id: int, actor: str = "user") -> None:
+async def remove_link(db: AsyncSession, principal: Principal, link_id: int) -> None:
     link = await db.get(TaskLink, link_id)
     if link is None:
         raise NotFound(f"link {link_id} not found")
-    project_id = (await _task(db, link.source_id)).project_id
+    try:
+        project_id = (await _task(db, principal, link.source_id, "write")).project_id
+    except NotFound:
+        raise NotFound(f"link {link_id} not found") from None
     ids = (link.source_id, link.target_id)
     await db.delete(link)
-    events.record(db, "task", ids[0], "unlinked", actor, {"other": ids[1]})
-    events.record(db, "task", ids[1], "unlinked", actor, {"other": ids[0]})
+    events.record(db, "task", ids[0], "unlinked", principal, {"other": ids[1]})
+    events.record(db, "task", ids[1], "unlinked", principal, {"other": ids[0]})
     await db.commit()
-    events.publish("link.deleted", {"id": link_id, "project_id": project_id})
+    events.publish("link.deleted", {"id": link_id, "project_id": project_id}, project_id)
 
 
 async def remove_between(
     db: AsyncSession,
+    principal: Principal,
     task_id: int,
     other_id: int,
     kind: LinkKind | None = None,
-    actor: str = "user",
 ) -> int:
     """Remove the link(s) between two tasks, optionally only one kind. Returns how many."""
-    task = await _task(db, task_id)
+    task = await _task(db, principal, task_id, "write")
+    await _task(db, principal, other_id, "write")
     stmt = select(TaskLink).where(
         or_(
             (TaskLink.source_id == task_id) & (TaskLink.target_id == other_id),
@@ -230,11 +245,13 @@ async def remove_between(
     if not links:
         raise NotFound("those tasks are not linked" + (f" as {kind.value!r}" if kind else ""))
     await db.execute(delete(TaskLink).where(TaskLink.id.in_([link.id for link in links])))
-    events.record(db, "task", task_id, "unlinked", actor, {"other": other_id})
-    events.record(db, "task", other_id, "unlinked", actor, {"other": task_id})
+    events.record(db, "task", task_id, "unlinked", principal, {"other": other_id})
+    events.record(db, "task", other_id, "unlinked", principal, {"other": task_id})
     await db.commit()
     events.publish(
-        "link.deleted", {"task_id": task_id, "other_id": other_id, "project_id": task.project_id}
+        "link.deleted",
+        {"task_id": task_id, "other_id": other_id, "project_id": task.project_id},
+        task.project_id,
     )
     return len(links)
 

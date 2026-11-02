@@ -7,32 +7,41 @@ from app import schemas
 from app.models import Comment
 from app.services import events, tasks
 from app.services.errors import NotFound
+from app.services.principal import Principal
 
 
-async def list_comments(db: AsyncSession, task_id: int) -> list[Comment]:
-    await tasks.get_task(db, task_id)
+async def list_comments(db: AsyncSession, principal: Principal, task_id: int) -> list[Comment]:
+    await tasks.get_task(db, principal, task_id)
     stmt = select(Comment).where(Comment.task_id == task_id).order_by(Comment.id)
     return list((await db.scalars(stmt)).all())
 
 
 async def add_comment(
-    db: AsyncSession, task_id: int, data: schemas.CommentCreate, actor: str = "user"
+    db: AsyncSession, principal: Principal, task_id: int, data: schemas.CommentCreate
 ) -> Comment:
-    task = await tasks.get_task(db, task_id)
-    comment = Comment(task_id=task.id, author=actor, body=data.body)
+    """Reviewers and above may comment; auditors only read."""
+    task = await tasks.get_task(db, principal, task_id, "comment")
+    comment = Comment(task_id=task.id, author=principal.actor, body=data.body)
     db.add(comment)
     await db.flush()
-    events.record(db, "task", task.id, "commented", actor)
+    events.record(db, "task", task.id, "commented", principal)
     await db.commit()
-    events.publish("comment.created", {"task_id": task.id, "project_id": task.project_id})
+    events.publish(
+        "comment.created", {"task_id": task.id, "project_id": task.project_id}, task.project_id
+    )
     return comment
 
 
-async def delete_comment(db: AsyncSession, comment_id: int) -> None:
+async def delete_comment(db: AsyncSession, principal: Principal, comment_id: int) -> None:
     comment = await db.get(Comment, comment_id)
     if comment is None:
         raise NotFound(f"comment {comment_id} not found")
-    task = await tasks.get_task(db, comment.task_id)
+    try:
+        task = await tasks.get_task(db, principal, comment.task_id, "write")
+    except NotFound:
+        raise NotFound(f"comment {comment_id} not found") from None
     await db.delete(comment)
     await db.commit()
-    events.publish("comment.deleted", {"task_id": task.id, "project_id": task.project_id})
+    events.publish(
+        "comment.deleted", {"task_id": task.id, "project_id": task.project_id}, task.project_id
+    )

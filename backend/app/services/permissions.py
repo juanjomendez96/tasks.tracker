@@ -1,10 +1,100 @@
-"""The only place that decides who may do what."""
+"""The only place that decides who may do what.
 
-from app.models import AppRole
-from app.services.errors import Forbidden
+Roles, from least to most: auditor (read), reviewer (read and comment), editor (change content),
+admin (administer the project and its members). A person has a role per project from a membership;
+a board membership replaces it on that board only. An application auditor is an auditor of every
+project without any stored row. Nobody else sees a project they are not a member of, not even an
+application admin: for them it does not exist.
+"""
+
+from sqlalchemy import ColumnElement, select, true
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import AppRole, BoardMembership, MemberRole, ProjectMembership, User
+from app.services.errors import Forbidden, NotFound
 from app.services.principal import Principal
+
+RANK = {
+    MemberRole.auditor.value: 1,
+    MemberRole.reviewer.value: 2,
+    MemberRole.editor.value: 3,
+    MemberRole.admin.value: 4,
+}
+# The lowest role that may do each kind of thing.
+NEEDS = {"read": 1, "comment": 2, "write": 3, "administer": 4}
 
 
 def require_app_admin(principal: Principal) -> None:
     if principal.app_role != AppRole.admin.value:
         raise Forbidden("only application admins can do this")
+
+
+def require_not_auditor(principal: Principal) -> None:
+    """For things that belong to no project (Claude session logs): auditors only read."""
+    if principal.app_role == AppRole.auditor.value:
+        raise Forbidden("auditors can only read")
+
+
+def visible_clause(principal: Principal, column) -> ColumnElement[bool]:
+    """`column IN visible projects`, for filtering rows that carry a project id."""
+    if principal.app_role == AppRole.auditor.value:
+        return true()
+    return column.in_(
+        select(ProjectMembership.project_id).where(ProjectMembership.user_id == principal.user_id)
+    )
+
+
+async def project_role(db: AsyncSession, principal: Principal, project_id: int) -> str | None:
+    """The person's role in a project: their membership, else auditor for application auditors."""
+    role = await db.scalar(
+        select(ProjectMembership.role).where(
+            ProjectMembership.project_id == project_id,
+            ProjectMembership.user_id == principal.user_id,
+        )
+    )
+    if role is None and principal.app_role == AppRole.auditor.value:
+        return MemberRole.auditor.value
+    return role
+
+
+async def role_for(
+    db: AsyncSession, principal: Principal, project_id: int, board_id: int | None = None
+) -> str | None:
+    """The role on a board: the board override if there is one, else the project role."""
+    role = await project_role(db, principal, project_id)
+    if role is None or board_id is None:
+        return role
+    override = await db.scalar(
+        select(BoardMembership.role).where(
+            BoardMembership.board_id == board_id, BoardMembership.user_id == principal.user_id
+        )
+    )
+    return override or role
+
+
+async def authorize(
+    db: AsyncSession,
+    principal: Principal,
+    project_id: int,
+    action: str,
+    *,
+    missing: str,
+    board_id: int | None = None,
+) -> str:
+    """Return the role if it allows `action`. `missing` is the not-found message the caller
+    would give for a thing that does not exist: a project the person cannot see gets the same."""
+    role = await role_for(db, principal, project_id, board_id)
+    if role is None:
+        raise NotFound(missing)
+    if RANK[role] < NEEDS[action]:
+        raise Forbidden(f"your role here is {role}, which does not allow this")
+    return role
+
+
+async def can_see(db: AsyncSession, principal: Principal, project_id: int) -> bool:
+    """Whether the person may see the project right now (used per live event)."""
+    user = await db.get(User, principal.user_id)
+    if user is None or user.disabled_at is not None:
+        return False
+    await db.refresh(user)
+    return await project_role(db, principal, project_id) is not None

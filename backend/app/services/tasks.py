@@ -4,18 +4,37 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, LinkKind, Project, Task
-from app.services import boards, events, fields, links, projects
+from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
+from app.services import boards, events, fields, links, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
+from app.services.principal import Principal
 
 STEP = projects.STEP
 
 
-async def get_task(db: AsyncSession, task_id: int) -> Task:
+async def _row(db: AsyncSession, task_id: int) -> Task:
+    """A task by id with no access check: for helpers whose caller has already checked."""
     task = await db.get(Task, task_id)
     if task is None:
         raise NotFound(f"task {task_id} not found")
+    return task
+
+
+async def get_task(
+    db: AsyncSession, principal: Principal, task_id: int, action: str = "read"
+) -> Task:
+    """A task by id, if the person may do `action` on its board (else it does not exist)."""
+    task = await _row(db, task_id)
+    board_id = await db.scalar(select(Column.board_id).where(Column.id == task.column_id))
+    await permissions.authorize(
+        db,
+        principal,
+        task.project_id,
+        action,
+        missing=f"task {task_id} not found",
+        board_id=board_id,
+    )
     return task
 
 
@@ -33,33 +52,38 @@ def key_condition(text: str):
     )
 
 
-async def resolve_id(db: AsyncSession, ref: int | str) -> int:
+async def resolve_id(db: AsyncSession, principal: Principal, ref: int | str) -> int:
     """A task's id from its id ("12", 12) or its key ("TT-012", "tt-12")."""
     if isinstance(ref, int) or str(ref).strip().isdigit():
-        return (await get_task(db, int(ref))).id
+        return (await get_task(db, principal, int(ref))).id
     condition = key_condition(str(ref))
     task_id = await db.scalar(select(Task.id).where(condition)) if condition is not None else None
-    if task_id is None:
-        raise NotFound(f"no task {ref!r}: use a key like TT-001 or a task id")
-    return task_id
+    if task_id is not None:
+        try:
+            return (await get_task(db, principal, task_id)).id
+        except NotFound:
+            task_id = None  # a task in a project the person cannot see does not exist
+    raise NotFound(f"no task {ref!r}: use a key like TT-001 or a task id")
 
 
-async def get_task_annotated(db: AsyncSession, task_id: int) -> Task:
+async def get_task_annotated(db: AsyncSession, principal: Principal, task_id: int) -> Task:
     """get_task plus link_count / blocked, for responses that render link indicators."""
-    task = await get_task(db, task_id)
+    task = await get_task(db, principal, task_id)
     await links.annotate(db, [task])
     return task
 
 
-async def add_pull_request(db: AsyncSession, task_id: int, url: str, actor: str = "user") -> Task:
+async def add_pull_request(db: AsyncSession, principal: Principal, task_id: int, url: str) -> Task:
     """Append a pull request link to a task (no-op if it is already there)."""
-    task = await get_task(db, task_id)
+    task = await get_task(db, principal, task_id, "write")
     (clean,) = schemas.clean_urls([url])
     if clean not in task.pull_requests:
         task.pull_requests = [*task.pull_requests, clean]
-        events.record(db, "task", task.id, "pull_request_added", actor, {"url": clean})
+        events.record(db, "task", task.id, "pull_request_added", principal, {"url": clean})
         await db.commit()
-        events.publish("task.updated", {"id": task.id, "project_id": task.project_id})
+        events.publish(
+            "task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id
+        )
     await links.annotate(db, [task])
     return task
 
@@ -77,8 +101,8 @@ async def _position_between(
     before_id: int | None,
 ) -> float:
     """Fractional position so that only the moved row is written."""
-    above = (await get_task(db, after_id)).position if after_id else None
-    below = (await get_task(db, before_id)).position if before_id else None
+    above = (await _row(db, after_id)).position if after_id else None
+    below = (await _row(db, before_id)).position if before_id else None
     others = Task.column_id == column_id
     if task_id is not None:
         others = others & (Task.id != task_id)
@@ -95,10 +119,14 @@ async def _position_between(
 
 
 async def _check_parent(
-    db: AsyncSession, project_id: int, parent_id: int, task: Task | None = None
+    db: AsyncSession,
+    principal: Principal,
+    project_id: int,
+    parent_id: int,
+    task: Task | None = None,
 ):
     """A parent is a top-level task of the same project; a task with subtasks cannot be a subtask."""
-    parent = await get_task(db, parent_id)
+    parent = await get_task(db, principal, parent_id)
     if parent.project_id != project_id:
         raise Invalid("a subtask must be in the same project as its parent")
     if parent.parent_id is not None:
@@ -110,8 +138,10 @@ async def _check_parent(
             raise Invalid("a task with subtasks cannot become a subtask")
 
 
-async def list_subtasks(db: AsyncSession, task_id: int) -> list[schemas.SubtaskOut]:
-    await get_task(db, task_id)
+async def list_subtasks(
+    db: AsyncSession, principal: Principal, task_id: int
+) -> list[schemas.SubtaskOut]:
+    await get_task(db, principal, task_id)
     rows = list(
         (
             await db.scalars(select(Task).where(Task.parent_id == task_id).order_by(Task.number))
@@ -131,23 +161,33 @@ async def list_subtasks(db: AsyncSession, task_id: int) -> list[schemas.SubtaskO
     ]
 
 
-async def get_parent(db: AsyncSession, task_id: int) -> schemas.TaskRef | None:
-    task = await get_task(db, task_id)
+async def get_parent(
+    db: AsyncSession, principal: Principal, task_id: int
+) -> schemas.TaskRef | None:
+    task = await get_task(db, principal, task_id)
     if task.parent_id is None:
         return None
     return (await links.refs(db, {task.parent_id}))[task.parent_id]
 
 
-async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "user") -> Task:
-    project = await projects.get_project(db, data.project_id)
+async def create_task(db: AsyncSession, principal: Principal, data: schemas.TaskCreate) -> Task:
+    project = await projects.get_project(db, principal, data.project_id)
     if data.parent_id is not None:
-        await _check_parent(db, project.id, data.parent_id)
+        await _check_parent(db, principal, project.id, data.parent_id)
     board_ref = data.board_id
     if board_ref is None and isinstance(data.column_id, int):
         # A column id already identifies its board (the lane "add task" box sends only that).
         owner = await db.get(Column, data.column_id)
         board_ref = owner.board_id if owner else None
     board = await boards.get_board_row(db, project.id, board_ref)
+    await permissions.authorize(
+        db,
+        principal,
+        project.id,
+        "write",
+        missing=f"project {data.project_id!r} not found",
+        board_id=board.id,
+    )
     column = await boards.resolve_column(db, board.id, data.column_id)
     values = fields.validate_values(await fields.list_defs(db, project.id), data.fields)
     # Hand out the next number atomically, so concurrent creates never share one.
@@ -178,19 +218,19 @@ async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "
     )
     db.add(task)
     await db.flush()
-    events.record(db, "task", task.id, "created", actor, {"title": task.title})
+    events.record(db, "task", task.id, "created", principal, {"title": task.title})
     await db.commit()
-    events.publish("task.created", {"id": task.id, "project_id": task.project_id})
+    events.publish("task.created", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
 
 
 async def update_task(
-    db: AsyncSession, task_id: int, data: schemas.TaskUpdate, actor: str = "user"
+    db: AsyncSession, principal: Principal, task_id: int, data: schemas.TaskUpdate
 ) -> Task:
-    task = await get_task(db, task_id)
+    task = await get_task(db, principal, task_id, "write")
     changes = data.model_dump(exclude_unset=True)
     if changes.get("parent_id") is not None:
-        await _check_parent(db, task.project_id, changes["parent_id"], task)
+        await _check_parent(db, principal, task.project_id, changes["parent_id"], task)
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -202,44 +242,54 @@ async def update_task(
     # The edit form sends every field, so record only the ones that really changed.
     changed = [key for key in before if getattr(task, key) != before[key]]
     if changed:
-        events.record(db, "task", task.id, "updated", actor, {"changed": changed})
+        events.record(db, "task", task.id, "updated", principal, {"changed": changed})
     await db.commit()
-    events.publish("task.updated", {"id": task.id, "project_id": task.project_id})
+    events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
 
 
 async def move_task(
-    db: AsyncSession, task_id: int, data: schemas.TaskMove, actor: str = "user"
+    db: AsyncSession, principal: Principal, task_id: int, data: schemas.TaskMove
 ) -> Task:
-    task = await get_task(db, task_id)
+    task = await get_task(db, principal, task_id, "write")
     column = await db.get(Column, data.column_id)
     board = await db.get(Board, column.board_id) if column else None
     if board is None or board.project_id != task.project_id:
         raise Invalid("target column does not belong to a board of the task's project")
+    # Moving onto another board needs the right to write there too.
+    await permissions.authorize(
+        db,
+        principal,
+        task.project_id,
+        "write",
+        missing=f"task {task_id} not found",
+        board_id=board.id,
+    )
     for neighbour in (data.after_id, data.before_id):
-        if neighbour is not None and (await get_task(db, neighbour)).column_id != column.id:
+        if neighbour is not None and (await _row(db, neighbour)).column_id != column.id:
             raise Invalid("neighbour task is not in the target column")
 
     from_column = task.column_id
     task.position = await _position_between(db, column.id, task.id, data.after_id, data.before_id)
     task.column_id = column.id
-    events.record(db, "task", task.id, "moved", actor, {"from": from_column, "to": column.id})
+    events.record(db, "task", task.id, "moved", principal, {"from": from_column, "to": column.id})
     await db.commit()
-    events.publish("task.moved", {"id": task.id, "project_id": task.project_id})
+    events.publish("task.moved", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
 
 
-async def delete_task(db: AsyncSession, task_id: int, actor: str = "user") -> None:
-    task = await get_task(db, task_id)
+async def delete_task(db: AsyncSession, principal: Principal, task_id: int) -> None:
+    task = await get_task(db, principal, task_id, "write")
     project_id = task.project_id
     await db.delete(task)
-    events.record(db, "task", task_id, "deleted", actor)
+    events.record(db, "task", task_id, "deleted", principal)
     await db.commit()
-    events.publish("task.deleted", {"id": task_id, "project_id": project_id})
+    events.publish("task.deleted", {"id": task_id, "project_id": project_id}, project_id)
 
 
 async def search_tasks(
     db: AsyncSession,
+    principal: Principal,
     project_id: int | None = None,
     column_id: int | None = None,
     tag: str | None = None,
@@ -251,7 +301,10 @@ async def search_tasks(
 ) -> list[Task]:
     stmt = select(Task).order_by(Task.column_id, Task.position).limit(limit)
     if project_id is not None:
+        await projects.get_project(db, principal, project_id)  # not found when not visible
         stmt = stmt.where(Task.project_id == project_id)
+    else:
+        stmt = stmt.where(permissions.visible_clause(principal, Task.project_id))
     if board_id is not None:
         stmt = stmt.where(Task.column_id.in_(select(Column.id).where(Column.board_id == board_id)))
     if column_id is not None:
@@ -273,10 +326,10 @@ async def search_tasks(
 
 
 async def list_activity(
-    db: AsyncSession, task_id: int, limit: int = 50
+    db: AsyncSession, principal: Principal, task_id: int, limit: int = 50
 ) -> list[schemas.ActivityOut]:
     """What happened to a task, newest first, each entry as a readable sentence."""
-    await get_task(db, task_id)
+    await get_task(db, principal, task_id)
     rows = (
         await db.scalars(
             select(ActivityLog)
@@ -304,16 +357,24 @@ async def list_activity(
         if task_ids
         else {}
     )
+    names = await user_names(db, {r.actor_user_id for r in rows if r.actor_user_id})
     return [
         schemas.ActivityOut(
             id=r.id,
             action=r.action,
             actor=r.actor,
+            actor_name=names.get(r.actor_user_id),  # None: made before accounts existed
             summary=_summary(r, column_names, titles),
             created_at=r.created_at,
         )
         for r in rows
     ]
+
+
+async def user_names(db: AsyncSession, ids: set[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    return dict((await db.execute(select(User.id, User.username).where(User.id.in_(ids)))).all())
 
 
 def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) -> str:

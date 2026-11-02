@@ -4,14 +4,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.auth import session_principal
+from app.auth import WHO
 from app.db import get_session
 from app.services import users as svc
 from app.services.principal import Principal
 
 router = APIRouter(prefix="/users", tags=["users"])
 DB = Depends(get_session)
-WHO = Depends(session_principal)
 
 
 @router.get("", response_model=list[schemas.UserOut])

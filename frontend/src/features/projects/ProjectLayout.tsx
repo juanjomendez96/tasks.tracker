@@ -47,6 +47,14 @@ export function ProjectLayout() {
     <div className="flex h-full flex-col" style={style}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2">
         <h1 className="text-2xl font-bold">{project.name}</h1>
+        {(project.my_role === "reviewer" || project.my_role === "auditor") && (
+          <span
+            className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft"
+            title="Your role in this project"
+          >
+            {project.my_role === "reviewer" ? "Reviewer: read and comment" : "Auditor: read only"}
+          </span>
+        )}
         <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="Boards">
           {boards.map((b) => (
             <NavLink key={b.id} to={`/p/${slug}/b/${b.slug}`} className={tab}>
@@ -54,13 +62,15 @@ export function ProjectLayout() {
               {b.name}
             </NavLink>
           ))}
-          <button
-            aria-label="New board"
-            onClick={() => setCreating(true)}
-            className="rounded-chip p-1.5 text-ink-soft hover:bg-surface-2"
-          >
-            <Plus size={15} />
-          </button>
+          {project.my_role === "admin" && (
+            <button
+              aria-label="New board"
+              onClick={() => setCreating(true)}
+              className="rounded-chip p-1.5 text-ink-soft hover:bg-surface-2"
+            >
+              <Plus size={15} />
+            </button>
+          )}
           <span className="mx-1 h-5 w-px bg-line" />
           <NavLink to={`/p/${slug}/ideas`} className={tab}>
             <Lightbulb size={14} /> Ideas

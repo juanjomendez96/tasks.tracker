@@ -1,11 +1,8 @@
-"""Who is calling: cookie sessions (the browser), and for now the legacy shared token."""
-
-import secrets
+"""Who is calling: a cookie session (the browser). Personal tokens come with slice 5."""
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.db import get_session
 from app.services import auth as auth_svc
 from app.services.principal import Principal
@@ -56,13 +53,6 @@ async def session_principal(request: Request, db: AsyncSession = DB) -> Principa
     return Principal(user.id, user.username, user.app_role, "ui", session.id)
 
 
-def _shared_token_valid(token: str | None) -> bool:
-    return token is not None and secrets.compare_digest(token, settings.tracker_token)
-
-
-async def authenticate(request: Request, db: AsyncSession = DB) -> Principal | None:
-    """Every /api route but sign-in. Transitional: the shared token still works (until slice 5)."""
-    header = request.headers.get("authorization", "")
-    if _shared_token_valid(header.removeprefix("Bearer ").strip() or None):
-        return None
-    return await session_principal(request, db)
+# Every /api route but the sign-in steps depends on this: default deny.
+current_principal = session_principal
+WHO = Depends(current_principal)

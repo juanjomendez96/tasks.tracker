@@ -130,6 +130,9 @@ class Project(TimestampMixin, Base):
     # e.g. {"priority_colors": {"urgent": "#e5483a"}}
     settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
+    # Not a column: set by services.projects.annotate_roles() for the person asking.
+    my_role = None  # str | None
+
     boards: Mapped[list["Board"]] = relationship(
         back_populates="project", order_by="Board.position", cascade="all, delete-orphan"
     )

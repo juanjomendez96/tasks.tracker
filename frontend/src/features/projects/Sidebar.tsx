@@ -206,13 +206,15 @@ export function Sidebar() {
             )}
           >
             {!collapsed && <Label>Projects</Label>}
-            <button
-              aria-label="New project"
-              onClick={() => setCreating(true)}
-              className="-mt-1 rounded p-1 text-ink-soft hover:bg-surface hover:text-ink"
-            >
-              <Plus size={14} />
-            </button>
+            {me?.app_role === "admin" && (
+              <button
+                aria-label="New project"
+                onClick={() => setCreating(true)}
+                className="-mt-1 rounded p-1 text-ink-soft hover:bg-surface hover:text-ink"
+              >
+                <Plus size={14} />
+              </button>
+            )}
           </div>
           {projects.map((p) => {
             const open = p.slug === currentSlug;
@@ -387,15 +389,17 @@ export function Sidebar() {
                 </Command.Group>
               ))}
               <Command.Group heading="Everything">
-                <Command.Item
-                  onSelect={() => {
-                    setPalette(false);
-                    setCreating(true);
-                  }}
-                  className={item}
-                >
-                  New project…
-                </Command.Item>
+                {me?.app_role === "admin" && (
+                  <Command.Item
+                    onSelect={() => {
+                      setPalette(false);
+                      setCreating(true);
+                    }}
+                    className={item}
+                  >
+                    New project…
+                  </Command.Item>
+                )}
                 <Command.Item onSelect={() => go("/ideas")} className={item}>
                   All ideas
                 </Command.Item>

@@ -54,14 +54,37 @@ async def _clean():
         await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
+class Client(AsyncClient):
+    """A signed-in client. Creating a project also names its first project admin, as the API
+    requires: tests that just say {"name": ...} get the client's own user."""
+
+    username = ""
+    user = None
+
+    async def request(self, method, url, **kwargs):
+        body = kwargs.get("json")
+        if method == "POST" and str(url) == "/api/projects" and isinstance(body, dict):
+            kwargs["json"] = {"first_admin_username": self.username, **body}
+        return await super().request(method, url, **kwargs)
+
+
 @pytest_asyncio.fixture
 async def client():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(
-        transport=transport,
+    """The usual caller: an application admin signed in with a session cookie."""
+    from app.services import auth
+
+    async with SessionLocal() as session:
+        admin = await users.add_user(session, "admin.test", PASSWORD, "admin")
+        await session.commit()
+        new = await auth.create_session(session, admin)
+    c = Client(
+        transport=ASGITransport(app=app),
         base_url="http://test",
-        headers={"Authorization": "Bearer test-token"},
-    ) as c:
+        cookies={"tt_session": new.token},
+        headers={"X-CSRF-Token": new.csrf_token},
+    )
+    c.username, c.user = admin.username, admin
+    async with c:
         yield c
 
 
@@ -153,3 +176,12 @@ async def as_user(db):
     yield make
     for c in clients:
         await c.aclose()
+
+
+@pytest_asyncio.fixture
+async def claude_acts_as_the_admin(client):
+    """MCP tools run as the user whose personal token Claude holds: here the test admin."""
+    from app.services.principal import Principal
+    from tests import mcp_helpers
+
+    mcp_helpers._who[:] = [Principal(client.user.id, client.username, "admin", "claude")]

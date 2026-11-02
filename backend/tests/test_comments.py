@@ -1,9 +1,9 @@
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from tests.mcp_helpers import call, payload
 from tests.test_api import make_project
 from tests.test_links import task
-from tests.test_mcp import call, payload
 
 
 async def comment(client, task_id, body="A note"):
@@ -59,7 +59,7 @@ async def test_comments_show_in_the_task_history(client):
     assert summaries[0] == "Added a comment"
 
 
-async def test_claude_comments_over_mcp_by_key(client):
+async def test_claude_comments_over_mcp_by_key(client, claude_acts_as_the_admin):
     await client.post("/api/projects", json={"name": "Alpha Beta"})
     created = payload(await call("create_task", project="alpha-beta", title="Ship it"))
     added = payload(await call("add_comment", task_id=created["key"], text="Session notes"))

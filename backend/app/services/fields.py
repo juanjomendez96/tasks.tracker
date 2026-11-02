@@ -8,9 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import FieldDefinition, FieldType, Task
-from app.services import events, projects
+from app.services import events, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
+from app.services.principal import Principal
+
+
+async def list_fields(
+    db: AsyncSession, principal: Principal, project_id: int
+) -> list[FieldDefinition]:
+    await projects.get_project(db, principal, project_id)
+    return await list_defs(db, project_id)
 
 
 async def list_defs(db: AsyncSession, project_id: int) -> list[FieldDefinition]:
@@ -27,9 +35,9 @@ def _key(label: str) -> str:
 
 
 async def create_field(
-    db: AsyncSession, project_id: int, data: schemas.FieldCreate, actor: str = "user"
+    db: AsyncSession, principal: Principal, project_id: int, data: schemas.FieldCreate
 ) -> FieldDefinition:
-    project = await projects.get_project(db, project_id)
+    project = await projects.get_project(db, principal, project_id, "administer")
     key = data.key or _key(data.label)
     existing = await list_defs(db, project.id)
     if any(f.key == key for f in existing):
@@ -49,23 +57,27 @@ async def create_field(
     )
     db.add(field)
     await db.flush()
-    events.record(db, "field", field.id, "created", actor, {"key": key})
+    events.record(db, "field", field.id, "created", principal, {"key": key})
     await db.commit()
-    events.publish("field.created", {"id": field.id, "project_id": project.id})
+    events.publish("field.created", {"id": field.id, "project_id": project.id}, project.id)
     return field
 
 
-async def _get_field(db: AsyncSession, field_id: int) -> FieldDefinition:
+async def _get_field(
+    db: AsyncSession, principal: Principal, field_id: int, action: str
+) -> FieldDefinition:
+    missing = f"field {field_id} not found"
     field = await db.get(FieldDefinition, field_id)
     if field is None:
-        raise NotFound(f"field {field_id} not found")
+        raise NotFound(missing)
+    await permissions.authorize(db, principal, field.project_id, action, missing=missing)
     return field
 
 
 async def update_field(
-    db: AsyncSession, field_id: int, data: schemas.FieldUpdate, actor: str = "user"
+    db: AsyncSession, principal: Principal, field_id: int, data: schemas.FieldUpdate
 ) -> FieldDefinition:
-    field = await _get_field(db, field_id)
+    field = await _get_field(db, principal, field_id, "administer")
     changes = data.model_dump(exclude_unset=True)
     if changes.get("options") is not None:
         if field.type != FieldType.select.value:
@@ -73,15 +85,17 @@ async def update_field(
         if not changes["options"]:
             raise Invalid("select fields need at least one option")
     apply_changes(field, changes)
-    events.record(db, "field", field.id, "updated", actor)
+    events.record(db, "field", field.id, "updated", principal)
     await db.commit()
-    events.publish("field.updated", {"id": field.id, "project_id": field.project_id})
+    events.publish(
+        "field.updated", {"id": field.id, "project_id": field.project_id}, field.project_id
+    )
     return field
 
 
-async def delete_field(db: AsyncSession, field_id: int, actor: str = "user") -> None:
+async def delete_field(db: AsyncSession, principal: Principal, field_id: int) -> None:
     """Delete a field definition and strip its values from the project's tasks."""
-    field = await _get_field(db, field_id)
+    field = await _get_field(db, principal, field_id, "administer")
     await db.execute(
         update(Task)
         .where(Task.project_id == field.project_id)
@@ -89,9 +103,9 @@ async def delete_field(db: AsyncSession, field_id: int, actor: str = "user") -> 
     )
     project_id = field.project_id
     await db.delete(field)
-    events.record(db, "field", field_id, "deleted", actor)
+    events.record(db, "field", field_id, "deleted", principal)
     await db.commit()
-    events.publish("field.deleted", {"id": field_id, "project_id": project_id})
+    events.publish("field.deleted", {"id": field_id, "project_id": project_id}, project_id)
 
 
 def _check(definition: FieldDefinition, value: Any) -> Any:

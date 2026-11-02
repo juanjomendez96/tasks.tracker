@@ -1,10 +1,9 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { type APIRequestContext, type Page, expect, request } from "@playwright/test";
-import { AUTH_DIR } from "./auth";
+import { AUTH_DIR, adminAccount } from "./auth";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:5173";
-const TOKEN = process.env.TRACKER_TOKEN ?? "change-me";
 
 export const EVIDENCE_DIR = path.resolve(import.meta.dirname, "evidence");
 
@@ -15,7 +14,7 @@ export async function evidence(page: Page, name: string) {
 }
 
 export async function apiContext(): Promise<APIRequestContext> {
-  return request.newContext({ baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${TOKEN}` } });
+  return sessionApi();
 }
 
 /** An API context signed in with a saved browser session (cookie plus the CSRF header). */
@@ -40,7 +39,7 @@ export type Seed = {
 export async function seedProject(label: string): Promise<Seed> {
   const api = await apiContext();
   const name = `E2E ${label} ${Date.now().toString(36)}`;
-  const created = await api.post("/api/projects", { data: { name, color: "#4f7cff" } });
+  const created = await api.post("/api/projects", { data: { name, color: "#4f7cff", first_admin_username: adminAccount().username } });
   expect(created.ok()).toBeTruthy();
   const project = await created.json();
 
