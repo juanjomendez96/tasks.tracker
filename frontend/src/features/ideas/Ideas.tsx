@@ -1,11 +1,13 @@
-import { ArrowUpRight, Lightbulb, Plus, Zap } from "lucide-react";
+import { Archive, ArrowUpRight, Lightbulb, Plus, RotateCcw, Zap } from "lucide-react";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useIdeas, useProjects } from "@/lib/queries";
-import type { Idea, IdeaSort } from "@/lib/types";
+import { api } from "@/lib/api";
+import { useIdeas, useInvalidating, useProjects } from "@/lib/queries";
+import type { Idea, IdeaSort, IdeaStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { IdeaEditor } from "./IdeaEditor";
+import { IdeaDialog } from "./IdeaDialog";
+import { NewIdeaDialog } from "./NewIdeaDialog";
 import { PromoteDialog } from "./PromoteDialog";
 
 const TABS = [
@@ -55,8 +57,13 @@ export function Ideas() {
 
   const wanted = Number(params.get("idea")) || null;
   const { data: all = [] } = useIdeas({ project: projectId });
-  const [editing, setEditing] = useState<Idea | "new" | null>(null);
+  const [editing, setEditing] = useState<Idea | null>(null);
+  const [creating, setCreating] = useState(false);
   const [promoting, setPromoting] = useState<Idea | null>(null);
+  const setStatus = useInvalidating(
+    ({ id, status }: { id: number; status: IdeaStatus }) => api.updateIdea(id, { status }),
+    ["ideas", "idea"],
+  );
   // ?idea=ID (from a task's “From an idea” link) opens that idea once.
   const fromLink = wanted ? all.find((i) => i.id === wanted) : undefined;
   const shown = editing ?? fromLink ?? null;
@@ -73,7 +80,7 @@ export function Ideas() {
   const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12">
+    <div className="relative mx-auto flex h-full max-w-6xl flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{slug ? "Ideas" : "All ideas"}</h1>
         {!slug && (
@@ -91,7 +98,7 @@ export function Ideas() {
             ))}
           </select>
         )}
-        <Button className="ml-auto" onClick={() => setEditing("new")} disabled={projects.length === 0}>
+        <Button className="ml-auto" onClick={() => setCreating(true)} disabled={projects.length === 0}>
           <Plus size={14} /> New idea
         </Button>
       </div>
@@ -150,7 +157,7 @@ export function Ideas() {
                   </span>
                 )}
               </span>
-              {idea.problem && <span className="mt-0.5 line-clamp-2 block text-ink-soft">{idea.problem}</span>}
+              {idea.problem && <span className="mt-0.5 line-clamp-3 block text-ink-soft">{idea.problem}</span>}
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 {!slug && <span className="text-xs text-ink-soft">{projectName(idea.project_id)}</span>}
                 <Pips label="Impact" value={idea.impact} />
@@ -167,24 +174,43 @@ export function Ideas() {
                 )}
               </span>
             </button>
-            {idea.status !== "discarded" && (
-              <Button size="sm" variant={idea.status === "promoted" ? "outline" : "primary"} onClick={() => setPromoting(idea)}>
-                <ArrowUpRight size={13} /> {idea.status === "promoted" ? "More tasks" : "Make tasks"}
-              </Button>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {idea.status === "discarded" ? (
+                <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: idea.id, status: "new" })}>
+                  <RotateCcw size={13} /> Restore
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: idea.id, status: "discarded" })}>
+                    <Archive size={13} /> Discard
+                  </Button>
+                  <Button size="sm" variant={idea.status === "promoted" ? "outline" : "primary"} onClick={() => setPromoting(idea)}>
+                    <ArrowUpRight size={13} /> {idea.status === "promoted" ? "More tasks" : "Make tasks"}
+                  </Button>
+                </>
+              )}
+            </div>
           </li>
         ))}
       </ul>
 
-      <IdeaEditor
-        open={shown !== null}
-        idea={shown === "new" ? null : shown}
+      <IdeaDialog
+        idea={shown}
         projects={projects}
-        defaultProjectId={scoped?.id ?? pickedProject}
         onClose={closeEditor}
         onPromote={(idea) => {
           closeEditor();
           setPromoting(idea);
+        }}
+      />
+      <NewIdeaDialog
+        open={creating}
+        projects={projects}
+        defaultProjectId={scoped?.id ?? pickedProject}
+        onClose={() => setCreating(false)}
+        onCreated={(idea) => {
+          setCreating(false);
+          setEditing(idea);
         }}
       />
       <PromoteDialog idea={promoting} onClose={() => setPromoting(null)} />

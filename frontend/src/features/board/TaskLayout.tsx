@@ -4,9 +4,9 @@ import { DialogClose } from "@/components/ui/dialog";
 /** The task dialog's shape: the story on the left, the facts about the task in a rail on the right. */
 export function TaskColumns({ main, side }: { main: ReactNode; side: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_17rem] gap-6 max-md:grid-cols-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_21rem] gap-6 max-md:grid-cols-1">
       <div className="flex min-w-0 flex-col gap-5">{main}</div>
-      <aside className="flex min-w-0 flex-col gap-4 self-start rounded-card bg-surface-2/60 p-4 max-md:self-stretch">
+      <aside className="flex min-w-0 flex-col gap-4 self-start rounded-card bg-surface-2/60 p-4 max-md:self-stretch md:sticky md:top-20 md:max-h-[calc(100vh-9rem)] md:overflow-y-auto">
         {side}
       </aside>
     </div>

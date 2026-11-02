@@ -39,6 +39,30 @@ test("cards show a Blocked chip and indicators for pull requests and output", as
   await evidence(page, "board-with-blocked-card");
 });
 
+test("the task dialog takes almost the whole screen", async ({ page }) => {
+  await board(page);
+  await card(page, "Release v0.0.1").click();
+  const box = await page.getByRole("dialog").boundingBox();
+  expect(box!.width).toBeGreaterThan(1250); // viewport is 1440 wide
+  expect(box!.height).toBeGreaterThan(780); // and 900 high
+});
+
+test("the right side stays in view while the left side scrolls", async ({ page }) => {
+  const long = Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long description.`).join("\n\n");
+  await seed.task("A very long task", Object.keys(seed.columns)[0], { description: long });
+  await board(page);
+  await card(page, "A very long task").click();
+  const dialog = page.getByRole("dialog");
+  const rail = dialog.getByRole("complementary");
+  await expect(rail.getByText("Properties")).toBeInViewport();
+
+  await page.mouse.move(400, 500);
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 700);
+  await expect(dialog.getByText("Line 80 of a long description.")).toBeInViewport();
+  await expect(rail.getByText("Properties")).toBeInViewport();
+  await evidence(page, "task-dialog-scrolled");
+});
+
 test("a task opens with everything on one screen: keys, output, pull requests, links and history", async ({ page }) => {
   await board(page);
   await card(page, "Release v0.0.1").click();

@@ -52,8 +52,10 @@ can be saved as a **view** that appears as a tab. Pick **Soft studio / Night shi
 table** and light/dark mode in the sidebar.
 
 **Ideas** belong to a project and capture the problem, expected outcome, impact and effort
-(1-5) and links. "Make tasks" puts an idea on a board of its project as one task, or splits it
-into several; "Quick wins first" sorts high impact / low effort to the top.
+(1-5) and links. A new idea only asks for a title and a project; it then opens in the same large
+dialog as a task, where you click any part (title, problem, outcome, notes, status, scores, tags,
+links) to change it in place. "Make tasks" puts an idea on a board of its project as one task, or
+splits it into several; "Quick wins first" sorts high impact / low effort to the top.
 
 **Tasks** have a key such as `TT-001`: the project's key plus a number that counts per project, across
 all its boards (set the key in the project's settings; Claude and the search box accept it too). A task
