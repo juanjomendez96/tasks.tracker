@@ -2,6 +2,10 @@
 
 Personal agentic Kanban: projects → boards → columns → tasks, plus ideas and Claude session logs. Claude reads/writes the board through an MCP server (`/mcp`); the UI shows changes live via SSE. Everything runs in Docker.
 
+@AGENTS.md
+
+The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition of done) apply to every change.
+
 ## Stack
 - `backend/`: FastAPI, async SQLAlchemy 2 + asyncpg, Alembic, PostgreSQL 17, `mcp` SDK (`MCPServer`). Managed with uv.
 - `frontend/`: React 19 + Vite + TS + Tailwind v4, TanStack Query, dnd-kit, Radix. Hand-written shadcn-style components in `src/components/ui`. All design tokens live in `src/theme.css`. TypeScript 7: no `baseUrl` (use relative `paths`).
