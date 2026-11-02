@@ -7,6 +7,7 @@ from app import schemas
 from app.auth import PENDING_COOKIE, SESSION_COOKIE, session_principal, set_cookie
 from app.db import get_session
 from app.services import auth as svc
+from app.services import users as users_svc
 from app.services.errors import Unauthenticated
 from app.services.principal import Principal
 
@@ -87,5 +88,12 @@ async def me(request: Request, principal: Principal = SESSION, db: AsyncSession 
 @public_router.post("/sign-out", status_code=204)
 async def sign_out(response: Response, principal: Principal = SESSION, db: AsyncSession = DB):
     assert principal.session_id is not None
-    await svc.sign_out(db, principal.session_id)
+    await svc.sign_out(db, principal.session_id, principal.user_id)
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@public_router.post("/password", status_code=204)
+async def change_password(
+    data: schemas.PasswordChange, principal: Principal = SESSION, db: AsyncSession = DB
+):
+    await users_svc.change_own_password(db, principal, data.current_password, data.new_password)

@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import PendingLogin, RecoveryCode, TotpCredential, User, UserSession
-from app.services import clock, crypto, passwords, totp
+from app.services import audit, clock, crypto, passwords, totp
 from app.services.errors import Forbidden, Unauthenticated
 from app.services.users import normalize_username
 
@@ -43,13 +43,15 @@ async def lock_user(db: AsyncSession, user_id: int) -> User:
     return user
 
 
-async def register_failure(db: AsyncSession, user: User) -> bool:
+async def register_failure(db: AsyncSession, user: User, step: str = "password") -> bool:
     """Count one failed step on a locked-for-update row; True when this one locks the account."""
     user.failed_sign_ins += 1
+    audit.security_event(db, "auth", "auth.failed", user.id, payload={"step": step})
     locks = user.failed_sign_ins >= MAX_FAILURES
     if locks:
         user.locked_until = clock.now() + LOCK_FOR
         user.failed_sign_ins = 0
+        audit.security_event(db, "auth", "auth.locked", user.id)
     await db.commit()
     return locks
 
@@ -59,6 +61,8 @@ async def password_check(db: AsyncSession, username: str, password: str) -> User
     found = await db.scalar(select(User).where(User.username == normalize_username(username)))
     if found is None:
         await passwords.verify_dummy(password)
+        audit.security_event(db, "auth", "auth.failed", 0, payload={"reason": "unknown_user"})
+        await db.commit()
         raise Unauthenticated(REFUSED)
     user = await lock_user(db, found.id)
     now = clock.now()
@@ -80,6 +84,7 @@ async def create_session(db: AsyncSession, user: User) -> NewSession:
     user = await lock_user(db, user.id)
     user.failed_sign_ins = 0
     user.locked_until = None
+    audit.security_event(db, "auth", "auth.signed_in", user.id, actor=user.id)
     row = UserSession(
         user_id=user.id,
         token_hash=crypto.sha256(token),
@@ -111,8 +116,9 @@ def csrf_matches(session: UserSession, header: str | None) -> bool:
     return header is not None and hmac.compare_digest(session.csrf_token, header)
 
 
-async def sign_out(db: AsyncSession, session_id: int) -> None:
+async def sign_out(db: AsyncSession, session_id: int, user_id: int) -> None:
     await db.execute(delete(UserSession).where(UserSession.id == session_id))
+    audit.security_event(db, "auth", "auth.signed_out", user_id, actor=user_id)
     await db.commit()
 
 
@@ -161,8 +167,8 @@ async def _pending(db: AsyncSession, token: str | None) -> tuple[PendingLogin, U
     return row, user
 
 
-async def _fail(db: AsyncSession, user: User) -> None:
-    await register_failure(db, user)
+async def _fail(db: AsyncSession, user: User, step: str) -> None:
+    await register_failure(db, user, step)
     raise Unauthenticated("That code is not valid.")
 
 
@@ -207,8 +213,9 @@ async def totp_step(
             .with_for_update()
         )
         if found is None:
-            await _fail(db, user)
+            await _fail(db, user, "recovery_code")
         found.used_at = clock.now()
+        audit.security_event(db, "auth", "auth.recovery_used", user.id, actor=user.id)
         return await _finish(db, pending, user)
     step = totp.verify(
         crypto.decrypt(credential.secret_encrypted),
@@ -217,7 +224,7 @@ async def totp_step(
         credential.last_used_step,
     )
     if step is None:
-        await _fail(db, user)
+        await _fail(db, user, "code")
     credential.last_used_step = step
     return await _finish(db, pending, user)
 
@@ -257,8 +264,9 @@ async def confirm_enrolment(
         raise Unauthenticated("Start the setup again.")
     step = totp.verify(crypto.decrypt(credential.secret_encrypted), code, clock.now(), None)
     if step is None:
-        await _fail(db, user)
+        await _fail(db, user, "enrolment_code")
     credential.confirmed_at = clock.now()
     credential.last_used_step = step
+    audit.security_event(db, "auth", "auth.enrolled", user.id, actor=user.id)
     codes = await new_recovery_codes(db, user.id)
     return await _finish(db, pending, user), codes

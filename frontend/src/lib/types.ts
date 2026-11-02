@@ -231,3 +231,14 @@ export type Me = {
   csrf_token: string;
 };
 export type EnrolStart = { otpauth_uri: string; qr_svg: string };
+export type User = {
+  id: number;
+  username: string;
+  display_name: string;
+  app_role: AppRole;
+  must_change_password: boolean;
+  disabled: boolean;
+  locked: boolean;
+  mfa_enrolled: boolean;
+  created_at: string;
+};

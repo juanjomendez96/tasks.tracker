@@ -2,6 +2,9 @@ import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Users } from "@/features/admin/Users";
+import { ChangePassword } from "@/features/auth/ChangePassword";
+import { SecuritySettings } from "@/features/auth/SecuritySettings";
 import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { Ideas } from "@/features/ideas/Ideas";
@@ -37,6 +40,7 @@ export default function App() {
   const me = useMe();
   if (me === undefined) return null; // finding out whether we are signed in
   if (me === null) return <SignIn />;
+  if (me.must_change_password) return <ChangePassword me={me} />;
   return <Workspace />;
 }
 
@@ -56,6 +60,8 @@ function Workspace() {
           </Route>
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/sessions" element={<Sessions />} />
+          <Route path="/settings/security" element={<SecuritySettings />} />
+          <Route path="/admin/users" element={<Users />} />
         </Routes>
       </main>
     </div>

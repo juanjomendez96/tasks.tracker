@@ -9,9 +9,11 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   SquareKanban,
   Sun,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
@@ -272,6 +274,10 @@ export function Sidebar() {
               icon: <Sparkles size={15} />,
               label: "Claude sessions",
             },
+            { to: "/settings/security", icon: <ShieldCheck size={15} />, label: "Security" },
+            ...(me?.app_role === "admin"
+              ? [{ to: "/admin/users", icon: <Users size={15} />, label: "Users" }]
+              : []),
           ].map((l) => (
             <NavLink
               key={l.to}

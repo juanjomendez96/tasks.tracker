@@ -87,7 +87,7 @@ Source key: `scope:` a decision or item in the ticket; `RISK-TT-007-NN` a contro
   - The `sessions` row no longer exists.
 
 ### REQ-TT-007-11: Lock an account after five failed sign-in steps
-- **Statement:** IF an account has five consecutive failed sign-in steps (wrong password, wrong or reused code), THEN the api shall refuse every sign-in to that account for 15 minutes, including with the correct password, and shall record a `security.locked` event. A successful sign-in shall reset the count.
+- **Statement:** IF an account has five consecutive failed sign-in steps (wrong password, wrong or reused code), THEN the api shall refuse every sign-in to that account for 15 minutes, including with the correct password, and shall record a `auth.locked` event. A successful sign-in shall reset the count.
 - **Type:** security
 - **Source:** scope: five failed sign-ins lock the account for 15 minutes; RISK-TT-007-01, RISK-TT-007-11
 - **Acceptance criteria:**
@@ -191,7 +191,7 @@ Source key: `scope:` a decision or item in the ticket; `RISK-TT-007-NN` a contro
 - **Source:** scope: an app admin can reset a user's MFA; RISK-TT-007-04
 - **Acceptance criteria:**
   - After the reset, the user's old session is refused and the next password step returns `enrol_required`.
-  - The reset is recorded as a `security.mfa_reset` event naming the admin and the user.
+  - The reset is recorded as a `auth.mfa_reset` event naming the admin and the user.
 
 ### REQ-TT-007-24: Bootstrap TOTP secret is confirmed at creation
 - **Statement:** WHEN the api creates the first admin AND `TRACKER_ADMIN_TOTP_SECRET` is set, the api shall store that secret encrypted as a confirmed TOTP credential, so that the first sign-in asks only for a code.

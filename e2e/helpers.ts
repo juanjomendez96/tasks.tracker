@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { type APIRequestContext, type Page, expect, request } from "@playwright/test";
+import { AUTH_DIR } from "./auth";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const TOKEN = process.env.TRACKER_TOKEN ?? "change-me";
@@ -15,6 +16,14 @@ export async function evidence(page: Page, name: string) {
 
 export async function apiContext(): Promise<APIRequestContext> {
   return request.newContext({ baseURL: BASE, extraHTTPHeaders: { Authorization: `Bearer ${TOKEN}` } });
+}
+
+/** An API context signed in with a saved browser session (cookie plus the CSRF header). */
+export async function sessionApi(state = path.join(AUTH_DIR, "admin.json")): Promise<APIRequestContext> {
+  const probe = await request.newContext({ baseURL: BASE, storageState: state });
+  const csrf = ((await (await probe.get("/api/auth/me")).json()) as { csrf_token: string }).csrf_token;
+  await probe.dispose();
+  return request.newContext({ baseURL: BASE, storageState: state, extraHTTPHeaders: { "X-CSRF-Token": csrf } });
 }
 
 export type Seed = {

@@ -13,6 +13,8 @@ from app.services.principal import Principal
 SESSION_COOKIE = "tt_session"
 PENDING_COOKIE = "tt_pending"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# An admin-set password must be changed before anything else is allowed.
+ALLOWED_WHEN_PASSWORD_MUST_CHANGE = {"/api/auth/password", "/api/auth/sign-out", "/api/auth/me"}
 
 
 def is_https(request: Request) -> bool:
@@ -45,6 +47,8 @@ async def session_principal(request: Request, db: AsyncSession = DB) -> Principa
     if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not signed in")
     session, user = found
+    if user.must_change_password and request.url.path not in ALLOWED_WHEN_PASSWORD_MUST_CHANGE:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "change your password first")
     if request.method not in SAFE_METHODS and not auth_svc.csrf_matches(
         session, request.headers.get("x-csrf-token")
     ):

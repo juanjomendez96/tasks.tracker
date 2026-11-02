@@ -23,6 +23,8 @@ import type {
   Priority,
   Subtask,
   Me,
+  User,
+  AppRole,
   SignInState,
   EnrolStart,
   TaskLink,
@@ -84,6 +86,18 @@ export const api = {
   submitCode: (data: { code?: string; recovery_code?: string }) =>
     request<Me>("/auth/totp", send("POST", data)),
   signOut: () => request<void>("/auth/sign-out", send("POST", {})),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/password", send("POST", { current_password, new_password })),
+
+  // user administration (application admins)
+  users: () => request<User[]>("/users"),
+  createUser: (data: { username: string; password: string; app_role: AppRole }) =>
+    request<User>("/users", send("POST", data)),
+  updateUser: (id: number, data: { app_role?: AppRole; disabled?: boolean }) =>
+    request<User>(`/users/${id}`, send("PATCH", data)),
+  resetPassword: (id: number, password: string) =>
+    request<User>(`/users/${id}/password-reset`, send("POST", { password })),
+  resetMfa: (id: number) => request<User>(`/users/${id}/mfa-reset`, send("POST", {})),
 
   // projects & boards
   projects: () => request<Project[]>("/projects"),

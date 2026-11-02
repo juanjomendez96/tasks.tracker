@@ -5,13 +5,25 @@ import logging
 import re
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import schemas
 from app.config import settings
-from app.models import AppRole, Project, ProjectMembership, TotpCredential, User
-from app.services import clock, crypto, passwords
-from app.services.errors import Invalid
+from app.models import (
+    ApiToken,
+    AppRole,
+    PendingLogin,
+    Project,
+    ProjectMembership,
+    RecoveryCode,
+    TotpCredential,
+    User,
+    UserSession,
+)
+from app.services import audit, auth, clock, crypto, passwords, permissions
+from app.services.errors import Invalid, NotFound, Unauthenticated
+from app.services.principal import Principal
 
 log = logging.getLogger("app.users")
 
@@ -111,3 +123,169 @@ async def grant_admin_everywhere(db: AsyncSession, user: User) -> None:
     for project_id in (await db.scalars(select(Project.id))).all():
         if project_id not in member_of:
             db.add(ProjectMembership(project_id=project_id, user_id=user.id, role="admin"))
+
+
+# --- User administration (application admins only) ---------------------------------------
+async def _get(db: AsyncSession, user_id: int) -> User:
+    user = await db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None:
+        raise NotFound(f"user {user_id} not found")
+    return user
+
+
+async def _out(db: AsyncSession, users: list[User]) -> list[schemas.UserOut]:
+    enrolled = set(
+        (
+            await db.scalars(
+                select(TotpCredential.user_id).where(TotpCredential.confirmed_at.is_not(None))
+            )
+        ).all()
+    )
+    now = clock.now()
+    return [
+        schemas.UserOut(
+            id=u.id,
+            username=u.username,
+            display_name=u.display_name,
+            app_role=u.app_role,
+            must_change_password=u.must_change_password,
+            disabled=u.disabled_at is not None,
+            locked=u.locked_until is not None and u.locked_until > now,
+            mfa_enrolled=u.id in enrolled,
+            created_at=u.created_at,
+        )
+        for u in users
+    ]
+
+
+async def list_users(db: AsyncSession, principal: Principal) -> list[schemas.UserOut]:
+    permissions.require_app_admin(principal)
+    rows = (await db.scalars(select(User).order_by(User.username))).all()
+    return await _out(db, list(rows))
+
+
+async def create_user(
+    db: AsyncSession, principal: Principal, data: schemas.UserCreate
+) -> schemas.UserOut:
+    """The password is temporary: the person must change it at their first sign-in."""
+    permissions.require_app_admin(principal)
+    user = await add_user(
+        db,
+        data.username,
+        data.password,
+        data.app_role.value,
+        must_change_password=True,
+        display_name=data.display_name,
+    )
+    audit.security_event(
+        db, "user", "user.created", user.id, actor=principal, payload={"role": user.app_role}
+    )
+    await db.commit()
+    return (await _out(db, [user]))[0]
+
+
+async def _other_enabled_admins(db: AsyncSession, user_id: int) -> int:
+    return (
+        await db.scalar(
+            select(func.count()).where(
+                User.app_role == AppRole.admin.value,
+                User.disabled_at.is_(None),
+                User.id != user_id,
+            )
+        )
+        or 0
+    )
+
+
+async def _end_credentials(db: AsyncSession, user_id: int, *, tokens: bool) -> None:
+    await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+    await db.execute(delete(PendingLogin).where(PendingLogin.user_id == user_id))
+    if tokens:
+        await db.execute(
+            update(ApiToken)
+            .where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
+            .values(revoked_at=clock.now())
+        )
+
+
+async def update_user(
+    db: AsyncSession, principal: Principal, user_id: int, data: schemas.UserUpdate
+) -> schemas.UserOut:
+    permissions.require_app_admin(principal)
+    user = await _get(db, user_id)
+    new_role = data.app_role.value if data.app_role else user.app_role
+    disabling = data.disabled is True and user.disabled_at is None
+    loses_admin = (
+        user.disabled_at is None
+        and user.app_role == AppRole.admin.value
+        and (new_role != AppRole.admin.value or disabling)
+    )
+    if loses_admin and not await _other_enabled_admins(db, user.id):
+        raise Invalid("there must always be one enabled application admin")
+    if new_role != user.app_role:
+        audit.security_event(
+            db,
+            "user",
+            "user.role_changed",
+            user.id,
+            actor=principal,
+            payload={"from": user.app_role, "to": new_role},
+        )
+        user.app_role = new_role
+    if disabling:
+        user.disabled_at = clock.now()
+        await _end_credentials(db, user.id, tokens=True)
+        audit.security_event(db, "user", "user.disabled", user.id, actor=principal)
+    elif data.disabled is False and user.disabled_at is not None:
+        user.disabled_at = None
+        audit.security_event(db, "user", "user.enabled", user.id, actor=principal)
+    await db.commit()
+    return (await _out(db, [user]))[0]
+
+
+async def reset_password(
+    db: AsyncSession, principal: Principal, user_id: int, password: str
+) -> schemas.UserOut:
+    """Set a temporary password; the person must change it at their next sign-in."""
+    permissions.require_app_admin(principal)
+    passwords.validate(password)
+    user = await _get(db, user_id)
+    user.password_hash = await passwords.hash_password(password)
+    user.must_change_password = True
+    user.failed_sign_ins, user.locked_until = 0, None
+    await _end_credentials(db, user.id, tokens=False)
+    audit.security_event(db, "user", "user.password_reset", user.id, actor=principal)
+    await db.commit()
+    return (await _out(db, [user]))[0]
+
+
+async def reset_mfa(db: AsyncSession, principal: Principal, user_id: int) -> schemas.UserOut:
+    """Forget the authenticator and recovery codes; the next sign-in starts enrolment again."""
+    permissions.require_app_admin(principal)
+    user = await _get(db, user_id)
+    await db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
+    await db.execute(delete(TotpCredential).where(TotpCredential.user_id == user.id))
+    await _end_credentials(db, user.id, tokens=False)
+    audit.security_event(db, "auth", "auth.mfa_reset", user.id, actor=principal)
+    await db.commit()
+    return (await _out(db, [user]))[0]
+
+
+async def change_own_password(
+    db: AsyncSession, principal: Principal, current: str, new: str
+) -> None:
+    """Needs the current password (a wrong one counts toward the lockout); ends other sessions."""
+    passwords.validate(new)
+    user = await auth.lock_user(db, principal.user_id)
+    if not await passwords.verify(user.password_hash, current):
+        await auth.register_failure(db, user, "password_change")
+        raise Unauthenticated("The current password is not right.")
+    user.password_hash = await passwords.hash_password(new)
+    user.must_change_password = False
+    await db.execute(
+        delete(UserSession).where(
+            UserSession.user_id == user.id, UserSession.id != principal.session_id
+        )
+    )
+    audit.security_event(db, "auth", "auth.password_changed", user.id, actor=principal)
+    await db.commit()

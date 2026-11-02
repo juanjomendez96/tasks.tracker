@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.models import FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+from app.models import AppRole, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Score = Annotated[int, Field(ge=1, le=5)]
@@ -447,3 +447,40 @@ class MeOut(BaseModel):
 
 class EnrolConfirmOut(MeOut):
     recovery_codes: list[str]
+
+
+# --- Users --------------------------------------------------------------------------------
+Username = Annotated[str, StringConstraints(min_length=3, max_length=40, strip_whitespace=True)]
+
+
+class UserCreate(BaseModel):
+    username: Username
+    password: str = Field(max_length=300)
+    app_role: AppRole = AppRole.user
+    display_name: str = Field(default="", max_length=100)
+
+
+class UserUpdate(BaseModel):
+    app_role: AppRole | None = None
+    disabled: bool | None = None
+
+
+class PasswordReset(BaseModel):
+    password: str = Field(max_length=300)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=300)
+    new_password: str = Field(max_length=300)
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    app_role: AppRole
+    must_change_password: bool
+    disabled: bool
+    locked: bool
+    mfa_enrolled: bool
+    created_at: datetime

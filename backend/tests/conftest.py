@@ -130,3 +130,26 @@ async def give_totp(db):
         return secret
 
     return give
+
+
+@pytest_asyncio.fixture
+async def as_user(db):
+    """A client signed in as `user` (session cookie + CSRF header): `c = await as_user(alice)`."""
+    from app.services import auth
+
+    clients = []
+
+    async def make(user):
+        new = await auth.create_session(db, user)
+        c = AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            cookies={"tt_session": new.token},
+            headers={"X-CSRF-Token": new.csrf_token},
+        )
+        clients.append(c)
+        return c
+
+    yield make
+    for c in clients:
+        await c.aclose()

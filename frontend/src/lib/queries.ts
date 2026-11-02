@@ -3,6 +3,7 @@ import { api } from "./api";
 import type { BoardView, IdeaSort } from "./types";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
+export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
 export const useAllBoards = () => useQuery({ queryKey: ["boards"], queryFn: api.allBoards });
 export const useBoardView = (project: string, board: string) =>
   useQuery({

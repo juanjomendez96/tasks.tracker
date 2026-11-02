@@ -132,7 +132,7 @@ async def test_sign_out_deletes_the_session(db, make_user):
     user = await make_user()
     new = await auth.create_session(db, user)
     session, _ = await auth.resolve_session(db, new.token)
-    await auth.sign_out(db, session.id)
+    await auth.sign_out(db, session.id, session.user_id)
     assert await auth.resolve_session(db, new.token) is None
     assert await db.scalar(select(UserSession.id)) is None
 
@@ -180,6 +180,10 @@ async def test_success_resets_the_failure_count(db, make_user):
 async def test_users_have_no_email():
     """TEST-TT-007-13 verifies REQ-TT-007-13: no email column and no mail client."""
     assert not [c for c in User.__table__.columns if "mail" in c.name]
+    from app.main import app
+
+    schemas = app.openapi()["components"]["schemas"]
+    assert not [n for n, s in schemas.items() if "mail" in " ".join(s.get("properties", {}))]
     app_dir = Path(__file__).resolve().parents[1] / "app"
     code = "\n".join(p.read_text() for p in app_dir.rglob("*.py"))
     assert not re.search(r"^\s*(import|from)\s+(smtplib|aiosmtplib|email)\b", code, re.MULTILINE)
