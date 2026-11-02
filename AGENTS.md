@@ -25,3 +25,4 @@ KISS decides *the shape* of the solution.
 - Linters and typecheck are clean (ruff, `tsc`), and `alembic check` is clean for model changes.
 - Docs that describe the behaviour (README, CLAUDE.md) are updated in the same change.
 - UI changes have a Playwright test with a screenshot (`evidence(page, "name")`) for the PR.
+- The change followed the development lifecycle in [docs/samd/sdlc.md](docs/samd/sdlc.md).
