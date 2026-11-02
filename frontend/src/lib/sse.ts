@@ -3,17 +3,18 @@ import { useEffect } from "react";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
-  task: ["board", "idea", "sessions", "links", "taskrefs", "activity", "subtasks", "parent"],
-  link: ["board", "links", "activity"],
+  task: ["board", "idea", "sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap"],
+  link: ["board", "links", "activity", "roadmap"],
+  milestone: ["milestones", "board", "activity", "roadmap"],
   comment: ["comments", "activity"],
-  column: ["board"],
-  board: ["board", "boards", "idea", "activity"],
+  column: ["board", "roadmap"],
+  board: ["board", "boards", "idea", "activity", "roadmap"],
   field: ["board"],
   tag: ["board"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
   member: ["members", "projects", "boards", "board", "ideas", "idea", "activity"],
-  idea: ["ideas", "idea", "activity"],
+  idea: ["ideas", "idea", "activity", "roadmap"],
   session: ["sessions", "session"],
 };
 const EVENTS = [
@@ -25,6 +26,7 @@ const EVENTS = [
   "link.created", "link.deleted", "comment.created", "comment.deleted",
   "project.created", "project.updated", "project.deleted",
   "idea.created", "idea.updated", "idea.deleted",
+  "milestone.created", "milestone.updated", "milestone.deleted",
   "member.updated", "session.updated",
 ];
 

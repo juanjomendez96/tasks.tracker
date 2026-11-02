@@ -10,7 +10,9 @@ from app.services.errors import Forbidden
 from app.services.principal import Principal
 from app.services.tasks import user_names
 
-PROJECT_ENTITIES = ("project", "board", "column", "task", "idea", "field", "tag", "view")
+PROJECT_ENTITIES = (
+    "project", "board", "column", "task", "idea", "field", "tag", "view", "milestone",
+)  # fmt: skip
 
 
 def _sentence(action: str, entity_type: str) -> str:

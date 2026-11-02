@@ -19,6 +19,7 @@ from app.services import (
     fields,
     ideas,
     links,
+    milestones,
     projects,
     sessions,
     tags,
@@ -304,6 +305,24 @@ async def get_kpis(
         return result.model_dump(mode="json")
 
 
+@tool
+async def create_milestone(project: str, name: str, date: str, description: str = "") -> dict:
+    """Add a milestone (a release or a deadline) to a project (project admins only).
+
+    `date` is the target date, YYYY-MM-DD. Put tasks in it with the `milestone` argument of
+    create_task and update_task.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await milestones.create_milestone(
+            db,
+            principal,
+            project,
+            schemas.MilestoneIn(name=name, target_date=date, description=description),
+        )
+        return _dump(schemas.MilestoneOut, found)
+
+
 # --- Tasks -------------------------------------------------------------------
 @tool
 async def search_tasks(
@@ -360,10 +379,12 @@ async def create_task(
     fields: dict | None = None,
     parent: int | str | None = None,
     start_date: str | None = None,
+    milestone: str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
 
     `start_date` (YYYY-MM-DD) is when work starts; it cannot be after the due date.
+    `milestone` is a milestone's name or id (project admins only; see create_milestone).
 
     Pass `parent` (a task key like "TT-001", or its id) to create a subtask of that task.
 
@@ -376,6 +397,9 @@ async def create_task(
         proj, brd = await _board(db, principal, project, board)
         col = await boards.resolve_column(db, brd.id, column)
         parent_id = await tasks.resolve_id(db, principal, parent) if parent is not None else None
+        milestone_id = None
+        if milestone:
+            milestone_id = (await milestones.resolve(db, principal, proj.id, milestone)).id
         task = await tasks.create_task(
             db,
             principal,
@@ -392,6 +416,7 @@ async def create_task(
                 fields=fields or {},
                 parent_id=parent_id,
                 start_date=start_date or None,
+                milestone_id=milestone_id,
                 source=Source.mcp,
             ),
         )
@@ -409,32 +434,42 @@ async def update_task(
     tags: list[str] | None = None,
     fields: dict | None = None,
     start_date: str | None = None,
+    milestone: str | None = None,
 ) -> dict:
     """Update a task. Only values you pass change; tags and pull_requests replace the list.
 
     `start_date` is YYYY-MM-DD, or "" to clear it; it cannot be after the due date.
+    `milestone` is a milestone's name or id, or "" to take the task out of its milestone
+    (project admins only).
 
     Write the result of the work into `output` (markdown) when finishing a task.
 
     `fields` is merged into the custom field values; a null value clears that field.
     `task_id` is the task's key (e.g. "TT-001") or its numeric id.
     """
-    data = schemas.TaskUpdate(
-        **_given(
-            title=title,
-            description=description,
-            output=output,
-            pull_requests=pull_requests,
-            priority=priority,
-            tags=tags,
-            fields=fields,
-        ),
-        **({"start_date": start_date or None} if start_date is not None else {}),
+    given = _given(
+        title=title,
+        description=description,
+        output=output,
+        pull_requests=pull_requests,
+        priority=priority,
+        tags=tags,
+        fields=fields,
     )
+    if start_date is not None:  # "" clears it
+        given["start_date"] = start_date or None
     principal = _principal()
     async with SessionLocal() as db:
         task_id = await tasks.resolve_id(db, principal, task_id)
-        return _task(await tasks.update_task(db, principal, task_id, data))
+        if milestone is not None:  # "" takes the task out of its milestone
+            if milestone == "":
+                given["milestone_id"] = None
+            else:
+                project_id = (await tasks.get_task(db, principal, task_id)).project_id
+                given["milestone_id"] = (
+                    await milestones.resolve(db, principal, project_id, milestone)
+                ).id
+        return _task(await tasks.update_task(db, principal, task_id, schemas.TaskUpdate(**given)))
 
 
 @tool

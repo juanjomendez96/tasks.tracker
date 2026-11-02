@@ -61,6 +61,17 @@ export interface TagInfo {
   count: number;
 }
 
+export interface MilestoneRef {
+  id: number;
+  name: string;
+  target_date: string;
+}
+
+export interface Milestone extends MilestoneRef {
+  project_id: number;
+  description: string;
+}
+
 export interface Task {
   id: number;
   number: number;
@@ -76,6 +87,8 @@ export interface Task {
   position: number;
   due_date: string | null;
   start_date: string | null; // not after due_date
+  milestone_id: number | null;
+  milestone: MilestoneRef | null;
   source: Source;
   fields: Record<string, FieldValue>;
   idea_id: number | null;

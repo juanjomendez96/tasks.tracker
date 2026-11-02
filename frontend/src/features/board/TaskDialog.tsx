@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
+import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Flag, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
-import { useInvalidating, useTaskActivity, useTaskParent } from "@/lib/queries";
+import { useInvalidating, useMilestones, useTaskActivity, useTaskParent } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
@@ -221,7 +221,7 @@ function TaskDetails({
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
-  const keys = ["board", "idea", "links", "activity"];
+  const keys = ["board", "idea", "links", "activity", "roadmap"];
   const patch = useInvalidating((data: Parameters<typeof api.updateTask>[1]) => api.updateTask(task.id, data), keys);
   const moveColumn = useInvalidating((columnId: number) => api.moveTask(task.id, { column_id: columnId }), keys);
   const moveBoard = useInvalidating(async (slug: string) => {
@@ -232,6 +232,8 @@ function TaskDetails({
   const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links"]);
 
   const { data: parent } = useTaskParent(task.id, task.parent_id !== null);
+  const isAdmin = view.project.my_role === "admin";
+  const { data: milestones = [] } = useMilestones(view.project.id, isAdmin);
   const column = view.columns.find((c) => c.id === task.column_id);
   const tagColors = Object.fromEntries(view.tags.map((t) => [t.name, t.color]));
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
@@ -349,6 +351,29 @@ function TaskDetails({
           </Fact>
           <Fact label="Due">
             <DateProperty label="Due date" value={task.due_date} overdue={overdue} onChange={(due_date) => patch.mutate({ due_date })} />
+          </Fact>
+          <Fact label="Milestone">
+            {isAdmin ? (
+              <PickBadge
+                label="Milestone"
+                value={String(task.milestone_id ?? "")}
+                options={[
+                  { value: "", label: "No milestone" },
+                  ...milestones.map((m) => ({ value: String(m.id), label: `${m.name} · ${formatDay(m.target_date)}` })),
+                ]}
+                onChange={(v) => patch.mutate({ milestone_id: v ? Number(v) : null })}
+                color={task.milestone ? "var(--accent)" : "var(--ink-soft)"}
+                icon={<Flag size={12} />}
+              >
+                {task.milestone?.name ?? "None"}
+              </PickBadge>
+            ) : task.milestone ? (
+              <span title="Only project admins can change the milestone">
+                {task.milestone.name} · {formatDay(task.milestone.target_date)}
+              </span>
+            ) : (
+              <span className="text-ink-soft">None</span>
+            )}
           </Fact>
           {task.blocked && (
             <Fact label="Blocked">

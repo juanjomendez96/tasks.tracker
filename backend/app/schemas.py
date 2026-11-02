@@ -191,6 +191,35 @@ class ViewOut(ORM):
     position: float
 
 
+# --- Milestones --------------------------------------------------------------
+class MilestoneIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    target_date: date
+    description: str = ""
+
+
+class MilestoneUpdate(BaseModel):
+    name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
+    target_date: date | None = None
+    description: str | None = None
+
+
+class MilestoneRef(ORM):
+    """What a task shows of its milestone."""
+
+    id: int
+    name: str
+    target_date: date
+
+
+class MilestoneOut(MilestoneRef):
+    project_id: int
+    description: str
+
+
 # --- Tasks -------------------------------------------------------------------
 class TaskCreate(BaseModel):
     project_id: int
@@ -204,6 +233,7 @@ class TaskCreate(BaseModel):
     tags: list[str] = []
     due_date: date | None = None
     start_date: date | None = None  # must not be after due_date
+    milestone_id: int | None = None  # project admins only
     source: Source = Source.ui
     fields: dict[str, Any] = {}
     idea_id: int | None = None
@@ -221,6 +251,7 @@ class TaskUpdate(BaseModel):
     tags: list[str] | None = None
     due_date: date | None = None
     start_date: date | None = None  # null clears it
+    milestone_id: int | None = None  # null clears it; project admins only
     parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
@@ -252,6 +283,8 @@ class TaskOut(ORM):
     position: float
     due_date: date | None
     start_date: date | None
+    milestone_id: int | None
+    milestone: MilestoneRef | None
     source: str
     fields: dict[str, Any]
     idea_id: int | None

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
-from app.services import boards, events, fields, links, permissions, projects
+from app.services import boards, events, fields, links, milestones, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -203,6 +203,9 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
     )
     column = await boards.resolve_column(db, board.id, data.column_id)
     values = fields.validate_values(await fields.list_defs(db, project.id), data.fields)
+    milestone = None
+    if data.milestone_id is not None:
+        milestone = await milestones.for_task(db, principal, project.id, data.milestone_id)
     # Hand out the next number atomically, so concurrent creates never share one.
     number = await db.scalar(
         update(Project)
@@ -224,6 +227,7 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
         tags=data.tags,
         due_date=data.due_date,
         start_date=data.start_date,
+        milestone=milestone,
         source=data.source.value,
         fields=values,
         idea_id=data.idea_id,
@@ -249,6 +253,19 @@ async def update_task(
         changes.get("start_date", task.start_date),
         changes.get("due_date", task.due_date),
     )
+    milestone_set = False
+    milestone = None
+    if "milestone_id" in changes:
+        wanted = changes.pop("milestone_id")
+        if wanted != task.milestone_id:  # sending the same milestone again is no change
+            milestone_set = True
+            if wanted is not None:
+                milestone = await milestones.for_task(db, principal, task.project_id, wanted)
+            else:  # taking a task out of its milestone is the admin's call too
+                await permissions.authorize(
+                    db, principal, task.project_id, "administer",
+                    missing=f"task {task_id} not found",
+                )  # fmt: skip
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -259,11 +276,15 @@ async def update_task(
     apply_changes(task, changes)
     # The edit form sends every field, so record only the ones that really changed.
     changed = [key for key in before if getattr(task, key) != before[key]]
+    values = {k: _day(getattr(task, k)) for k in DATE_KEYS if k in changed}
+    if milestone_set:
+        task.milestone = milestone
+        changed.append("milestone")
+        values["milestone"] = milestone.name if milestone else None
     if changed:
         payload = {"changed": changed}
-        dates = {k: _day(getattr(task, k)) for k in DATE_KEYS if k in changed}
-        if dates:
-            payload["values"] = dates  # what the dates became, so the history can say it
+        if values:
+            payload["values"] = values  # what they became, so the history can say it
         events.record(db, "task", task.id, "updated", principal, payload)
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
@@ -414,6 +435,9 @@ def _updated_sentence(payload: dict) -> str:
             set_dates.append(f"the {label} to {values[key]}")
     if set_dates:
         parts.insert(0, "set " + " and ".join(set_dates))
+    if "milestone" in payload.get("changed", []):
+        name = values.get("milestone")
+        parts.append(f"moved to milestone “{name}”" if name else "removed from its milestone")
     other = [c.replace("_", " ") for c in payload.get("changed", []) if c not in values]
     if other:
         parts.append(f"edited {', '.join(other)}")
