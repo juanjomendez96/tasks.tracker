@@ -69,7 +69,8 @@ test("a task opens with everything on one screen: keys, output, pull requests, l
   const dialog = page.getByRole("dialog");
 
   await expect(dialog.getByRole("heading", { name: /Release v0\.0\.1/ })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Task key .*-001\./ })).toBeVisible();
+  // The key sits in the rail on the right, not above the title.
+  await expect(dialog.getByRole("complementary").getByRole("button", { name: /^Task key .*-001\./ })).toBeVisible();
   await expect(dialog.getByText("changelog written")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /acme\/app#1/ })).toBeVisible();
   await expect(dialog.getByText("Is blocked by", { exact: true })).toBeVisible();

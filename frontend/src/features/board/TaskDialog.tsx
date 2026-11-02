@@ -198,16 +198,6 @@ function TaskDetails({
   const main = (
     <>
       <header className="flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={copyKey}
-          title="Copy the task key"
-          aria-label={`Task key ${task.key}. Click to copy`}
-          className="inline-flex w-fit items-center gap-1 rounded px-1 py-0.5 font-mono text-xs font-semibold text-ink-soft hover:bg-surface-2 hover:text-ink"
-        >
-          {task.key}
-          {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
-        </button>
         {parent && (
           <button
             type="button"
@@ -270,6 +260,18 @@ function TaskDetails({
     <>
       <SideSection title="Properties">
         <dl className="flex flex-col gap-2">
+          <Fact label="Key">
+            <button
+              type="button"
+              onClick={copyKey}
+              title="Copy the task key"
+              aria-label={`Task key ${task.key}. Click to copy`}
+              className="inline-flex w-fit items-center gap-1 rounded px-1 py-0.5 font-mono text-xs font-semibold text-ink-soft hover:bg-surface hover:text-ink"
+            >
+              {task.key}
+              {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
+            </button>
+          </Fact>
           <Fact label="Status">
             <PickBadge
               label="Column"
