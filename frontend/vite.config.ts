@@ -9,6 +9,7 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   server: {
     port: 5173,
+    allowedHosts: [".local"], // reach the dev UI as <mac-name>.local from the home network
     proxy: { "/api": { target: process.env.API_URL ?? "http://api:8000", changeOrigin: true } },
   },
 });

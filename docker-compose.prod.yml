@@ -13,4 +13,4 @@ services:
     volumes: !reset []
     environment: !reset {}
     ports: !override
-      - "8080:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:80"

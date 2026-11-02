@@ -1,4 +1,4 @@
-.PHONY: skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence
+.PHONY: skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence lan-url
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -30,6 +30,13 @@ fmt:
 
 shell-db:
 	docker compose exec db psql -U tracker tracker
+
+# Addresses to open from another device (needs BIND_ADDRESS=0.0.0.0 in .env, see README).
+lan-url:
+	@name=$$(scutil --get LocalHostName 2>/dev/null); ip=$$(ipconfig getifaddr en0 2>/dev/null); \
+	if [ -z "$$name" ] && [ -z "$$ip" ]; then echo "Could not detect this Mac's name or Wi-Fi address (macOS only)."; exit 0; fi; \
+	[ -n "$$name" ] && echo "http://$$name.local:5173  (production build: :8080)"; \
+	[ -n "$$ip" ] && echo "http://$$ip:5173  (production build: :8080)"; true
 
 # --- End-to-end tests (Playwright, against the running stack) -----------------------------
 e2e-install:

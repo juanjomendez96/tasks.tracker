@@ -48,6 +48,7 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - New migration: `docker compose run --rm --no-deps -v "$PWD/backend/alembic:/app/alembic" api alembic revision --autogenerate -m "msg"`
 
 ## Conventions
+- api and db are only ever published on 127.0.0.1; only the UI port follows `BIND_ADDRESS` (opt-in LAN access).
 - Business logic lives in `app/services/*`. Routers (`app/api`) and MCP tools (`app/mcp_server.py`) are thin wrappers that call services. Never put logic in routers.
 - Services take an `AsyncSession`, commit, write an `ActivityLog` row and publish an SSE event.
 - Deleting a board or column never drops tasks silently: services raise `Invalid` unless `move_to` is given (boards also accept an explicit `delete_tasks=true`, never combined with `move_to`). Keep it that way, and keep destructive structure changes (delete board/column/field) out of MCP.
