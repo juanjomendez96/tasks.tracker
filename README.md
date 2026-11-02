@@ -31,7 +31,7 @@ Tools:
   `list_boards`, `create_board`, `add_column`, `update_column`
 - Customisation: `define_field` (custom task fields), `set_tag_color`
 - Tasks: `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task` (also across boards),
-  `add_pull_request`, `link_tasks`, `unlink_tasks`
+  `add_pull_request`, `link_tasks`, `unlink_tasks`, `add_comment`
 - Ideas: `add_idea`, `update_idea`, `list_ideas`, `promote_idea` (onto a board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`
 
@@ -65,7 +65,9 @@ requests** (links, shown as `owner/repo#12`) and **linked tasks**: relates to, b
 causes / is caused by, duplicates and follows up, between any two tasks of the same project. You link
 once and the other task shows the inverse. A task whose blocker is not in a done column gets a red
 **Blocked** badge, and cards show indicators for pull requests, links and output. Claude can read and
-write all of it (`get_task`, `add_pull_request`, `link_tasks`, all taking a key like `TT-001`).
+write all of it (`get_task`, `add_pull_request`, `link_tasks`, `add_comment`, all taking a key like `TT-001`).
+Each task also has a **comment thread** (markdown, from you or from Claude): a good place for what a Claude
+session found out or decided, with the session id.
 
 Everything visual is a CSS variable in `frontend/src/theme.css` (colours, radius, fonts, card
 density, lane width). The UI components in `frontend/src/components/ui` are plain code you own.

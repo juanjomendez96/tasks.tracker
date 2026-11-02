@@ -238,6 +238,18 @@ class Task(TimestampMixin, Base):
     blocked = False
 
 
+class Comment(Base):
+    """A note on a task, written by the user or by Claude (e.g. what a session found out)."""
+
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    author: Mapped[str] = mapped_column(String(10))  # "user" or "claude"
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class TaskLink(Base):
     """A typed link between two tasks of the same project, stored once as source -> target."""
 

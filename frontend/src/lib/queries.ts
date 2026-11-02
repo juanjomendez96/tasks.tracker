@@ -22,6 +22,9 @@ export const useSession = (id: number | null) =>
     enabled: id !== null,
   });
 
+export const useTaskComments = (id: number) =>
+  useQuery({ queryKey: ["comments", id], queryFn: () => api.taskComments(id) });
+
 export const useTaskActivity = (id: number) =>
   useQuery({ queryKey: ["activity", id], queryFn: () => api.taskActivity(id) });
 

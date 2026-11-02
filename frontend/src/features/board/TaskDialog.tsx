@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, Check, ClipboardCheck, Copy, FileText, Lightbulb, Link2, Sparkles, Trash2, User, X } from "lucide-react";
+import { Ban, CalendarDays, Check, ClipboardCheck, Copy, FileText, Lightbulb, Link2, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "./Inline";
+import { TaskComments } from "./TaskComments";
 import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
 import { PullRequestsEditor, TaskLinksEditor } from "./TaskLinksEditor";
 
@@ -235,6 +236,10 @@ function TaskDetails({
 
       <Section title="Linked tasks" icon={<Link2 size={14} />}>
         <TaskLinksEditor task={task} onOpen={onOpenTask} />
+      </Section>
+
+      <Section title="Comments" icon={<MessageSquare size={14} />}>
+        <TaskComments taskId={task.id} />
       </Section>
 
       {error && <p className="text-prio-urgent">{error.message}</p>}

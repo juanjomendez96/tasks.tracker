@@ -273,6 +273,8 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
     match row.action:
         case "created":
             return "Created the task"
+        case "commented":
+            return "Added a comment"
         case "updated":
             changed = [c.replace("_", " ") for c in payload.get("changed", [])]
             return f"Edited {', '.join(changed)}" if changed else "Edited the task"

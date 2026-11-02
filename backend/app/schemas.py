@@ -273,6 +273,18 @@ class ActivityOut(BaseModel):
     created_at: datetime
 
 
+class CommentCreate(BaseModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class CommentOut(ORM):
+    id: int
+    task_id: int
+    author: str  # "user" or "claude"
+    body: str
+    created_at: datetime
+
+
 class ColumnWithTasks(ColumnOut):
     tasks: list[TaskOut]
 

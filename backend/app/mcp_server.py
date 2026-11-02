@@ -12,7 +12,17 @@ from app import schemas
 from app.auth import _valid
 from app.db import SessionLocal
 from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
-from app.services import boards, fields, ideas, links, projects, sessions, tags, tasks
+from app.services import (
+    boards,
+    comments,
+    fields,
+    ideas,
+    links,
+    projects,
+    sessions,
+    tags,
+    tasks,
+)
 from app.services.errors import Invalid, NotFound
 
 ACTOR = "claude"
@@ -352,7 +362,7 @@ async def update_task(
 
 @tool
 async def get_task(task_id: int | str) -> dict:
-    """One task in full, including its output and its links to other tasks.
+    """One task in full, including its output, its links to other tasks and its comments.
 
     `task_id` is the task's key (e.g. "TT-001") or its numeric id.
 
@@ -363,7 +373,25 @@ async def get_task(task_id: int | str) -> dict:
         task_id = await tasks.resolve_id(db, task_id)
         task = await tasks.get_task_annotated(db, task_id)
         found = await links.list_links(db, task_id)
-        return {**_task(task), "links": [link.model_dump(mode="json") for link in found]}
+        notes = await comments.list_comments(db, task_id)
+        return {
+            **_task(task),
+            "links": [link.model_dump(mode="json") for link in found],
+            "comments": [_dump(schemas.CommentOut, c) for c in notes],
+        }
+
+
+@tool
+async def add_comment(task_id: int | str, text: str) -> dict:
+    """Comment on a task (markdown). Use it to leave what a session found out or decided on the
+    task it belongs to: the session id or link, the branch, decisions, blockers.
+
+    `task_id` is the task's key (e.g. "TT-001") or its numeric id.
+    """
+    async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
+        added = await comments.add_comment(db, task_id, schemas.CommentCreate(body=text), ACTOR)
+        return _dump(schemas.CommentOut, added)
 
 
 @tool

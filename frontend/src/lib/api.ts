@@ -19,6 +19,7 @@ import type {
   TagInfo,
   Task,
   Activity,
+  Comment,
   TaskLink,
   TaskRef,
   LinkKind,
@@ -136,6 +137,10 @@ export const api = {
   task: (id: number) => request<Task>(`/tasks/${id}`),
 
   // links between tasks
+  taskComments: (id: number) => request<Comment[]>(`/tasks/${id}/comments`),
+  addComment: (id: number, body: string) =>
+    request<Comment>(`/tasks/${id}/comments`, send("POST", { body })),
+  deleteComment: (id: number) => request<void>(`/comments/${id}`, send("DELETE")),
   taskActivity: (id: number) => request<Activity[]>(`/tasks/${id}/activity`),
   taskLinks: (id: number) => request<TaskLink[]>(`/tasks/${id}/links`),
   addLink: (id: number, data: { other_id: number; kind: LinkKind }) =>
