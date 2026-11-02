@@ -485,6 +485,7 @@ async def test_drill_down_lists_exactly_what_each_number_counts(client, project,
         "Done",
         "Board",
     )
+    assert row["board_slug"] == "board"
     assert row["at"].startswith("2026-10-28T09:00")
     assert len(await drill(client, project, "throughput", week="2026-10-12")) == 1
     assert len(await drill(client, project, "created", actor="claude")) == 1

@@ -41,6 +41,7 @@ class ColumnRow:
     name: str
     board_id: int
     board_name: str
+    board_slug: str
     board_position: float
     position: float
     is_done: bool
@@ -162,7 +163,9 @@ async def _context(
         .where(Board.project_id == project.id)
     )
     columns = {
-        c.id: ColumnRow(c.id, c.name, b.id, b.name, b.position, c.position, c.is_done, c.wip_limit)
+        c.id: ColumnRow(
+            c.id, c.name, b.id, b.name, b.slug, b.position, c.position, c.is_done, c.wip_limit
+        )
         for c, b in rows.all()
     }
     task_rows = await db.execute(
@@ -587,6 +590,7 @@ async def tasks_for(
             key=i.task.key,
             title=i.task.title,
             board_name=ctx.columns[i.task.column_id].board_name,
+            board_slug=ctx.columns[i.task.column_id].board_slug,
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
         )

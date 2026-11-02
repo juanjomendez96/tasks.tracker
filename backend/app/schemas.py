@@ -691,5 +691,6 @@ class DrillRow(BaseModel):
     key: str
     title: str
     board_name: str
+    board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
