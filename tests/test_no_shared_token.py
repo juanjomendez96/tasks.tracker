@@ -8,9 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NAMES = ("TRACKER_TOKEN", "VITE_TRACKER_TOKEN")
 # History and the spec itself must be able to talk about the old token.
 EXEMPT_PREFIXES = ("specs/", "CHANGELOG.md", "docs/adr/")
-# Documentation that still describes the old setup: the docs update of TT-007 removes these
-# entries, and with them this allowance.
-DOCS_STILL_TO_UPDATE = ("README.md", "docs/architecture.md", "docs/samd/config.md")
+# Documentation that still describes the old setup. Empty: every document has been updated.
+DOCS_STILL_TO_UPDATE = ()
 
 
 class NoSharedToken(unittest.TestCase):

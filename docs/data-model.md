@@ -8,8 +8,8 @@ migrations disagree.
 
 | Entity (table) | What it is | Main relations |
 |---|---|---|
-| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks and Ideas; has many ClaudeSessions (optional link) |
-| **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns and SavedViews |
+| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas and ProjectMemberships; has many ClaudeSessions (optional link) |
+| **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
 | **Column** (`columns`) | A lane on a board: name, position, optional WIP limit, "counts as done" flag, colour. | belongs to a Board; has many Tasks |
 | **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, due date, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`) |
 | **TaskLink** (`task_links`) | A typed relationship between two tasks, stored once. | `source_id` and `target_id` both point at Tasks |
@@ -20,7 +20,15 @@ migrations disagree.
 | **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. | belongs to a Project; a promoted idea's tasks point back with `Task.idea_id` |
 | **ClaudeSession** (`claude_sessions`) | A Claude Code session: its external id, title, summary, notes, working directory, branch and model. | optional Project; linked to Tasks through SessionTask |
 | **SessionTask** (`session_tasks`) | How a session relates to a task: `created`, `worked_on` or `completed`. | links one ClaudeSession and one Task; unique per pair and relation |
-| **ActivityLog** (`activity_log`) | The history of changes: entity type and id, action, actor (`user` or `claude`) and a JSON payload. | no foreign keys: it points at any row by `entity_type` and `entity_id` |
+| **User** (`users`) | An account: username, display name, password hash, application role, lock and disable state. There is no email address. | has TotpCredential, RecoveryCodes, Sessions, PendingLogins, ApiTokens and memberships |
+| **TotpCredential** (`totp_credentials`) | The authenticator secret of a user, encrypted, and whether enrolment is confirmed. | at most one per User |
+| **RecoveryCode** (`recovery_codes`) | One of the ten single-use codes given at enrolment, stored as a hash. | belongs to a User |
+| **Session** (`sessions`) | A signed-in browser session, stored as a hash, with its CSRF value and expiry. | belongs to a User |
+| **PendingLogin** (`pending_logins`) | The state between the password step and the code step of sign-in. Single use, short-lived. | belongs to a User |
+| **ApiToken** (`api_tokens`) | A personal token for Claude or a script: name, 8-character prefix, hash, last use, revocation. | belongs to a User |
+| **ProjectMembership** (`project_memberships`) | A user's role in one project: `admin`, `editor`, `reviewer` or `auditor`. | belongs to a Project and a User |
+| **BoardMembership** (`board_memberships`) | A user's role on one board, which replaces the project role there: `editor`, `reviewer` or `auditor`. | belongs to a Board and a User |
+| **ActivityLog** (`activity_log`) | The history of changes: entity type and id, action, actor (`user` or `claude`), the acting account (`actor_user_id`, empty for rows written before accounts existed) and a JSON payload. Rows are append-only. | no foreign keys: it points at any row by `entity_type` and `entity_id`; `actor_user_id` points at a User |
 
 The diagram below shows the same entities. Solid arrows are foreign keys. Dashed arrows are links by
 value, not by key.
@@ -43,9 +51,21 @@ digraph entities {
   idea     [label="Idea\nimpact, effort, status"];
   session  [label="ClaudeSession\nexternal_session_id"];
   stask    [label="SessionTask\nrelation"];
-  activity [label="ActivityLog\nentity_type, entity_id, action"];
+  activity [label="ActivityLog\nentity_type, entity_id, action\nactor_user_id (append-only)"];
+  user     [label="User\nusername, app_role,\ndisabled_at, locked_until"];
+  cred     [label="TotpCredential, RecoveryCode\nencrypted secret, hashed codes"];
+  auth     [label="Session, PendingLogin, ApiToken\nhashed values, expires_at"];
+  pmem     [label="ProjectMembership\nrole: admin|editor|reviewer|auditor"];
+  bmem     [label="BoardMembership\nrole: editor|reviewer|auditor"];
 
   project -> board   [label="1..n, cascade"];
+  project -> pmem    [label="1..n, cascade"];
+  board   -> bmem    [label="0..n, cascade"];
+  user    -> pmem    [label="0..n"];
+  user    -> bmem    [label="0..n"];
+  user    -> cred    [label="0..n, never deleted"];
+  user    -> auth    [label="0..n, never deleted"];
+  user    -> activity [label="actor_user_id", style=dashed];
   project -> field   [label="1..n, cascade"];
   project -> tag     [label="1..n, cascade"];
   project -> task    [label="1..n, cascade"];
@@ -66,9 +86,71 @@ digraph entities {
 }
 ```
 
-The foreign keys delete as follows. Deleting a project removes its boards, fields, tags, tasks and ideas.
-Deleting a board or a column removes its tasks, so the services refuse that unless the caller says where
-the tasks go (see [architecture.md](architecture.md)). Deleting a parent task keeps its subtasks.
+The foreign keys delete as follows. Deleting a project removes its boards, fields, tags, tasks, ideas and
+memberships. Deleting a board or a column removes its tasks, so the services refuse that unless the caller
+says where the tasks go (see [architecture.md](architecture.md)). Deleting a parent task keeps its subtasks.
+Users are never deleted: a disabled account keeps its history, so every row still names who did it.
+
+## Roles
+
+Access is decided in `backend/app/services/permissions.py`, the only module that decides it. Services call
+it with the principal of the request. This section lists the rules that the data encodes.
+
+### Application roles
+
+Stored on the user (`users.app_role`). They apply to the whole instance.
+
+| Role | What it can do |
+|---|---|
+| `admin` | Manage accounts (create, change role, disable, reset passwords and authenticators), create projects, read the security events. Has no project role of its own: it sees a project only through a membership. |
+| `user` | Work in the projects where it has a membership, with the role the membership gives. |
+| `auditor` | Read every project, and the security events. It is an auditor of every project without a membership row. It cannot change anything, and it cannot start or change Claude sessions. |
+
+### Project and board roles
+
+Stored as memberships. A project admin manages them in the project's members settings.
+
+| Level | Role | What it can do |
+|---|---|---|
+| Project | `admin` | Everything in the project: members, project settings, boards, columns, custom fields, tag colours. |
+| Project | `editor` | Create and change content: tasks, subtasks, ideas, links, saved views and task output. |
+| Project | `reviewer` | Read, and comment on tasks. |
+| Project | `auditor` | Read only. |
+| Board | `editor`, `reviewer`, `auditor` | Replaces the project role on that board only. There is no board admin role: board structure stays with project admins. |
+
+The rules that follow from the tables:
+
+- The role of a person on a board is the board override if one exists. Otherwise it is the project
+  membership. Otherwise it is `auditor` for an application auditor. Otherwise the person has no role.
+- A project the person has no role on does not exist for them. The API and MCP answer "not found", the same
+  answer as for a project that does not exist (404). A role that is too low gets "forbidden" (403).
+- Application auditors get no membership rows. Removing the application role ends their access at once.
+- Only application admins create projects. The person who creates a project names its first project admin.
+- Claude sessions that belong to no project can be used by anyone except application auditors, who only read them.
+- A subscriber receives a project's live events only while it may see the project (see
+  [architecture.md](architecture.md)).
+
+## Accounts and security records
+
+| Table | What it holds | Notes |
+|---|---|---|
+| `users` | Username, display name, Argon2id password hash, `app_role`, `must_change_password`, `disabled_at`, `failed_sign_ins`, `locked_until` | Username unique without regard to case; three to forty characters. |
+| `totp_credentials` | Encrypted TOTP secret (AES-GCM), `confirmed_at`, `last_used_step` | At most one per user. An unconfirmed row is replaced when the user enrols again. `last_used_step` stops a code being used twice. |
+| `recovery_codes` | `code_hash` (SHA-256), `used_at` | Ten rows for each confirmed enrolment. |
+| `sessions` | `token_hash` (SHA-256), `csrf_hash`, `created_at`, `expires_at` (12 hours) | Deleted on sign-out, disable, authenticator reset and expiry. |
+| `pending_logins` | `token_hash`, `expires_at` (5 minutes), `used_at` | Single use. |
+| `api_tokens` | `name`, `token_prefix` (first 8 characters), `token_hash`, `expires_at`, `last_used_at`, `revoked_at` | The value is shown once; only the prefix is shown afterwards. |
+
+Migration `0010_accounts_and_roles` creates these tables, adds `activity_log.actor_user_id` and creates the
+trigger that makes `activity_log` append-only. It changes no existing row. Its downgrade removes them again,
+which is only safe before any change is made after the migration.
+
+Security events are rows of `activity_log`, with the entity types `user`, `session`, `api_token` and
+`membership`. Their actions include `auth.signed_in`, `auth.failed`, `auth.locked`, `auth.signed_out`,
+`auth.enrolled`, `auth.recovery_used`, `auth.mfa_reset`, `auth.password_changed`, `token.created`,
+`token.revoked`, `user.created`, `user.role_changed`, `user.disabled`, `user.password_reset`,
+`membership.changed` and `membership.removed`. Their payloads hold ids, role names and reasons, never a
+password, a code, a token or a secret.
 
 ## Task keys
 

@@ -14,24 +14,35 @@ refreshes live as changes land.
 
 You need Docker. Everything else runs in containers.
 
-1. Copy the settings file and pick a token (`make up` copies it for you if it is missing):
-
-   ```sh
-   cp .env.example .env
-   ```
-
-   Change `TRACKER_TOKEN` in `.env` before using this for real. The same token protects the REST API
-   and MCP.
-
-2. Build and start the stack (database, API and web UI):
+1. Build and start the stack (database, API and web UI):
 
    ```sh
    make up
    ```
 
-3. Open the board at http://localhost:5173. On a fresh install a first project called **Inbox** is created.
+   The first run creates `.env` from [`.env.example`](.env.example). It fills in two secrets: a key
+   that encrypts the authenticator secrets (`TRACKER_SECRET_KEY`), and a password for the first admin
+   account (`TRACKER_ADMIN_PASSWORD`). The first run prints the admin username and password **once**.
+   Later runs keep `.env` as it is and print nothing. `.env` is git-ignored.
 
-4. Connect Claude Code (see [Connect Claude Code](#connect-claude-code)).
+2. Open the board at http://localhost:5173 and sign in with the admin username and the password from
+   step 1. On a fresh install a first project called **Inbox** is created.
+
+3. Set up the second factor. Each account signs in with its password and a six-digit code from an
+   authenticator app (Aegis, 1Password, Google Authenticator or similar). Because
+   `TRACKER_ADMIN_TOTP_SECRET` is empty, the sign-in page shows a QR code after the password step. Scan
+   it, enter the code, and **save the ten recovery codes** that appear. They are shown once, and each
+   one signs you in once if the phone is lost.
+
+   To add the account before the first sign-in, use your own base32 secret. Copy `.env.example` to `.env`
+   and fill in `TRACKER_SECRET_KEY`, `TRACKER_ADMIN_PASSWORD` and `TRACKER_ADMIN_TOTP_SECRET` before the
+   first `make up`: `make up` generates the two secrets only when it creates `.env`, and the admin is created
+   the first time the API starts. Then run `make admin-qr` to print the QR code. The first sign-in then asks
+   only for a code.
+
+4. Create a personal token for Claude (see [Connect Claude Code](#connect-claude-code)).
+
+5. Invite the other people who will use the app (see [Users and roles](#users-and-roles)).
 
 Other useful URLs:
 
@@ -41,9 +52,10 @@ Other useful URLs:
 
 ## Use it from another device on your home network
 
-LAN access is off by default: the UI only listens on this machine. The shared token is built into the
-frontend, so anyone who can open the UI can use the app. Enable it **only on a trusted network** until
-login exists (TT-007), and never expose it to the internet.
+LAN access is off by default: the UI only listens on this machine. Turn it on **only on a trusted home
+network**, and never expose the app to the internet. Sign-in works over plain HTTP, so on that network
+the session cookie travels unencrypted. The cookie is marked `Secure` only when the page is served over
+HTTPS, and this repository has no TLS setup.
 
 1. Set `BIND_ADDRESS=0.0.0.0` in `.env` and run `make up`. The API and database stay on `127.0.0.1`.
 2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP)
@@ -54,14 +66,26 @@ login exists (TT-007), and never expose it to the internet.
 
 ## Connect Claude Code
 
-The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint. It reads
-the token from the `TRACKER_TOKEN` environment variable (falling back to `change-me`), so export the same
-value that is in `.env`. Or add the server by hand:
+Claude Code signs in with a personal API token, not with a password. Create one once:
+
+1. Sign in, open **Security** (`/settings/security`) and create a token under **Personal API tokens**.
+   The token is shown once. Copy it.
+2. In the shell that starts Claude Code (for example in your shell profile), export it:
+
+   ```sh
+   export TRACKER_API_TOKEN=tt_...
+   ```
+
+The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint and sends
+`Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
+Its changes appear in the history as made by Claude for you. To add the server by hand instead:
 
 ```sh
 claude mcp add --transport http tasks-tracker http://localhost:8000/mcp \
-  --header "Authorization: Bearer $(grep TRACKER_TOKEN .env | cut -d= -f2)"
+  --header "Authorization: Bearer $TRACKER_API_TOKEN"
 ```
+
+Revoke a token on the same page when you stop using it. A revoked token stops working at once.
 
 Then ask Claude things like "show me the board for inbox", "start a session for this work and create a
 task for the bug we just found", or run the `plan_next_steps` prompt.
@@ -80,6 +104,35 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
 only possible in the UI.
 
 ## Features
+
+### Users and roles
+
+Every person has an account with a username and a password. There is no email address anywhere. Each
+sign-in needs the password and a code from the person's authenticator app.
+
+Application roles, set by an application admin on the **Users** page:
+
+- **Admin**: manages accounts, creates projects and reads the security events. An admin has no access to
+  a project unless it is given a project role.
+- **User**: works in the projects it is a member of.
+- **Auditor**: reads every project and the security events, and changes nothing. No membership is needed.
+
+Project roles, set by a project admin under the project's **Members** settings:
+
+- **Admin**: everything in the project, including members, boards, columns, custom fields and tag colours.
+- **Editor**: creates and changes tasks, ideas and links, and works with Claude sessions.
+- **Reviewer**: reads, and comments on tasks.
+- **Auditor**: reads only.
+
+A project admin can also give someone a different role on one board: editor, reviewer or auditor. That
+role replaces the project role on that board only. Boards have no admin role; project admins run them.
+
+Rules that follow from these:
+
+- Only application admins create projects. The person who creates one names the project's first admin.
+- An application admin sees only the projects it is a member of.
+- A project you cannot see does not exist for you: the app answers "not found".
+- A disabled account cannot sign in, and its sessions end at once.
 
 ### Projects and boards
 
@@ -159,6 +212,21 @@ Everything visual is a CSS variable in [`frontend/src/theme.css`](frontend/src/t
 fonts, card density, lane width). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)
 are plain code you own.
 
+## Recovering access
+
+- **Forgot the password**: there is no email reset. An application admin sets a temporary password on
+  the **Users** page. You choose your own password at your next sign-in.
+- **Lost the phone, recovery codes kept**: sign in with the password and one recovery code. Each code
+  works once.
+- **Lost the phone and the recovery codes**: an application admin clicks **Reset authenticator** for
+  your account. That ends your sessions. At your next sign-in you set up a new authenticator.
+- **Locked out**: five failed sign-in steps lock an account for 15 minutes, and then it opens again by
+  itself. An admin's password reset also clears the lock.
+- **No application admin can sign in**: the `TRACKER_ADMIN_*` values only create the first admin, and
+  only while no admin exists, so changing them does nothing now. Restore a database dump from before the
+  problem, or make another account an application admin in the database (`make shell-db`, table
+  `users`, column `app_role`).
+
 ## Development
 
 - `make test`: backend tests (pytest) against a real Postgres.
@@ -170,7 +238,7 @@ are plain code you own.
 - `make e2e`: the browser tests (see below).
 
 Production-like run: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`
-(UI on :8080). The token is baked into the built frontend, so this is for single-user/local use.
+(UI on :8080). The built UI holds no secret: everyone signs in with their own account, as in development.
 
 ### Browser tests and PR evidence
 
@@ -188,7 +256,10 @@ A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make 
 `e2e` CI job, on every PR from this repository) runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
 It pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
 PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. Set
-`E2E_BASE_URL` / `TRACKER_TOKEN` to point the tests at another instance. The browser runs on the host;
+`E2E_BASE_URL` to point the tests at another instance. The tests sign in as an application admin, taken
+from `E2E_ADMIN_USERNAME`, `E2E_ADMIN_PASSWORD` and `E2E_ADMIN_TOTP_SECRET` or, if those are unset, from
+the `TRACKER_ADMIN_*` values in `.env`. Each run then creates its own account and token and disables the
+account at the end. The browser runs on the host;
 only the app is in Docker.
 
 ## CI and releases
