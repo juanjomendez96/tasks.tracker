@@ -1,8 +1,8 @@
 import { GitBranch, Sparkles } from "lucide-react";
 import { useState } from "react";
-import Markdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { useProjects, useSession, useSessions } from "@/lib/queries";
+import { MarkdownBlock } from "../board/MarkdownBlock";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -67,8 +67,8 @@ export function Sessions() {
             </p>
           </header>
           {detail.summary && (
-            <section className="rounded-card bg-claude-soft p-4 [&_li]:ml-4 [&_li]:list-disc [&_p]:my-1">
-              <Markdown>{detail.summary}</Markdown>
+            <section className="rounded-card bg-claude-soft p-4">
+              <MarkdownBlock text={detail.summary} empty="" />
             </section>
           )}
           {detail.tasks.length > 0 && (
@@ -90,9 +90,7 @@ export function Sessions() {
                 {detail.notes.map((n, i) => (
                   <li key={i}>
                     <time className="text-xs text-ink-soft">{fmt(n.at)}</time>
-                    <div className="[&_p]:my-0.5">
-                      <Markdown>{n.text}</Markdown>
-                    </div>
+                    <MarkdownBlock text={n.text} empty="" />
                   </li>
                 ))}
               </ol>
