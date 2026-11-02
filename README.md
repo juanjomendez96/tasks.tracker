@@ -39,6 +39,19 @@ Other useful URLs:
 - API docs: http://localhost:8000/docs
 - MCP endpoint: http://localhost:8000/mcp
 
+## Use it from another device on your home network
+
+LAN access is off by default: the UI only listens on this machine. The shared token is built into the
+frontend, so anyone who can open the UI can use the app. Enable it **only on a trusted network** until
+login exists (TT-007), and never expose it to the internet.
+
+1. Set `BIND_ADDRESS=0.0.0.0` in `.env` and run `make up`. The API and database stay on `127.0.0.1`.
+2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP)
+   from your phone, tablet or laptop on the same Wi-Fi.
+3. If macOS asks, allow incoming connections for Docker in the firewall.
+4. For daily phone use prefer the production build on port 8080:
+   `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
+
 ## Connect Claude Code
 
 The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint. It reads
