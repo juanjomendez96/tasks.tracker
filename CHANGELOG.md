@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.4](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.3...v0.0.4) - 2026-11-02
+
+3 commits: 1 fix, 2 other changes.
+
+### Bug fixes
+
+- animations for dialogs, cards and inline editing ([`18cba09`](https://github.com/juanjomendez96/tasks.tracker/commit/18cba09a3f80d750add13f3d676398dca148922e)) - Juan José Méndez Torrero, 2026-11-02
+
+### Other changes
+
+- improve the README and add internal documentation ([`e44f659`](https://github.com/juanjomendez96/tasks.tracker/commit/e44f6590e3526b6782197a0ab5ae538daabf9d0e)) - Juan José Méndez Torrero, 2026-11-02
+- add the SDLC in the spec-driven layout ([`c36baae`](https://github.com/juanjomendez96/tasks.tracker/commit/c36baae5106636f8860ecbb15e559d38d7c90398)) - Juan José Méndez Torrero, 2026-11-02
+
 ## [0.0.3](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.2...v0.0.3) - 2026-11-02
 
 1 commit: 1 fix.
