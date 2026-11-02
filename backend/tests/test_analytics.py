@@ -3,9 +3,11 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy import select
 
 from app.models import ActivityLog, Column, Task
+from tests.mcp_helpers import call, payload
 
 # A Wednesday, noon UTC. A 30 day window starts on Tuesday 2026-10-06.
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
@@ -514,3 +516,101 @@ async def test_drill_down_rules(client, project, seed, team):
     assert (await team["admin"].get(link)).status_code == 200
     assert (await team["editor"].get(link)).status_code == 403
     assert (await team["outsider"].get(link)).status_code == 404
+
+
+@pytest.mark.usefixtures("claude_acts_as_the_admin")
+async def test_get_kpis_tool_gives_the_page_numbers(client, project, seed):
+    """TEST-TT-009-13 verifies REQ-TT-009-13: the tool and the API agree for the same filters."""
+    t = await seed.task("2026-10-20T09:00:00", tags=["x"], actor="claude")
+    await seed.done(t, "2026-11-02T04:30:00")
+    await seed.task("2026-10-21T09:00:00", tags=["x"], due="2026-10-30")
+    await seed.save()
+    for args, params in (
+        ({}, {}),
+        (
+            {"days": 90, "tag": "x", "tz": "America/New_York"},
+            {"period": 90, "tag": "x", "tz": "America/New_York"},
+        ),
+        ({"days": 7, "board": "board"}, {"period": 7, "board": "board"}),
+    ):
+        got = payload(await call("get_kpis", project="alpha", **args))
+        assert got == await kpis(client, project, **params)
+    assert got["period"] == 7
+
+
+@pytest.mark.usefixtures("claude_acts_as_the_admin")
+async def test_get_kpis_tool_refuses_with_a_message(client, project, make_user, db):
+    """TEST-TT-009-13 verifies REQ-TT-009-13: bad values and non-admins give a tool error."""
+    from app.models import ActivityLog
+    from app.services.principal import Principal
+    from tests import mcp_helpers
+
+    with pytest.raises(ToolError, match="14"):
+        await call("get_kpis", project="alpha", days=14)
+    with pytest.raises(ToolError, match="Mars/Base"):
+        await call("get_kpis", project="alpha", tz="Mars/Base")
+    with pytest.raises(ToolError, match="not found"):
+        await call("get_kpis", project="nope")
+    with pytest.raises(ToolError, match="not found"):
+        await call("get_kpis", project="alpha", board="nope")
+    editor = await make_user("the.editor", "user")
+    await client.post(
+        f"/api/projects/{project['id']}/members", json={"username": "the.editor", "role": "editor"}
+    )
+    mcp_helpers._who[:] = [Principal(editor.id, editor.username, "user", "claude")]
+    with pytest.raises(ToolError, match="editor"):
+        await call("get_kpis", project="alpha")
+    before = len((await db.scalars(select(ActivityLog))).all())
+    mcp_helpers._who[:] = [Principal(client.user.id, client.username, "admin", "claude")]
+    await call("get_kpis", project="alpha")
+    assert len((await db.scalars(select(ActivityLog))).all()) == before  # read only
+
+
+async def test_all_kpis_are_fast_on_a_big_project(client, project, seed, db):
+    """TEST-TT-009-16 verifies REQ-TT-009-16: 1,000 tasks, 10,000 activity rows, under 1 s."""
+    import time
+    from datetime import timedelta
+
+    from sqlalchemy import insert
+
+    cols = list(seed.columns.values())
+    created = at("2026-10-07T09:00:00")
+    await db.execute(
+        insert(Task),
+        [
+            {
+                "project_id": project["id"],
+                "number": n,
+                "column_id": cols[n % len(cols)].id,
+                "title": f"task {n}",
+                "created_at": created + timedelta(minutes=n),
+                "tags": ["a"] if n % 3 == 0 else [],
+                "due_date": date(2026, 10, 1 + n % 28),
+                "position": float(n),
+            }
+            for n in range(1, 1001)
+        ],
+    )
+    ids = (await db.scalars(select(Task.id))).all()
+    todo, done = seed.columns["Todo"].id, seed.columns["Done"].id
+    await db.execute(
+        insert(ActivityLog),
+        [
+            {
+                "entity_type": "task",
+                "entity_id": ids[n % 1000],
+                "action": "created" if n < 1000 else "moved",
+                "actor": "claude" if n % 4 == 0 else "user",
+                "payload": {} if n < 1000 else {"from": todo, "to": done if n % 2 else todo},
+                "created_at": created + timedelta(minutes=n),
+            }
+            for n in range(10000)
+        ],
+    )
+    await db.commit()
+    started = time.perf_counter()
+    r = await client.get(url(project, period=30))
+    elapsed = time.perf_counter() - started
+    assert r.status_code == 200
+    assert r.json()["throughput"]["total"] > 1000
+    assert elapsed < 1.0, f"{elapsed:.2f} s"
