@@ -49,7 +49,7 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
   return (
     <div
       className={cn(
-        "rounded-chip border bg-surface text-left shadow-[0_1px_0_var(--line)]",
+        "animate-pop-in rounded-chip border bg-surface text-left shadow-[0_1px_0_var(--line)] transition-shadow hover:shadow-[0_4px_12px_-6px_rgb(0_0_0/0.25)]",
         "px-[var(--card-pad-x)] py-[var(--card-pad-y)]",
         task.source === "mcp" ? "border-claude/40" : "border-line",
         dragging && "rotate-1 shadow-lg",
