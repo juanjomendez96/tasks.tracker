@@ -7,7 +7,7 @@ import { PRIORITIES } from "@/lib/filters";
 import { useBoardView, useInvalidating } from "@/lib/queries";
 import type { BoardView, FieldDef, FieldValue, Priority, Task } from "@/lib/types";
 import { MarkdownBlock } from "./MarkdownBlock";
-import { SideSection, TaskColumns } from "./TaskLayout";
+import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
 import { PullRequestsEditor, TaskLinksEditor } from "./TaskLinksEditor";
 
 const input = "w-full rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -167,12 +167,21 @@ export function TaskEdit({
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(undefined, { onSuccess: onDone });
       }}
     >
+      <TaskBar
+        left={
+          <>
+            <Pencil size={13} />
+            <span className="font-semibold text-ink">Editing task #{task.id}</span>
+          </>
+        }
+      />
+      <div className="flex flex-col gap-5 p-6">
       <TaskColumns
         main={
           <>
@@ -283,6 +292,7 @@ export function TaskEdit({
             {moving ? "Save and move" : "Save changes"}
           </Button>
         </div>
+      </div>
       </div>
 
       <ConfirmDialog

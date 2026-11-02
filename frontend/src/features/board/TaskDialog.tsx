@@ -20,7 +20,7 @@ export function TaskDialog({
   useEffect(() => setEditing(false), [task?.id]);
 
   return (
-    <Dialog open={task !== null} onOpenChange={(open) => !open && onClose()} title={editing ? "Edit task" : "Task details"} xl>
+    <Dialog open={task !== null} onOpenChange={(open) => !open && onClose()} title={editing ? "Edit task" : "Task details"} xl flush>
       {task &&
         (editing ? (
           <TaskEdit key={task.id} task={task} view={view} onDone={() => setEditing(false)} onDeleted={onClose} />

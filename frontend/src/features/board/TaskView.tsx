@@ -1,6 +1,7 @@
-import { ArrowUpRight, Ban, Check, ClipboardCheck, FileText, Lightbulb, Link2, Pencil, Sparkles, User } from "lucide-react";
+import { ArrowUpRight, Ban, CalendarDays, Check, ClipboardCheck, FileText, Lightbulb, Link2, Pencil, Sparkles, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LINK_KINDS, sentenceCase } from "@/lib/links";
 import { useTaskActivity, useTaskLinks } from "@/lib/queries";
@@ -8,15 +9,7 @@ import type { BoardView, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { MarkdownBlock } from "./MarkdownBlock";
 import { PullRequestLink } from "./PullRequestLink";
-import { TagChip } from "./TaskCard";
-import { SideSection, TaskColumns } from "./TaskLayout";
-
-const PRIORITY_DOT: Record<Task["priority"], string> = {
-  low: "bg-[var(--prio-low)]",
-  medium: "bg-[var(--prio-medium)]",
-  high: "bg-[var(--prio-high)]",
-  urgent: "bg-[var(--prio-urgent)]",
-};
+import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
 
 const formatDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -93,36 +86,31 @@ export function TaskView({
 
   const main = (
     <>
-      <header className="mr-8 flex flex-col gap-1.5">
-        <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: view.project.color }} />
-          <span className="truncate">{view.project.name}</span>
-          <span>›</span>
-          <span className="truncate">{view.board.name}</span>
-          <span>›</span>
-          <span
-            className="inline-flex items-center gap-1 rounded-full px-1.5 py-px font-semibold text-ink"
-            style={{ background: column?.color ? `color-mix(in srgb, ${column.color} 22%, transparent)` : "var(--surface-2)" }}
-          >
+      <header className="flex flex-col gap-3">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight font-bold break-words">{task.title}</h2>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge color={column?.color ?? "var(--ink-soft)"} icon={column?.is_done ? <Check size={12} className="text-ok" aria-label="Done" /> : undefined}>
             {column?.name ?? "?"}
-            {column?.is_done && <Check size={11} className="text-ok" aria-label="Done" />}
-          </span>
-        </p>
-        <div className="flex items-start gap-3">
-          <h2 className="min-w-0 flex-1 font-[family-name:var(--font-display)] text-2xl leading-tight font-bold break-words">
-            {task.title}
-          </h2>
-          <Button variant="outline" size="sm" onClick={onEdit} className="mt-1">
-            <Pencil size={13} /> Edit
-          </Button>
+          </Badge>
+          <Badge color={`var(--prio-${task.priority})`}>{sentenceCase(task.priority)} priority</Badge>
+          {task.due_date && (
+            <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />}>
+              {overdue ? "Overdue · " : "Due "}
+              {formatDay(task.due_date)}
+            </Badge>
+          )}
+          {task.blocked && (
+            <Badge tone="danger" icon={<Ban size={12} />} title="Blocked by a task that is not done yet">
+              Blocked
+            </Badge>
+          )}
+          {task.tags.map((t) => (
+            <Badge key={t} color={tagColors[t] ?? "var(--ink-soft)"}>
+              {t}
+            </Badge>
+          ))}
         </div>
       </header>
-
-      {task.blocked && (
-        <p className="flex items-center gap-2 rounded-chip bg-prio-urgent/10 px-3 py-2 text-[13px] font-semibold text-prio-urgent">
-          <Ban size={14} /> Blocked by a task that is not done yet
-        </p>
-      )}
 
       <Section title="Description" icon={<FileText size={14} />}>
         <MarkdownBlock text={task.description} empty="No description yet." />
@@ -182,53 +170,29 @@ export function TaskView({
 
   const side = (
     <>
-      <SideSection title="Details">
-        <dl className="flex flex-col gap-2">
-          <Fact label="Where">
-            {view.board.name}
-            <span className="text-ink-soft">/</span>
-            {column?.name ?? "?"}
-            {column?.is_done && <Check size={13} className="text-ok" aria-label="Done" />}
-          </Fact>
-          <Fact label="Priority">
-            <span className={cn("h-2 w-2 rounded-full", PRIORITY_DOT[task.priority])} />
-            {sentenceCase(task.priority)}
-          </Fact>
-          {task.due_date && (
-            <Fact label="Due">
-              <span className={cn(overdue && "font-semibold text-prio-urgent")}>{formatDay(task.due_date)}</span>
-            </Fact>
-          )}
-          {filledFields.map((def) => (
-            <Fact key={def.key} label={def.label}>
-              {def.type === "checkbox" ? (
-                task.fields[def.key] ? "Yes" : "No"
-              ) : def.type === "url" ? (
-                <a href={String(task.fields[def.key])} target="_blank" rel="noreferrer noopener" className="truncate underline">
-                  {String(task.fields[def.key])}
-                </a>
-              ) : (
-                <>
-                  {def.type === "select" && def.options.find((o) => o.value === task.fields[def.key])?.color && (
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ background: def.options.find((o) => o.value === task.fields[def.key])?.color ?? undefined }}
-                    />
-                  )}
-                  {String(task.fields[def.key])}
-                </>
-              )}
-            </Fact>
-          ))}
-          {task.tags.length > 0 && (
-            <Fact label="Tags">
-              {task.tags.map((t) => (
-                <TagChip key={t} name={t} color={tagColors[t]} />
-              ))}
-            </Fact>
-          )}
-        </dl>
-      </SideSection>
+      {filledFields.length > 0 && (
+        <SideSection title="Details">
+          <dl className="flex flex-col gap-2">
+            {filledFields.map((def) => (
+              <Fact key={def.key} label={def.label}>
+                {def.type === "checkbox" ? (
+                  task.fields[def.key] ? "Yes" : "No"
+                ) : def.type === "url" ? (
+                  <a href={String(task.fields[def.key])} target="_blank" rel="noreferrer noopener" className="truncate underline">
+                    {String(task.fields[def.key])}
+                  </a>
+                ) : def.type === "select" ? (
+                  <Badge color={def.options.find((o) => o.value === task.fields[def.key])?.color ?? "var(--ink-soft)"}>
+                    {String(task.fields[def.key])}
+                  </Badge>
+                ) : (
+                  String(task.fields[def.key])
+                )}
+              </Fact>
+            ))}
+          </dl>
+        </SideSection>
+      )}
 
       <SideSection title="Pull requests">
         {task.pull_requests.length > 0 ? (
@@ -246,13 +210,11 @@ export function TaskView({
         <dl className="flex flex-col gap-2">
           <Fact label="By">
             {byClaude ? (
-              <span className="flex items-center gap-1 text-claude">
-                <Sparkles size={13} /> Claude
-              </span>
+              <Badge tone="claude" icon={<Sparkles size={12} />}>
+                Claude
+              </Badge>
             ) : (
-              <span className="flex items-center gap-1">
-                <User size={13} className="text-ink-soft" /> You
-              </span>
+              <Badge icon={<User size={12} />}>You</Badge>
             )}
           </Fact>
           <Fact label="On">{formatMoment(task.created_at)}</Fact>
@@ -273,5 +235,28 @@ export function TaskView({
     </>
   );
 
-  return <TaskColumns main={main} side={side} />;
+  return (
+    <>
+      <TaskBar
+        left={
+          <>
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: view.project.color }} />
+            <span className="truncate">{view.project.name}</span>
+            <span>›</span>
+            <span className="truncate">{view.board.name}</span>
+            <span>›</span>
+            <span className="font-semibold text-ink">#{task.id}</span>
+          </>
+        }
+        actions={
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            <Pencil size={13} /> Edit
+          </Button>
+        }
+      />
+      <div className="p-6">
+        <TaskColumns main={main} side={side} />
+      </div>
+    </>
+  );
 }
