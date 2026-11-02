@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.6](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.5...v0.0.6) - 2026-11-02
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- make LAN access opt-in and bind api/db to loopback (TT-008) ([`4157023`](https://github.com/juanjomendez96/tasks.tracker/commit/41570233ca5bb135ef7c3e43a49cf35a2223afcd)) ([#6](https://github.com/juanjomendez96/tasks.tracker/pull/6)) - Juan José Méndez Torrero, 2026-11-02
+
 ## [0.0.5](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.4...v0.0.5) - 2026-11-02
 
 2 commits: 1 fix, 1 other change.
