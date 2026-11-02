@@ -396,7 +396,7 @@ def test_every_api_route_needs_a_login_unless_listed():
     """TEST-TT-007-48 verifies REQ-TT-007-48: default deny, with each exception explained."""
     from fastapi.routing import APIRoute
 
-    from app.auth import current_principal
+    from app.auth import current_principal, session_principal
     from app.main import app
 
     public = {
@@ -410,7 +410,7 @@ def test_every_api_route_needs_a_login_unless_listed():
     }
 
     def depends_on_login(dependant) -> bool:
-        return dependant.call is current_principal or any(
+        return dependant.call in (current_principal, session_principal) or any(
             depends_on_login(d) for d in dependant.dependencies
         )
 

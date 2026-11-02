@@ -22,6 +22,7 @@ from app.services import (
     sessions,
     tags,
     tasks,
+    tokens,
 )
 from app.services.errors import Forbidden, Invalid, NotFound, Unauthenticated
 from app.services.principal import Principal
@@ -700,15 +701,23 @@ def plan_next_steps(project: str) -> str:
 
 # --- ASGI app ----------------------------------------------------------------
 class BearerAuth:
-    """Reject MCP HTTP requests that do not carry a valid personal API token."""
+    """Reject MCP HTTP requests that do not carry a valid personal API token.
+
+    The token's owner becomes the caller of every tool: they run with that person's roles.
+    """
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            who = None  # personal tokens arrive with the next slice: nothing is accepted yet
-            if who is None:
+            headers = dict(scope["headers"])
+            scheme, _, value = headers.get(b"authorization", b"").decode().partition(" ")
+            found = None
+            if scheme.lower() == "bearer":
+                async with SessionLocal() as db:
+                    found = await tokens.resolve_token(db, value.strip(), channel="claude")
+            if found is None or found[1].must_change_password:
                 body = b'{"detail":"invalid or missing token"}'
                 await send(
                     {
@@ -722,7 +731,7 @@ class BearerAuth:
                 )
                 await send({"type": "http.response.body", "body": body})
                 return
-            current_principal.set(who)
+            current_principal.set(found[0])
         await self.app(scope, receive, send)
 
 

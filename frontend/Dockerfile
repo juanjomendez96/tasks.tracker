@@ -7,8 +7,6 @@ EXPOSE 5173
 CMD ["npm", "run", "dev"]
 
 FROM dev AS build
-ARG VITE_TRACKER_TOKEN
-ENV VITE_TRACKER_TOKEN=$VITE_TRACKER_TOKEN
 RUN npm run build
 
 FROM nginx:alpine AS prod

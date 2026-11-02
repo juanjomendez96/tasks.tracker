@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useMe } from "@/lib/auth";
 import { PasswordForm } from "./PasswordForm";
+import { Tokens } from "./Tokens";
 
 export function SecuritySection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -41,6 +42,12 @@ export function SecuritySettings() {
         <p className="flex items-center gap-2">
           <ShieldCheck size={16} className="text-ok" /> Two-step sign-in is on for your account.
         </p>
+      </SecuritySection>
+      <SecuritySection
+        title="Personal API tokens"
+        hint="Claude (through MCP) and scripts act as you with a token, with your roles and nothing more. Revoke one the moment it leaks."
+      >
+        <Tokens />
       </SecuritySection>
     </div>
   );

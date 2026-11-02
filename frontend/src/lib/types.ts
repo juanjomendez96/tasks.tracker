@@ -254,3 +254,12 @@ export type User = {
   mfa_enrolled: boolean;
   created_at: string;
 };
+export type ApiToken = {
+  id: number;
+  name: string;
+  token_prefix: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};

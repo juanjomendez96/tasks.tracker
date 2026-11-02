@@ -4,7 +4,6 @@ import os
 _base = os.environ.get("DATABASE_URL", "postgresql+asyncpg://tracker:tracker@db:5432/tracker")
 TEST_DB = "tracker_test"
 os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
-os.environ["TRACKER_TOKEN"] = "test-token"
 os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE="  # 32 bytes
 os.environ["TRACKER_ADMIN_USERNAME"] = ""
 os.environ["TRACKER_ADMIN_PASSWORD"] = ""

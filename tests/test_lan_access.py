@@ -14,7 +14,7 @@ LOOPBACK = "127.0.0.1"
 
 def published(bind_address, *files):
     """Return {service: [host_ip, ...]} from `docker compose config` for the given files."""
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", ""), "TRACKER_TOKEN": "x"}
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "")}
     if bind_address is not None:
         env["BIND_ADDRESS"] = bind_address
     with tempfile.TemporaryDirectory() as tmp:

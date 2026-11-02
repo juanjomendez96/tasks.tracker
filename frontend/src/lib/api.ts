@@ -22,6 +22,7 @@ import type {
   Comment,
   Priority,
   Subtask,
+  ApiToken,
   Me,
   Member,
   MemberRole,
@@ -90,6 +91,12 @@ export const api = {
   signOut: () => request<void>("/auth/sign-out", send("POST", {})),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/password", send("POST", { current_password, new_password })),
+
+  // personal API tokens
+  tokens: () => request<ApiToken[]>("/tokens"),
+  createToken: (data: { name: string; expires_at?: string }) =>
+    request<ApiToken & { token: string }>("/tokens", send("POST", data)),
+  revokeToken: (id: number) => request<void>(`/tokens/${id}`, send("DELETE")),
 
   // user administration (application admins)
   users: () => request<User[]>("/users"),

@@ -1,10 +1,11 @@
-"""Who is calling: a cookie session (the browser). Personal tokens come with slice 5."""
+"""Who is calling: a cookie session (the browser) or a personal token (Claude and scripts)."""
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.services import auth as auth_svc
+from app.services import tokens as tokens_svc
 from app.services.principal import Principal
 
 SESSION_COOKIE = "tt_session"
@@ -53,6 +54,25 @@ async def session_principal(request: Request, db: AsyncSession = DB) -> Principa
     return Principal(user.id, user.username, user.app_role, "ui", session.id)
 
 
-# Every /api route but the sign-in steps depends on this: default deny.
-current_principal = session_principal
+async def current_principal(request: Request, db: AsyncSession = DB) -> Principal:
+    """Every /api route but the sign-in steps depends on this: default deny.
+
+    A personal token in the Authorization header, or else the session cookie. Never a query
+    parameter. Writes by token need no CSRF header (a browser never sends one on its own).
+    """
+    header = request.headers.get("authorization")
+    if header is None:
+        return await session_principal(request, db)
+    scheme, _, value = header.partition(" ")
+    found = (
+        await tokens_svc.resolve_token(db, value.strip()) if scheme.lower() == "bearer" else None
+    )
+    if found is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid or missing token")
+    principal, user = found
+    if user.must_change_password:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "change your password first")
+    return principal
+
+
 WHO = Depends(current_principal)

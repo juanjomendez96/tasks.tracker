@@ -24,7 +24,11 @@ test("a project admin adds members and each role sees the project differently", 
     await expect(page.getByLabel(`Project role of ${editor.username}`)).toHaveValue("editor");
 
     // The reviewer may take part on the second board as an editor, and nowhere else.
-    await page.getByText("Different role on a board").first().click();
+    await page
+      .locator("details")
+      .filter({ has: page.getByLabel(`Role of ${reviewer.username} on Second`) })
+      .getByText("Different role on a board")
+      .click();
     await page.getByLabel(`Role of ${reviewer.username} on Second`).selectOption("editor");
     await expect(page.getByLabel(`Role of ${reviewer.username} on Second`)).toHaveValue("editor");
     await evidence(page, "members-settings");

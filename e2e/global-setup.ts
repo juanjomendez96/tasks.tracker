@@ -1,17 +1,29 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { AUTH_DIR, adminAccount, signIn } from "./auth";
-import { apiContext } from "./helpers";
+import { AUTH_DIR, adminAccount, createPerson, signIn } from "./auth";
 
-/** Signs in once (the browser tests reuse the session) and removes projects an earlier run left. */
+/**
+ * Signs in once as the bootstrap admin, creates this run's own admin account (disabled again in the
+ * teardown), gives it a personal API token and saves its browser session. The tests use the token
+ * to seed data, as Claude would, and the session to drive the browser.
+ */
 export default async function globalSetup() {
   mkdirSync(AUTH_DIR, { recursive: true });
-  const { api: admin } = await signIn(adminAccount());
-  await admin.storageState({ path: path.join(AUTH_DIR, "admin.json") });
-  await admin.dispose();
-
-  const api = await apiContext();
-  const projects = (await (await api.get("/api/projects")).json()) as { id: number; name: string }[];
-  for (const p of projects) if (p.name.startsWith("E2E ")) await api.delete(`/api/projects/${p.id}`);
-  await api.dispose();
+  const { api: bootstrap, csrf } = await signIn(adminAccount());
+  const admin = await (async () => {
+    // The bootstrap session needs its CSRF header on writes.
+    const { request } = await import("@playwright/test");
+    const state = await bootstrap.storageState();
+    return request.newContext({
+      baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
+      storageState: state,
+      extraHTTPHeaders: { "X-CSRF-Token": csrf },
+    });
+  })();
+  const person = await createPerson(admin, "admin");
+  const made = await person.api.post("/api/tokens", { data: { name: "e2e run" } });
+  const token = (await made.json()).token as string;
+  writeFileSync(path.join(AUTH_DIR, "admin.json"), JSON.stringify(await person.api.storageState()));
+  writeFileSync(path.join(AUTH_DIR, "run.json"), JSON.stringify({ username: person.username, id: person.id, token }));
+  await Promise.all([bootstrap.dispose(), admin.dispose(), person.api.dispose()]);
 }

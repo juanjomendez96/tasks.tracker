@@ -524,3 +524,23 @@ class MemberUpdate(BaseModel):
 
 class BoardMemberSet(BaseModel):
     role: str  # editor, reviewer or auditor (checked by the service: admin is a 422)
+
+
+# --- Personal API tokens ------------------------------------------------------------------
+class TokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    expires_at: datetime | None = None
+
+
+class TokenOut(ORM):
+    id: int
+    name: str
+    token_prefix: str  # the first characters, to tell tokens apart; never enough to use one
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class TokenCreated(TokenOut):
+    token: str  # the whole value, shown only in this response

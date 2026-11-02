@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: "./tests",
   outputDir: "./test-results",
   globalSetup: "./global-setup.ts",
+  globalTeardown: "./global-teardown.ts",
   fullyParallel: false, // tests share one database
   workers: 1,
   retries: process.env.CI ? 1 : 0,
