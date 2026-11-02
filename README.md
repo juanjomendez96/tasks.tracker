@@ -152,6 +152,9 @@ tasks it worked on with `link_task_to_session`, and closes the session with `end
 
 Pick **Soft studio**, **Night shift** or **Drafting table**, and light or dark mode, in the sidebar.
 
+The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
+that choice. On a phone it starts collapsed, opens over the page and closes again after you pick a page.
+
 Everything visual is a CSS variable in [`frontend/src/theme.css`](frontend/src/theme.css) (colours, radius,
 fonts, card density, lane width). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)
 are plain code you own.
