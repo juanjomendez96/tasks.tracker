@@ -250,7 +250,7 @@ function TaskDetails({
 
       {task.parent_id === null && (
         <Section title="Subtasks" icon={<ListChecks size={14} />}>
-          <TaskSubtasks task={task} boardId={view.board.id} onOpen={onOpenTask} />
+          <TaskSubtasks task={task} boardId={view.board.id} tagColors={tagColors} onOpen={onOpenTask} />
         </Section>
       )}
 

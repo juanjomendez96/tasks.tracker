@@ -279,7 +279,15 @@ async def annotate(db: AsyncSession, tasks: Sequence[Task]) -> None:
             )
         ).all()
     }
+    parent_ids = {t.parent_id for t in tasks if t.parent_id is not None}
+    numbers = (
+        dict((await db.execute(select(Task.id, Task.number).where(Task.id.in_(parent_ids)))).all())
+        if parent_ids
+        else {}
+    )
     for task in tasks:
+        if task.parent_id is not None:
+            task.parent_key = f"{task.project.key}-{numbers[task.parent_id]:03d}"
         task.link_count = counts.get(task.id, 0)
         task.blocked = task.id in blocked
         task.subtask_count, task.subtasks_done = progress.get(task.id, (0, 0))

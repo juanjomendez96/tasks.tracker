@@ -110,15 +110,25 @@ async def _check_parent(
             raise Invalid("a task with subtasks cannot become a subtask")
 
 
-async def list_subtasks(db: AsyncSession, task_id: int) -> list[schemas.TaskRef]:
+async def list_subtasks(db: AsyncSession, task_id: int) -> list[schemas.SubtaskOut]:
     await get_task(db, task_id)
-    ids = list(
+    rows = list(
         (
-            await db.scalars(select(Task.id).where(Task.parent_id == task_id).order_by(Task.number))
+            await db.scalars(select(Task).where(Task.parent_id == task_id).order_by(Task.number))
         ).all()
     )
-    found = await links.refs(db, set(ids))
-    return [found[i] for i in ids]
+    await links.annotate(db, rows)
+    where = await links.refs(db, {t.id for t in rows})
+    return [
+        schemas.SubtaskOut(
+            **schemas.TaskOut.model_validate(t).model_dump(),
+            column_name=where[t.id].column_name,
+            board_name=where[t.id].board_name,
+            board_slug=where[t.id].board_slug,
+            is_done=where[t.id].is_done,
+        )
+        for t in rows
+    ]
 
 
 async def get_parent(db: AsyncSession, task_id: int) -> schemas.TaskRef | None:

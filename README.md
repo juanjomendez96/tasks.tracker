@@ -66,7 +66,7 @@ causes / is caused by, duplicates and follows up, between any two tasks of the s
 once and the other task shows the inverse. A task whose blocker is not in a done column gets a red
 **Blocked** badge, and cards show indicators for pull requests, links and output. Claude can read and
 write all of it (`get_task`, `add_pull_request`, `link_tasks`, `add_comment`, all taking a key like `TT-001`).
-A task can have **subtasks** (one level, each with its own key; the parent's card shows `done/total`).
+A task can have **subtasks** (one level). Each one is a task in its own right: its own key, card (marked with its parent's key), priority, due date, tags, description, output, pull requests, links and comments. The parent's card shows `done/total`, and its dialog lists the subtasks with the same facts a card shows and a small form to add one.
 Each task also has a **comment thread** (markdown, from you or from Claude): a good place for what a Claude
 session found out or decided, with the session id.
 

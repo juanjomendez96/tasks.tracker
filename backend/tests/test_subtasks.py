@@ -110,3 +110,39 @@ async def test_a_subtask_can_look_up_its_parent(client):
     assert (ref["id"], ref["key"], ref["title"]) == (parent["id"], parent["key"], "Release")
     assert {"board_slug", "column_name"} <= set(ref)
     assert (await client.get(f"/api/tasks/{parent['id']}/parent")).json() is None
+
+
+async def test_subtask_rows_carry_the_task_information(client):
+    project = await make_project(client)
+    parent = await task(client, project["id"], "Release")
+    await subtask(
+        client,
+        project["id"],
+        "Notes",
+        parent["id"],
+        priority="high",
+        tags=["docs"],
+        due_date="2030-01-15",
+        pull_requests=["https://github.com/acme/app/pull/3"],
+    )
+    row = (await client.get(f"/api/tasks/{parent['id']}/subtasks")).json()[0]
+    assert row["priority"] == "high"
+    assert row["tags"] == ["docs"]
+    assert row["due_date"] == "2030-01-15"
+    assert row["pull_requests"] == ["https://github.com/acme/app/pull/3"]
+    assert (row["board_name"], row["column_name"]) == ("Board", "Backlog")
+    assert row["is_done"] is False
+
+
+async def test_a_subtask_names_its_parent_for_its_card(client):
+    project = await make_project(client)
+    parent = await task(client, project["id"], "Release")
+    child = await subtask(client, project["id"], "Notes", parent["id"])
+
+    assert (await client.get(f"/api/tasks/{child['id']}")).json()["parent_key"] == parent["key"]
+    assert (await client.get(f"/api/tasks/{parent['id']}")).json()["parent_key"] is None
+    cards = [t for c in (await board(client, project["id"]))["columns"] for t in c["tasks"]]
+    assert {t["key"]: t["parent_key"] for t in cards} == {
+        parent["key"]: None,
+        child["key"]: parent["key"],
+    }

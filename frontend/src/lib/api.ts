@@ -20,6 +20,8 @@ import type {
   Task,
   Activity,
   Comment,
+  Priority,
+  Subtask,
   TaskLink,
   TaskRef,
   LinkKind,
@@ -127,6 +129,10 @@ export const api = {
     column_id?: number;
     title: string;
     parent_id?: number;
+    description?: string;
+    priority?: Priority;
+    due_date?: string;
+    tags?: string[];
   }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
@@ -143,7 +149,7 @@ export const api = {
   task: (id: number) => request<Task>(`/tasks/${id}`),
 
   // links between tasks
-  taskSubtasks: (id: number) => request<TaskRef[]>(`/tasks/${id}/subtasks`),
+  taskSubtasks: (id: number) => request<Subtask[]>(`/tasks/${id}/subtasks`),
   taskParent: (id: number) => request<TaskRef | null>(`/tasks/${id}/parent`),
   taskComments: (id: number) => request<Comment[]>(`/tasks/${id}/comments`),
   addComment: (id: number, body: string) =>

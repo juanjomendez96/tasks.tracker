@@ -242,6 +242,7 @@ class TaskOut(ORM):
     parent_id: int | None
     subtask_count: int = 0
     subtasks_done: int = 0  # of those, how many sit in a done column
+    parent_key: str | None = None  # "TT-003" on a subtask, so its card can say whose it is
     link_count: int = 0
     blocked: bool = False  # an unfinished task blocks this one
     created_at: datetime
@@ -276,6 +277,15 @@ class ActivityOut(BaseModel):
     actor: str  # "user" or "claude"
     summary: str  # readable sentence, e.g. "Moved from Todo to Done"
     created_at: datetime
+
+
+class SubtaskOut(TaskOut):
+    """A subtask with everything a card shows, plus where it sits (it may be on another board)."""
+
+    column_name: str
+    board_name: str
+    board_slug: str
+    is_done: bool
 
 
 class CommentCreate(BaseModel):

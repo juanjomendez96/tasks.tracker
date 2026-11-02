@@ -52,7 +52,7 @@ async def get_task(task_id: int, db: AsyncSession = DB):
     return await svc.get_task_annotated(db, task_id)
 
 
-@router.get("/{task_id}/subtasks", response_model=list[schemas.TaskRef])
+@router.get("/{task_id}/subtasks", response_model=list[schemas.SubtaskOut])
 async def task_subtasks(task_id: int, db: AsyncSession = DB):
     return await svc.list_subtasks(db, task_id)
 

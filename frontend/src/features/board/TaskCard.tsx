@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Ban, CalendarDays, Check, FileText, GitPullRequest, Link2, ListChecks, Sparkles } from "lucide-react";
+import { Ban, CalendarDays, Check, CornerLeftUp, FileText, GitPullRequest, Link2, ListChecks, Sparkles } from "lucide-react";
 import type { FieldDef, FieldValue, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useBoardContext } from "./context";
@@ -78,6 +78,15 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
               className="inline-flex items-center gap-1 rounded-full bg-prio-urgent/15 px-1.5 text-[11px] font-semibold text-prio-urgent"
             >
               <Ban size={10} /> Blocked
+            </span>
+          )}
+          {task.parent_key && (
+            <span
+              aria-label={`Subtask of ${task.parent_key}`}
+              title={`Subtask of ${task.parent_key}`}
+              className="inline-flex items-center gap-0.5 font-mono text-[11px] text-ink-soft"
+            >
+              <CornerLeftUp size={11} /> {task.parent_key}
             </span>
           )}
           {task.due_date && (

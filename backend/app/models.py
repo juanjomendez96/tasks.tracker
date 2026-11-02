@@ -242,6 +242,7 @@ class Task(TimestampMixin, Base):
     blocked = False
     subtask_count = 0
     subtasks_done = 0
+    parent_key = None
 
 
 class Comment(Base):
