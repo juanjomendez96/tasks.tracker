@@ -565,3 +565,37 @@ class SecurityEventOut(BaseModel):
     actor: str
     summary: str
     created_at: datetime
+
+
+# --- Analytics (TT-009) -------------------------------------------------------------------
+class WeekCount(BaseModel):
+    week: str  # the Monday of the week, local date
+    count: int
+
+
+class ThroughputOut(BaseModel):
+    total: int
+    weeks: list[WeekCount]
+
+
+class CreatedCompletedWeek(BaseModel):
+    week: str
+    created: int
+    completed: int
+    net: int
+
+
+class CreatedCompletedOut(BaseModel):
+    weeks: list[CreatedCompletedWeek]
+
+
+class KpisOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime  # UTC
+    window_end: datetime  # UTC
+    throughput: ThroughputOut
+    created_vs_completed: CreatedCompletedOut
