@@ -102,3 +102,31 @@ async def make_user(db):
         return user
 
     return make
+
+
+def totp_code(secret: str, at, offset: int = 0) -> str:
+    """The authenticator app's six digits for the 30 s step of `at` (plus `offset` steps)."""
+    import pyotp
+
+    return pyotp.TOTP(secret).at(at, counter_offset=offset)
+
+
+@pytest_asyncio.fixture
+async def give_totp(db):
+    """Give a user a confirmed authenticator; returns its base32 secret."""
+
+    async def give(user, secret="JBSWY3DPEHPK3PXP"):
+        from app.models import TotpCredential
+        from app.services import crypto
+
+        db.add(
+            TotpCredential(
+                user_id=user.id,
+                secret_encrypted=crypto.encrypt(secret),
+                confirmed_at=clock.now(),
+            )
+        )
+        await db.commit()
+        return secret
+
+    return give

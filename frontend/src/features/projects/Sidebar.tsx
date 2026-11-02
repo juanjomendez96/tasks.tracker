@@ -2,6 +2,7 @@ import { Command } from "cmdk";
 import {
   ChevronRight,
   Lightbulb,
+  LogOut,
   Moon,
   Palette,
   PanelLeftClose,
@@ -15,6 +16,7 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { Dialog } from "@/components/ui/dialog";
+import { useMe, useSignOut } from "@/lib/auth";
 import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -97,6 +99,8 @@ export function Sidebar() {
   const { data: boards = [] } = useAllBoards();
   const navigate = useNavigate();
   const { dark, toggleDark, preset, setPreset } = useTheme();
+  const me = useMe();
+  const signOut = useSignOut();
   const [palette, setPalette] = useState(false);
   const [creating, setCreating] = useState(false);
   const currentSlug = useMatch("/p/:slug/*")?.params.slug;
@@ -311,6 +315,29 @@ export function Sidebar() {
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
+
+        {me && (
+          <div
+            className={cn(
+              "flex items-center gap-1 rounded-chip border border-line bg-surface p-1",
+              collapsed && "flex-col",
+            )}
+          >
+            {!collapsed && (
+              <p className="min-w-0 flex-1 truncate px-2 text-[13px]" title={`Signed in as ${me.username}`}>
+                {me.username}
+              </p>
+            )}
+            <button
+              onClick={() => signOut()}
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface-2 hover:text-ink"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        )}
 
         <Dialog open={palette} onOpenChange={setPalette} title="Jump to">
           <Command label="Jump to" className="flex flex-col gap-2">

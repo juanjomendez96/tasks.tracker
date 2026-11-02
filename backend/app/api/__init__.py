@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api import (
+    auth,
     boards,
     comments,
     customise,
@@ -11,8 +12,12 @@ from app.api import (
     sessions,
     tasks,
 )
-from app.auth import require_token
+from app.auth import authenticate
 
-router = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
+router = APIRouter(prefix="/api")
+router.include_router(auth.public_router)  # sign-in steps: the only routes without a login
+
+protected = APIRouter(dependencies=[Depends(authenticate)])
 for module in (projects, boards, customise, tasks, links, comments, ideas, sessions, events):
-    router.include_router(module.router)
+    protected.include_router(module.router)
+router.include_router(protected)

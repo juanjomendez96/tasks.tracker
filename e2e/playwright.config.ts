@@ -10,6 +10,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
+    storageState: ".auth/admin.json",
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 2,

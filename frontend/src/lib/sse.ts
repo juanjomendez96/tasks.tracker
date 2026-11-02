@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { TOKEN } from "./api";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
@@ -32,7 +31,7 @@ const EVENTS = [
 export function useLiveUpdates() {
   const qc = useQueryClient();
   useEffect(() => {
-    const source = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+    const source = new EventSource("/api/events"); // the session cookie authenticates it
     const refresh = (e: MessageEvent) => {
       for (const key of AFFECTS[e.type.split(".")[0]] ?? [])
         qc.invalidateQueries({ queryKey: [key] });

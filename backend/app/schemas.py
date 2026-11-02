@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -414,3 +414,36 @@ class SessionOut(ORM):
 
 class SessionDetail(SessionOut):
     tasks: list[dict]  # [{task_id, title, relation}]
+
+
+# --- Sign-in -----------------------------------------------------------------------------
+class SignInIn(BaseModel):
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=300)
+
+
+class SignInOut(BaseModel):
+    state: Literal["totp_required", "enrol_required"]
+
+
+class CodeIn(BaseModel):
+    code: str | None = Field(default=None, max_length=20)
+    recovery_code: str | None = Field(default=None, max_length=60)
+
+
+class EnrolStartOut(BaseModel):
+    otpauth_uri: str
+    qr_svg: str
+
+
+class MeOut(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    app_role: str
+    must_change_password: bool
+    csrf_token: str
+
+
+class EnrolConfirmOut(MeOut):
+    recovery_codes: list[str]

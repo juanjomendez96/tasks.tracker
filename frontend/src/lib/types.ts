@@ -219,3 +219,15 @@ export interface ClaudeSession {
 export interface SessionDetail extends ClaudeSession {
   tasks: { task_id: number; title: string; relation: string }[];
 }
+
+export type SignInState = "totp_required" | "enrol_required";
+export type AppRole = "admin" | "user" | "auditor";
+export type Me = {
+  id: number;
+  username: string;
+  display_name: string;
+  app_role: AppRole;
+  must_change_password: boolean;
+  csrf_token: string;
+};
+export type EnrolStart = { otpauth_uri: string; qr_svg: string };

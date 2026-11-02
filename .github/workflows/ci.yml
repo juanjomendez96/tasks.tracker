@@ -92,7 +92,10 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Start the stack
         run: |
-          cp .env.example .env
+          # Credentials are generated for this run only: never stored as secrets, never printed.
+          python3 scripts/init_env.py --quiet
+          totp=$(python3 -c "import base64,os; print(base64.b32encode(os.urandom(20)).decode().rstrip('='))")
+          sed -i "s/^TRACKER_ADMIN_TOTP_SECRET=.*/TRACKER_ADMIN_TOTP_SECRET=$totp/" .env
           docker compose up -d --build
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8000/health
           curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5173/

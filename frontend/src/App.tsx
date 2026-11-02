@@ -2,6 +2,7 @@ import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { Ideas } from "@/features/ideas/Ideas";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
@@ -9,6 +10,7 @@ import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
 import { Sessions } from "@/features/sessions/Sessions";
 import { Settings } from "@/features/settings/Settings";
+import { useMe } from "@/lib/auth";
 import { useProjects } from "@/lib/queries";
 import { useLiveUpdates } from "@/lib/sse";
 
@@ -32,6 +34,13 @@ function Home() {
 }
 
 export default function App() {
+  const me = useMe();
+  if (me === undefined) return null; // finding out whether we are signed in
+  if (me === null) return <SignIn />;
+  return <Workspace />;
+}
+
+function Workspace() {
   useLiveUpdates();
   return (
     <div className="flex h-full">

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.auth import _valid
+from app.auth import _shared_token_valid as _valid
 from app.db import SessionLocal
 from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
 from app.services import (

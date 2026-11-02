@@ -22,12 +22,19 @@ import type {
   Comment,
   Priority,
   Subtask,
+  Me,
+  SignInState,
+  EnrolStart,
   TaskLink,
   TaskRef,
   LinkKind,
 } from "./types";
 
-export const TOKEN = import.meta.env.VITE_TRACKER_TOKEN ?? "change-me";
+let csrfToken = "";
+/** The CSRF value of the signed-in session; sent on every write (see /api/auth/me). */
+export const setCsrfToken = (value: string) => {
+  csrfToken = value;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -41,8 +48,9 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
+    credentials: "same-origin",
     headers: {
-      Authorization: `Bearer ${TOKEN}`,
+      ...(init.method && init.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
     },
   });
@@ -66,6 +74,17 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  // signing in
+  me: () => request<Me>("/auth/me").catch((e) => (e instanceof ApiError && e.status === 401 ? null : Promise.reject(e))),
+  signIn: (username: string, password: string) =>
+    request<{ state: SignInState }>("/auth/sign-in", send("POST", { username, password })),
+  enrolStart: () => request<EnrolStart>("/auth/enrol/start", send("POST", {})),
+  enrolConfirm: (code: string) =>
+    request<Me & { recovery_codes: string[] }>("/auth/enrol/confirm", send("POST", { code })),
+  submitCode: (data: { code?: string; recovery_code?: string }) =>
+    request<Me>("/auth/totp", send("POST", data)),
+  signOut: () => request<void>("/auth/sign-out", send("POST", {})),
+
   // projects & boards
   projects: () => request<Project[]>("/projects"),
   createProject: (data: { name: string; description?: string; color?: string }) =>
