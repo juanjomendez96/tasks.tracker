@@ -50,6 +50,7 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - Colours: project accent and priority colours are applied as CSS variables by `ProjectLayout`; theme presets are `html[data-preset]` blocks in `theme.css` and must define the full token set for light and dark.
 - A scrolling page container (`overflow-y-auto`) must also be `relative`: otherwise absolutely positioned children such as `sr-only` labels are placed against the document, which then grows and scrolls the whole page instead of the list (this broke the Ideas list).
 - The right rail of the task and idea dialogs is sticky (`TaskLayout.tsx`) and scrolls on its own when taller than the dialog.
+- Motion is short and subtle: use the `animate-fade-in/out` and `animate-pop-in/out` tokens from `theme.css` (dialogs open and close with them, cards pop in when they mount, inline editors fade in). Never add an animation that ignores `prefers-reduced-motion`: the reduce block in `theme.css` turns all animations and transitions off.
 - Task order uses fractional `position` floats; only the moved row is updated.
 - Migrations with data backfills are written by hand (see `0002`), rehearsed on a restored copy of the dev DB, and take a `pg_dump` first.
 - `uvicorn` runs with `--timeout-graceful-shutdown 2`: an open SSE tab otherwise blocks auto-reload forever.

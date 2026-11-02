@@ -56,7 +56,7 @@ export function InlineText({
             e.currentTarget.blur();
           }
         }}
-        className={cn("w-full rounded-chip border border-accent bg-bg/40 px-1.5 py-0.5 outline-none", className)}
+        className={cn("animate-fade-in w-full rounded-chip border border-accent bg-bg/40 px-1.5 py-0.5 outline-none", className)}
       />
     );
   return (
@@ -119,7 +119,7 @@ export function InlineMarkdown({
             if (e.key === "Escape") setEditing(false);
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
           }}
-          className="w-full resize-y rounded-chip border border-accent bg-bg/40 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none"
+          className="animate-fade-in w-full resize-y rounded-chip border border-accent bg-bg/40 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none"
         />
         <div className="flex items-center gap-2">
           <Button type="button" size="sm" onClick={save}>
