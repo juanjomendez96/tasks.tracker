@@ -201,13 +201,14 @@ export const api = {
     description?: string;
     priority?: Priority;
     due_date?: string;
+    start_date?: string;
     tags?: string[];
   }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
     data: Partial<
-      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date">
+      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date" | "start_date">
     > & {
       fields?: Record<string, FieldValue | null>;
     },

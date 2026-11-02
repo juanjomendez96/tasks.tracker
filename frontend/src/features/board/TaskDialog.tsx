@@ -159,6 +159,54 @@ function InlineField({
   );
 }
 
+/** A date shown as a badge: click it to pick another day, the cross clears it. */
+function DateProperty({
+  label,
+  value,
+  overdue = false,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  overdue?: boolean;
+  onChange: (next: string | null) => void;
+}) {
+  return (
+    <span className="relative inline-flex items-center gap-0.5">
+      <span className="relative inline-flex">
+        {value ? (
+          <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
+            {overdue ? "Overdue · " : ""}
+            {formatDay(value)}
+          </Badge>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
+            <CalendarDays size={12} /> Set date
+          </span>
+        )}
+        <input
+          type="date"
+          aria-label={label}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value || null)}
+          onClick={(e) => e.currentTarget.showPicker?.()}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </span>
+      {value && (
+        <button
+          type="button"
+          aria-label={`Clear ${label.toLowerCase()}`}
+          onClick={() => onChange(null)}
+          className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
+        >
+          <X size={12} />
+        </button>
+      )}
+    </span>
+  );
+}
+
 function TaskDetails({
   task,
   view,
@@ -296,39 +344,11 @@ function TaskDetails({
               {sentenceCase(task.priority)}
             </PickBadge>
           </Fact>
+          <Fact label="Start">
+            <DateProperty label="Start date" value={task.start_date} onChange={(start_date) => patch.mutate({ start_date })} />
+          </Fact>
           <Fact label="Due">
-            <span className="relative inline-flex items-center gap-0.5">
-              <span className="relative inline-flex">
-                {task.due_date ? (
-                  <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
-                    {overdue ? "Overdue · " : ""}
-                    {formatDay(task.due_date)}
-                  </Badge>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
-                    <CalendarDays size={12} /> Set date
-                  </span>
-                )}
-                <input
-                  type="date"
-                  aria-label="Due date"
-                  value={task.due_date ?? ""}
-                  onChange={(e) => patch.mutate({ due_date: e.target.value || null })}
-                  onClick={(e) => e.currentTarget.showPicker?.()}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                />
-              </span>
-              {task.due_date && (
-                <button
-                  type="button"
-                  aria-label="Clear due date"
-                  onClick={() => patch.mutate({ due_date: null })}
-                  className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </span>
+            <DateProperty label="Due date" value={task.due_date} overdue={overdue} onChange={(due_date) => patch.mutate({ due_date })} />
           </Fact>
           {task.blocked && (
             <Fact label="Blocked">

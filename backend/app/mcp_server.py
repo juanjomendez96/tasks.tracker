@@ -359,8 +359,11 @@ async def create_task(
     tags: list[str] | None = None,
     fields: dict | None = None,
     parent: int | str | None = None,
+    start_date: str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    `start_date` (YYYY-MM-DD) is when work starts; it cannot be after the due date.
 
     Pass `parent` (a task key like "TT-001", or its id) to create a subtask of that task.
 
@@ -388,6 +391,7 @@ async def create_task(
                 tags=tags or [],
                 fields=fields or {},
                 parent_id=parent_id,
+                start_date=start_date or None,
                 source=Source.mcp,
             ),
         )
@@ -404,8 +408,11 @@ async def update_task(
     priority: Priority | None = None,
     tags: list[str] | None = None,
     fields: dict | None = None,
+    start_date: str | None = None,
 ) -> dict:
     """Update a task. Only values you pass change; tags and pull_requests replace the list.
+
+    `start_date` is YYYY-MM-DD, or "" to clear it; it cannot be after the due date.
 
     Write the result of the work into `output` (markdown) when finishing a task.
 
@@ -421,7 +428,8 @@ async def update_task(
             priority=priority,
             tags=tags,
             fields=fields,
-        )
+        ),
+        **({"start_date": start_date or None} if start_date is not None else {}),
     )
     principal = _principal()
     async with SessionLocal() as db:

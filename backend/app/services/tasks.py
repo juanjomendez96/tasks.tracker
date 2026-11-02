@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +12,11 @@ from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
 
 STEP = projects.STEP
+DATE_KEYS = ("start_date", "due_date")
+
+
+def _day(value: date | None) -> str | None:
+    return value.isoformat() if value else None
 
 
 async def _row(db: AsyncSession, task_id: int) -> Task:
@@ -170,8 +176,15 @@ async def get_parent(
     return (await links.refs(db, {task.parent_id}))[task.parent_id]
 
 
+def _check_dates(start: date | None, due: date | None) -> None:
+    """A task cannot start after it is due (the roadmap would draw a bar of negative length)."""
+    if start is not None and due is not None and start > due:
+        raise Invalid(f"the start date {start} is after the due date {due}")
+
+
 async def create_task(db: AsyncSession, principal: Principal, data: schemas.TaskCreate) -> Task:
     project = await projects.get_project(db, principal, data.project_id)
+    _check_dates(data.start_date, data.due_date)
     if data.parent_id is not None:
         await _check_parent(db, principal, project.id, data.parent_id)
     board_ref = data.board_id
@@ -210,6 +223,7 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
         priority=data.priority.value,
         tags=data.tags,
         due_date=data.due_date,
+        start_date=data.start_date,
         source=data.source.value,
         fields=values,
         idea_id=data.idea_id,
@@ -231,6 +245,10 @@ async def update_task(
     changes = data.model_dump(exclude_unset=True)
     if changes.get("parent_id") is not None:
         await _check_parent(db, principal, task.project_id, changes["parent_id"], task)
+    _check_dates(
+        changes.get("start_date", task.start_date),
+        changes.get("due_date", task.due_date),
+    )
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -242,7 +260,11 @@ async def update_task(
     # The edit form sends every field, so record only the ones that really changed.
     changed = [key for key in before if getattr(task, key) != before[key]]
     if changed:
-        events.record(db, "task", task.id, "updated", principal, {"changed": changed})
+        payload = {"changed": changed}
+        dates = {k: _day(getattr(task, k)) for k in DATE_KEYS if k in changed}
+        if dates:
+            payload["values"] = dates  # what the dates became, so the history can say it
+        events.record(db, "task", task.id, "updated", principal, payload)
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
@@ -377,6 +399,30 @@ async def user_names(db: AsyncSession, ids: set[int]) -> dict[int, str]:
     return dict((await db.execute(select(User.id, User.username).where(User.id.in_(ids)))).all())
 
 
+def _updated_sentence(payload: dict) -> str:
+    """ "Set the start date to X and the due date to Y", then "edited title" for the rest."""
+    values = payload.get("values", {})
+    parts = []
+    set_dates = []
+    for key in DATE_KEYS:
+        if key not in payload.get("changed", []) or key not in values:
+            continue
+        label = key.replace("_", " ")
+        if values[key] is None:
+            parts.append(f"cleared the {label}")
+        else:
+            set_dates.append(f"the {label} to {values[key]}")
+    if set_dates:
+        parts.insert(0, "set " + " and ".join(set_dates))
+    other = [c.replace("_", " ") for c in payload.get("changed", []) if c not in values]
+    if other:
+        parts.append(f"edited {', '.join(other)}")
+    if not parts:
+        return "Edited the task"
+    sentence = " and ".join(parts)
+    return sentence[0].upper() + sentence[1:]
+
+
 def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) -> str:
     payload = row.payload
     other = f"“{titles.get(payload.get('other'), 'a deleted task')}”"
@@ -386,8 +432,7 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
         case "commented":
             return "Added a comment"
         case "updated":
-            changed = [c.replace("_", " ") for c in payload.get("changed", [])]
-            return f"Edited {', '.join(changed)}" if changed else "Edited the task"
+            return _updated_sentence(payload)
         case "moved":
             old = columns.get(payload.get("from"), "another column")
             new = columns.get(payload.get("to"), "another column")

@@ -203,6 +203,7 @@ class TaskCreate(BaseModel):
     priority: Priority = Priority.medium
     tags: list[str] = []
     due_date: date | None = None
+    start_date: date | None = None  # must not be after due_date
     source: Source = Source.ui
     fields: dict[str, Any] = {}
     idea_id: int | None = None
@@ -219,6 +220,7 @@ class TaskUpdate(BaseModel):
     priority: Priority | None = None
     tags: list[str] | None = None
     due_date: date | None = None
+    start_date: date | None = None  # null clears it
     parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
@@ -249,6 +251,7 @@ class TaskOut(ORM):
     tags: list[str]
     position: float
     due_date: date | None
+    start_date: date | None
     source: str
     fields: dict[str, Any]
     idea_id: int | None

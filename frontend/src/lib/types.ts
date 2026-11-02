@@ -75,6 +75,7 @@ export interface Task {
   tags: string[];
   position: number;
   due_date: string | null;
+  start_date: string | null; // not after due_date
   source: Source;
   fields: Record<string, FieldValue>;
   idea_id: number | null;

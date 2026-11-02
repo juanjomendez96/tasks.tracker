@@ -219,6 +219,20 @@ class SavedView(Base):
     position: Mapped[float] = mapped_column(Float, default=0)
 
 
+class Milestone(TimestampMixin, Base):
+    """A dated goal of a project (a release, a deadline). A task is in at most one of them."""
+
+    __tablename__ = "milestones"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    target_date: Mapped[date] = mapped_column(Date)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
 class Task(TimestampMixin, Base):
     __tablename__ = "tasks"
     __table_args__ = (
@@ -243,6 +257,11 @@ class Task(TimestampMixin, Base):
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     position: Mapped[float] = mapped_column(Float)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Optional start of the work; without it the roadmap starts the bar at the creation date.
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    milestone_id: Mapped[int | None] = mapped_column(
+        ForeignKey("milestones.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     source: Mapped[str] = mapped_column(String(10), default=Source.ui.value)
     fields: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     idea_id: Mapped[int | None] = mapped_column(
@@ -256,6 +275,8 @@ class Task(TimestampMixin, Base):
     column: Mapped[Column] = relationship(back_populates="tasks")
     # Only read, to build `key`; always loaded together with the task.
     project: Mapped[Project] = relationship(lazy="joined", innerjoin=True, viewonly=True)
+    # Loaded with the task so responses can name it; set through `milestone_id` (services.tasks).
+    milestone: Mapped[Milestone | None] = relationship(lazy="joined")
 
     @property
     def key(self) -> str:
