@@ -259,3 +259,15 @@ async def test_secret_key_is_required_and_never_printed():
     crypto.check_secret_key(settings.tracker_secret_key)
     blob = crypto.encrypt("JBSWY3DPEHPK3PXP")
     assert b"JBSWY3DPEHPK3PXP" not in blob and crypto.decrypt(blob) == "JBSWY3DPEHPK3PXP"
+
+
+async def test_the_api_refuses_to_start_without_a_secret_key(monkeypatch):
+    """TEST-TT-007-18 verifies REQ-TT-007-18: the start-up itself stops, naming no key."""
+    from app.main import app
+    from app.services import crypto
+
+    monkeypatch.setattr(settings, "tracker_secret_key", "change-me")
+    with pytest.raises(crypto.SecretKeyError) as stopped:
+        async with app.router.lifespan_context(app):
+            pass
+    assert "openssl rand -base64 32" in str(stopped.value)

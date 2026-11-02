@@ -189,7 +189,7 @@ async def delete_board(
     project_id = board.project_id
     await db.flush()
     await db.delete(board)
-    events.record(db, "board", board_id, "deleted", principal)
+    events.record(db, "board", board_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("board.deleted", {"id": board_id, "project_id": project_id}, project_id)
 
@@ -314,6 +314,6 @@ async def delete_column(
         await db.flush()
     board_id = column.board_id
     await db.delete(column)
-    events.record(db, "column", column_id, "deleted", principal)
+    events.record(db, "column", column_id, "deleted", principal, {"project_id": board.project_id})
     await db.commit()
     events.publish("column.deleted", {"id": column_id, "board_id": board_id}, board.project_id)

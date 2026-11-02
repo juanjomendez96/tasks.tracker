@@ -282,7 +282,7 @@ async def delete_task(db: AsyncSession, principal: Principal, task_id: int) -> N
     task = await get_task(db, principal, task_id, "write")
     project_id = task.project_id
     await db.delete(task)
-    events.record(db, "task", task_id, "deleted", principal)
+    events.record(db, "task", task_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("task.deleted", {"id": task_id, "project_id": project_id}, project_id)
 

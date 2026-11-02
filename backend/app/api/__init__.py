@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api import (
+    activity,
     auth,
     boards,
     comments,
@@ -32,6 +33,7 @@ for module in (
     events,
     users,
     tokens,
+    activity,
 ):
     protected.include_router(module.router)
 router.include_router(protected)

@@ -41,14 +41,14 @@ test("a project admin adds members and each role sees the project differently", 
     const onSecond = await reviewer.api.post("/api/tasks", { data: { project_id: seed.project.id, board_id: second.id, column_id: secondColumn, title: "yes" } });
     expect(onSecond.status()).toBe(201);
 
-    // The reviewer's own view: a role note, and settings limited to the member list.
+    // The reviewer's own view: a role note, and settings limited to the member list and the activity.
     const them = await browser.newContext({ storageState: reviewer.storageState, viewport: { width: 1440, height: 900 } });
     const view = await them.newPage();
     await view.goto(`/p/${seed.project.slug}`);
     await expect(view.getByText("Reviewer: read and comment")).toBeVisible();
     await evidence(view, "board-as-reviewer");
     await view.goto(`/p/${seed.project.slug}/settings`);
-    await expect(view.getByRole("tab")).toHaveCount(1);
+    await expect(view.getByRole("tab")).toHaveText(["Members", "Activity"]);
     await expect(view.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
     await expect(view.getByRole("button", { name: /Add member/ })).toHaveCount(0);
     await evidence(view, "settings-as-reviewer");

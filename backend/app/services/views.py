@@ -62,6 +62,6 @@ async def delete_view(db: AsyncSession, principal: Principal, view_id: int) -> N
     view, project_id = await _get_view(db, principal, view_id)
     board_id = view.board_id
     await db.delete(view)
-    events.record(db, "view", view_id, "deleted", principal)
+    events.record(db, "view", view_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("view.deleted", {"id": view_id, "board_id": board_id}, project_id)

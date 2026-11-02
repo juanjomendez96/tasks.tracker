@@ -8,6 +8,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ScrollText,
   Search,
   ShieldCheck,
   Sparkles,
@@ -279,6 +280,9 @@ export function Sidebar() {
             { to: "/settings/security", icon: <ShieldCheck size={15} />, label: "Security" },
             ...(me?.app_role === "admin"
               ? [{ to: "/admin/users", icon: <Users size={15} />, label: "Users" }]
+              : []),
+            ...(me?.app_role === "admin" || me?.app_role === "auditor"
+              ? [{ to: "/admin/security-events", icon: <ScrollText size={15} />, label: "Security events" }]
               : []),
           ].map((l) => (
             <NavLink

@@ -137,6 +137,9 @@ async def password_step(db: AsyncSession, username: str, password: str) -> Pendi
     user = await password_check(db, username, password)
     token = secrets.token_urlsafe(32)
     now = clock.now()
+    # Housekeeping: nothing else removes lapsed pending sign-ins and sessions.
+    await db.execute(delete(PendingLogin).where(PendingLogin.expires_at < now))
+    await db.execute(delete(UserSession).where(UserSession.expires_at < now))
     db.add(
         PendingLogin(
             user_id=user.id,

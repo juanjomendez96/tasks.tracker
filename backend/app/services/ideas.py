@@ -117,7 +117,7 @@ async def delete_idea(db: AsyncSession, principal: Principal, idea_id: int) -> N
     idea = await get_idea(db, principal, idea_id, "write")
     project_id = idea.project_id
     await db.delete(idea)  # tasks it produced stay, with idea_id cleared
-    events.record(db, "idea", idea_id, "deleted", principal)
+    events.record(db, "idea", idea_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("idea.deleted", {"id": idea_id, "project_id": project_id}, project_id)
 

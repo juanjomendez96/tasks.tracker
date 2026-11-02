@@ -544,3 +544,24 @@ class TokenOut(ORM):
 
 class TokenCreated(TokenOut):
     token: str  # the whole value, shown only in this response
+
+
+# --- Audit trail --------------------------------------------------------------------------
+class ProjectActivityOut(BaseModel):
+    id: int
+    entity_type: str
+    entity_id: int
+    action: str
+    actor: str  # "user" or "claude": the channel
+    actor_name: str | None = None  # who; None for rows made before accounts existed
+    summary: str
+    created_at: datetime
+
+
+class SecurityEventOut(BaseModel):
+    id: int
+    action: str
+    actor_name: str | None = None
+    actor: str
+    summary: str
+    created_at: datetime

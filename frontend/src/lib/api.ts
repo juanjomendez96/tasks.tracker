@@ -23,6 +23,8 @@ import type {
   Priority,
   Subtask,
   ApiToken,
+  ProjectActivity,
+  SecurityEvent,
   Me,
   Member,
   MemberRole,
@@ -91,6 +93,10 @@ export const api = {
   signOut: () => request<void>("/auth/sign-out", send("POST", {})),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/password", send("POST", { current_password, new_password })),
+
+  // the audit trail
+  projectActivity: (projectId: number) => request<ProjectActivity[]>(`/projects/${projectId}/activity`),
+  securityEvents: () => request<SecurityEvent[]>("/security-events"),
 
   // personal API tokens
   tokens: () => request<ApiToken[]>("/tokens"),

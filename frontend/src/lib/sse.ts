@@ -7,13 +7,13 @@ const AFFECTS: Record<string, string[]> = {
   link: ["board", "links", "activity"],
   comment: ["comments", "activity"],
   column: ["board"],
-  board: ["board", "boards", "idea"],
+  board: ["board", "boards", "idea", "activity"],
   field: ["board"],
   tag: ["board"],
   view: ["board"],
-  project: ["projects", "boards", "board", "ideas", "idea", "sessions"],
-  member: ["members", "projects", "boards", "board", "ideas", "idea"],
-  idea: ["ideas", "idea"],
+  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity"],
+  idea: ["ideas", "idea", "activity"],
   session: ["sessions", "session"],
 };
 const EVENTS = [

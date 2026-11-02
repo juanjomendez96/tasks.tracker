@@ -20,6 +20,7 @@ import { PRIORITIES } from "@/lib/filters";
 import { useAllBoards, useBoardView, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Members } from "./Members";
+import { ProjectActivity } from "./ProjectActivity";
 import type { BoardView, Board, Column, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
 
 const input = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -645,10 +646,11 @@ const SECTIONS = [
   { id: "tags", label: "Tags" },
   { id: "priorities", label: "Priorities" },
   { id: "members", label: "Members" },
+  { id: "activity", label: "Activity" },
   { id: "danger", label: "Delete project" },
 ] as const;
 // Everyone in the project may see who is in it; the rest is for project admins.
-const FOR_EVERYONE = ["members"];
+const FOR_EVERYONE = ["members", "activity"];
 
 export function Settings() {
   const { slug = "" } = useParams();
@@ -703,6 +705,7 @@ export function Settings() {
         {active === "tags" && <Tags project={project} view={view} />}
         {active === "priorities" && <Priorities project={project} />}
         {active === "members" && <Members project={project} boards={boards} />}
+        {active === "activity" && <ProjectActivity project={project} />}
         {active === "danger" && <DangerZone project={project} />}
       </div>
     </div>

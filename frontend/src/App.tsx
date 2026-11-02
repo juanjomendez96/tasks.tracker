@@ -2,6 +2,7 @@ import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SecurityEvents } from "@/features/admin/SecurityEvents";
 import { Users } from "@/features/admin/Users";
 import { ChangePassword } from "@/features/auth/ChangePassword";
 import { SecuritySettings } from "@/features/auth/SecuritySettings";
@@ -73,6 +74,7 @@ function Workspace() {
           <Route path="/sessions" element={<Sessions />} />
           <Route path="/settings/security" element={<SecuritySettings />} />
           <Route path="/admin/users" element={<Users />} />
+          <Route path="/admin/security-events" element={<SecurityEvents />} />
         </Routes>
       </main>
     </div>

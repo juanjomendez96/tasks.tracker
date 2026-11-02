@@ -46,6 +46,7 @@ async def test_failures_look_identical_over_http(make_user):
         wrong = await password_step(c, "alice.example", "whatever whatever")
     assert (unknown.status_code, unknown.json()) == (wrong.status_code, wrong.json())
     assert unknown.status_code == 401
+    assert "whatever whatever" not in unknown.text + wrong.text  # REQ-TT-007-04: no password echoed
 
 
 async def test_pending_sign_in_expires_and_is_single_use(make_user, give_totp, frozen_clock):
@@ -65,6 +66,17 @@ async def test_pending_sign_in_expires_and_is_single_use(make_user, give_totp, f
         frozen_clock.advance(minutes=5, seconds=1)
         late = await c.post("/api/auth/totp", json={"code": totp_code(secret, frozen_clock.value)})
         assert late.status_code == 401
+
+
+async def test_lapsed_pending_sign_ins_are_swept(make_user, give_totp, frozen_clock, db):
+    """TEST-TT-007-15 verifies REQ-TT-007-15: an expired pending sign-in does not pile up."""
+    user = await make_user()
+    await give_totp(user)
+    async with fresh() as c:
+        await password_step(c)
+        frozen_clock.advance(minutes=6)
+        await password_step(c)
+    assert len((await db.scalars(select(PendingLogin))).all()) == 1
 
 
 async def test_no_session_without_a_confirmed_totp(make_user):

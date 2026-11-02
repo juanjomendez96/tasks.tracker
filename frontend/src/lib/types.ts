@@ -263,3 +263,21 @@ export type ApiToken = {
   last_used_at: string | null;
   revoked_at: string | null;
 };
+export type ProjectActivity = {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  action: string;
+  actor: string;
+  actor_name: string | null;
+  summary: string;
+  created_at: string;
+};
+export type SecurityEvent = {
+  id: number;
+  action: string;
+  actor_name: string | null;
+  actor: string;
+  summary: string;
+  created_at: string;
+};

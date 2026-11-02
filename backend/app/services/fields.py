@@ -103,7 +103,7 @@ async def delete_field(db: AsyncSession, principal: Principal, field_id: int) ->
     )
     project_id = field.project_id
     await db.delete(field)
-    events.record(db, "field", field_id, "deleted", principal)
+    events.record(db, "field", field_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("field.deleted", {"id": field_id, "project_id": project_id}, project_id)
 
