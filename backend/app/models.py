@@ -224,6 +224,10 @@ class Task(TimestampMixin, Base):
     idea_id: Mapped[int | None] = mapped_column(
         ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True
     )
+    # Set on a subtask. One level only; deleting the parent leaves its subtasks as normal tasks.
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     column: Mapped[Column] = relationship(back_populates="tasks")
     # Only read, to build `key`; always loaded together with the task.
@@ -236,6 +240,21 @@ class Task(TimestampMixin, Base):
     # Not columns: filled in by services.links.annotate() so cards can show link indicators.
     link_count = 0
     blocked = False
+    subtask_count = 0
+    subtasks_done = 0
+    parent_key = None
+
+
+class Comment(Base):
+    """A note on a task, written by the user or by Claude (e.g. what a session found out)."""
+
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    author: Mapped[str] = mapped_column(String(10))  # "user" or "claude"
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class TaskLink(Base):

@@ -12,7 +12,17 @@ from app import schemas
 from app.auth import _valid
 from app.db import SessionLocal
 from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
-from app.services import boards, fields, ideas, links, projects, sessions, tags, tasks
+from app.services import (
+    boards,
+    comments,
+    fields,
+    ideas,
+    links,
+    projects,
+    sessions,
+    tags,
+    tasks,
+)
 from app.services.errors import Invalid, NotFound
 
 ACTOR = "claude"
@@ -286,8 +296,11 @@ async def create_task(
     priority: Priority = Priority.medium,
     tags: list[str] | None = None,
     fields: dict | None = None,
+    parent: int | str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    Pass `parent` (a task key like "TT-001", or its id) to create a subtask of that task.
 
     `description` says what to do; `output` is the result once it is done (markdown).
 
@@ -296,6 +309,7 @@ async def create_task(
     async with SessionLocal() as db:
         proj, brd = await _board(db, project, board)
         col = await boards.resolve_column(db, brd.id, column)
+        parent_id = await tasks.resolve_id(db, parent) if parent is not None else None
         task = await tasks.create_task(
             db,
             schemas.TaskCreate(
@@ -309,6 +323,7 @@ async def create_task(
                 priority=priority,
                 tags=tags or [],
                 fields=fields or {},
+                parent_id=parent_id,
                 source=Source.mcp,
             ),
             ACTOR,
@@ -352,7 +367,7 @@ async def update_task(
 
 @tool
 async def get_task(task_id: int | str) -> dict:
-    """One task in full, including its output and its links to other tasks.
+    """One task in full, including its output, its links to other tasks and its comments.
 
     `task_id` is the task's key (e.g. "TT-001") or its numeric id.
 
@@ -363,7 +378,26 @@ async def get_task(task_id: int | str) -> dict:
         task_id = await tasks.resolve_id(db, task_id)
         task = await tasks.get_task_annotated(db, task_id)
         found = await links.list_links(db, task_id)
-        return {**_task(task), "links": [link.model_dump(mode="json") for link in found]}
+        notes = await comments.list_comments(db, task_id)
+        return {
+            **_task(task),
+            "links": [link.model_dump(mode="json") for link in found],
+            "comments": [_dump(schemas.CommentOut, c) for c in notes],
+            "subtasks": [s.model_dump(mode="json") for s in await tasks.list_subtasks(db, task_id)],
+        }
+
+
+@tool
+async def add_comment(task_id: int | str, text: str) -> dict:
+    """Comment on a task (markdown). Use it to leave what a session found out or decided on the
+    task it belongs to: the session id or link, the branch, decisions, blockers.
+
+    `task_id` is the task's key (e.g. "TT-001") or its numeric id.
+    """
+    async with SessionLocal() as db:
+        task_id = await tasks.resolve_id(db, task_id)
+        added = await comments.add_comment(db, task_id, schemas.CommentCreate(body=text), ACTOR)
+        return _dump(schemas.CommentOut, added)
 
 
 @tool

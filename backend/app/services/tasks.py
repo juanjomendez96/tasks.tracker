@@ -94,8 +94,54 @@ async def _position_between(
     return await _end_position(db, column_id)
 
 
+async def _check_parent(
+    db: AsyncSession, project_id: int, parent_id: int, task: Task | None = None
+):
+    """A parent is a top-level task of the same project; a task with subtasks cannot be a subtask."""
+    parent = await get_task(db, parent_id)
+    if parent.project_id != project_id:
+        raise Invalid("a subtask must be in the same project as its parent")
+    if parent.parent_id is not None:
+        raise Invalid("subtasks cannot have subtasks of their own")
+    if task is not None:
+        if parent.id == task.id:
+            raise Invalid("a task cannot be its own parent")
+        if await db.scalar(select(func.count()).where(Task.parent_id == task.id)):
+            raise Invalid("a task with subtasks cannot become a subtask")
+
+
+async def list_subtasks(db: AsyncSession, task_id: int) -> list[schemas.SubtaskOut]:
+    await get_task(db, task_id)
+    rows = list(
+        (
+            await db.scalars(select(Task).where(Task.parent_id == task_id).order_by(Task.number))
+        ).all()
+    )
+    await links.annotate(db, rows)
+    where = await links.refs(db, {t.id for t in rows})
+    return [
+        schemas.SubtaskOut(
+            **schemas.TaskOut.model_validate(t).model_dump(),
+            column_name=where[t.id].column_name,
+            board_name=where[t.id].board_name,
+            board_slug=where[t.id].board_slug,
+            is_done=where[t.id].is_done,
+        )
+        for t in rows
+    ]
+
+
+async def get_parent(db: AsyncSession, task_id: int) -> schemas.TaskRef | None:
+    task = await get_task(db, task_id)
+    if task.parent_id is None:
+        return None
+    return (await links.refs(db, {task.parent_id}))[task.parent_id]
+
+
 async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "user") -> Task:
     project = await projects.get_project(db, data.project_id)
+    if data.parent_id is not None:
+        await _check_parent(db, project.id, data.parent_id)
     board_ref = data.board_id
     if board_ref is None and isinstance(data.column_id, int):
         # A column id already identifies its board (the lane "add task" box sends only that).
@@ -127,6 +173,7 @@ async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "
         source=data.source.value,
         fields=values,
         idea_id=data.idea_id,
+        parent_id=data.parent_id,
         position=await _end_position(db, column.id),
     )
     db.add(task)
@@ -142,6 +189,8 @@ async def update_task(
 ) -> Task:
     task = await get_task(db, task_id)
     changes = data.model_dump(exclude_unset=True)
+    if changes.get("parent_id") is not None:
+        await _check_parent(db, task.project_id, changes["parent_id"], task)
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -273,6 +322,8 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
     match row.action:
         case "created":
             return "Created the task"
+        case "commented":
+            return "Added a comment"
         case "updated":
             changed = [c.replace("_", " ") for c in payload.get("changed", [])]
             return f"Edited {', '.join(changed)}" if changed else "Edited the task"

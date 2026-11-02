@@ -67,6 +67,10 @@ export interface Task {
   source: Source;
   fields: Record<string, FieldValue>;
   idea_id: number | null;
+  parent_id: number | null; // set on a subtask
+  subtask_count: number;
+  subtasks_done: number;
+  parent_key: string | null; // "TT-003" on a subtask
   link_count: number;
   blocked: boolean; // an unfinished task blocks this one
   created_at: string;
@@ -101,6 +105,22 @@ export interface Activity {
   actor: string; // "user" or "claude"
   summary: string; // e.g. "Moved from Todo to Done"
   created_at: string;
+}
+
+export interface Comment {
+  id: number;
+  task_id: number;
+  author: string; // "user" or "claude"
+  body: string;
+  created_at: string;
+}
+
+/** A subtask as listed under its parent: the task plus where it sits (it may be on another board). */
+export interface Subtask extends Task {
+  column_name: string;
+  board_name: string;
+  board_slug: string;
+  is_done: boolean;
 }
 
 export interface TaskLink {

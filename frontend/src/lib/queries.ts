@@ -22,6 +22,14 @@ export const useSession = (id: number | null) =>
     enabled: id !== null,
   });
 
+export const useSubtasks = (id: number) =>
+  useQuery({ queryKey: ["subtasks", id], queryFn: () => api.taskSubtasks(id) });
+export const useTaskParent = (id: number, hasParent: boolean) =>
+  useQuery({ queryKey: ["parent", id], queryFn: () => api.taskParent(id), enabled: hasParent });
+
+export const useTaskComments = (id: number) =>
+  useQuery({ queryKey: ["comments", id], queryFn: () => api.taskComments(id) });
+
 export const useTaskActivity = (id: number) =>
   useQuery({ queryKey: ["activity", id], queryFn: () => api.taskActivity(id) });
 

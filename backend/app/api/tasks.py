@@ -52,6 +52,16 @@ async def get_task(task_id: int, db: AsyncSession = DB):
     return await svc.get_task_annotated(db, task_id)
 
 
+@router.get("/{task_id}/subtasks", response_model=list[schemas.SubtaskOut])
+async def task_subtasks(task_id: int, db: AsyncSession = DB):
+    return await svc.list_subtasks(db, task_id)
+
+
+@router.get("/{task_id}/parent", response_model=schemas.TaskRef | None)
+async def task_parent(task_id: int, db: AsyncSession = DB):
+    return await svc.get_parent(db, task_id)
+
+
 @router.get("/{task_id}/activity", response_model=list[schemas.ActivityOut])
 async def task_activity(task_id: int, db: AsyncSession = DB):
     return await svc.list_activity(db, task_id)

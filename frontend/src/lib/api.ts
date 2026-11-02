@@ -19,6 +19,9 @@ import type {
   TagInfo,
   Task,
   Activity,
+  Comment,
+  Priority,
+  Subtask,
   TaskLink,
   TaskRef,
   LinkKind,
@@ -120,7 +123,17 @@ export const api = {
   deleteView: (id: number) => request<void>(`/views/${id}`, send("DELETE")),
 
   // tasks
-  createTask: (data: { project_id: number; board_id?: number; column_id?: number; title: string }) =>
+  createTask: (data: {
+    project_id: number;
+    board_id?: number;
+    column_id?: number;
+    title: string;
+    parent_id?: number;
+    description?: string;
+    priority?: Priority;
+    due_date?: string;
+    tags?: string[];
+  }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
@@ -136,6 +149,12 @@ export const api = {
   task: (id: number) => request<Task>(`/tasks/${id}`),
 
   // links between tasks
+  taskSubtasks: (id: number) => request<Subtask[]>(`/tasks/${id}/subtasks`),
+  taskParent: (id: number) => request<TaskRef | null>(`/tasks/${id}/parent`),
+  taskComments: (id: number) => request<Comment[]>(`/tasks/${id}/comments`),
+  addComment: (id: number, body: string) =>
+    request<Comment>(`/tasks/${id}/comments`, send("POST", { body })),
+  deleteComment: (id: number) => request<void>(`/comments/${id}`, send("DELETE")),
   taskActivity: (id: number) => request<Activity[]>(`/tasks/${id}/activity`),
   taskLinks: (id: number) => request<TaskLink[]>(`/tasks/${id}/links`),
   addLink: (id: number, data: { other_id: number; kind: LinkKind }) =>

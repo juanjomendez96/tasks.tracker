@@ -193,6 +193,7 @@ class TaskCreate(BaseModel):
     source: Source = Source.ui
     fields: dict[str, Any] = {}
     idea_id: int | None = None
+    parent_id: int | None = None  # makes this a subtask
 
     _urls = field_validator("pull_requests")(clean_urls)
 
@@ -205,6 +206,7 @@ class TaskUpdate(BaseModel):
     priority: Priority | None = None
     tags: list[str] | None = None
     due_date: date | None = None
+    parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
 
@@ -237,6 +239,10 @@ class TaskOut(ORM):
     source: str
     fields: dict[str, Any]
     idea_id: int | None
+    parent_id: int | None
+    subtask_count: int = 0
+    subtasks_done: int = 0  # of those, how many sit in a done column
+    parent_key: str | None = None  # "TT-003" on a subtask, so its card can say whose it is
     link_count: int = 0
     blocked: bool = False  # an unfinished task blocks this one
     created_at: datetime
@@ -270,6 +276,27 @@ class ActivityOut(BaseModel):
     action: str  # created, updated, moved, linked, unlinked, pull_request_added
     actor: str  # "user" or "claude"
     summary: str  # readable sentence, e.g. "Moved from Todo to Done"
+    created_at: datetime
+
+
+class SubtaskOut(TaskOut):
+    """A subtask with everything a card shows, plus where it sits (it may be on another board)."""
+
+    column_name: str
+    board_name: str
+    board_slug: str
+    is_done: bool
+
+
+class CommentCreate(BaseModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class CommentOut(ORM):
+    id: int
+    task_id: int
+    author: str  # "user" or "claude"
+    body: str
     created_at: datetime
 
 
