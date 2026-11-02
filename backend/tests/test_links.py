@@ -223,3 +223,57 @@ async def test_pull_request_links_are_validated_and_deduplicated(client):
     assert (await client.patch(f"/api/tasks/{t['id']}", json={"pull_requests": []})).json()[
         "pull_requests"
     ] == []
+
+
+async def test_activity_reads_as_sentences_newest_first(client):
+    project = await make_project(client)
+    columns = (await board(client, project["id"]))["columns"]
+    a = await task(client, project["id"], "Write docs", columns[0]["id"])
+    b = await task(client, project["id"], "Ship it", columns[0]["id"])
+    await client.patch(f"/api/tasks/{a['id']}", json={"description": "x", "output": "y"})
+    await client.post(f"/api/tasks/{a['id']}/move", json={"column_id": columns[1]["id"]})
+    await link(client, a["id"], b["id"], "blocks")
+
+    r = await client.get(f"/api/tasks/{a['id']}/activity")
+    assert r.status_code == 200, r.text
+    summaries = [e["summary"] for e in r.json()]
+    assert summaries == [
+        "Marked as blocks “Ship it”",
+        f"Moved from {columns[0]['name']} to {columns[1]['name']}",
+        "Edited description, output",
+        "Created the task",
+    ]
+    assert {e["actor"] for e in r.json()} == {"user"}
+
+
+async def test_activity_of_unknown_task_is_404(client):
+    assert (await client.get("/api/tasks/99999/activity")).status_code == 404
+
+
+async def test_activity_lists_only_what_really_changed(client):
+    project = await make_project(client)
+    t = await task(client, project["id"], "Same", description="keep")
+    # Like the edit form: every field is sent, one of them differs.
+    await client.patch(
+        f"/api/tasks/{t['id']}",
+        json={"title": "Same", "description": "keep", "output": "done", "priority": "medium"},
+    )
+    await client.patch(f"/api/tasks/{t['id']}", json={"title": "Same", "description": "keep"})
+    summaries = [e["summary"] for e in (await client.get(f"/api/tasks/{t['id']}/activity")).json()]
+    assert summaries == ["Edited output", "Created the task"]
+
+
+async def test_both_tasks_remember_a_link_in_their_own_wording(client):
+    project = await make_project(client)
+    a = await task(client, project["id"], "Blocker")
+    b = await task(client, project["id"], "Blocked")
+    created = await link(client, a["id"], b["id"], "blocks")
+    first = (await client.get(f"/api/tasks/{a['id']}/activity")).json()[0]["summary"]
+    second = (await client.get(f"/api/tasks/{b['id']}/activity")).json()[0]["summary"]
+    assert first == "Marked as blocks “Blocked”"
+    assert second == "Marked as is blocked by “Blocker”"
+
+    await client.delete(f"/api/links/{created.json()['id']}")
+    for t, other in ((a, "Blocked"), (b, "Blocker")):
+        latest = (await client.get(f"/api/tasks/{t['id']}/activity")).json()[0]["summary"]
+        assert latest == f"Removed the link with “{other}”"

@@ -7,6 +7,7 @@ import { PRIORITIES } from "@/lib/filters";
 import { useBoardView, useInvalidating } from "@/lib/queries";
 import type { BoardView, FieldDef, FieldValue, Priority, Task } from "@/lib/types";
 import { MarkdownBlock } from "./MarkdownBlock";
+import { SideSection, TaskColumns } from "./TaskLayout";
 import { PullRequestsEditor, TaskLinksEditor } from "./TaskLinksEditor";
 
 const input = "w-full rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -160,7 +161,7 @@ export function TaskEdit({
       });
       if (moving) await api.moveTask(task.id, { column_id: effectiveColumn });
     },
-    ["board", "idea", "links"],
+    ["board", "idea", "links", "activity"],
   );
   const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links"]);
 
@@ -172,90 +173,102 @@ export function TaskEdit({
         save.mutate(undefined, { onSuccess: onDone });
       }}
     >
-      <input
-        aria-label="Title"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="mr-8 bg-transparent font-[family-name:var(--font-display)] text-xl font-bold outline-none"
+      <TaskColumns
+        main={
+          <>
+              <input
+                aria-label="Title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="mr-8 min-w-0 bg-transparent font-[family-name:var(--font-display)] text-xl font-bold outline-none"
+              />
+
+              <MarkdownField
+                label="Description"
+                hint="what needs to be done"
+                value={description}
+                onChange={setDescription}
+                rows={6}
+                empty="No description yet."
+              />
+              <MarkdownField
+                label="Output"
+                hint="what the work produced: results, decisions, how to use it"
+                value={output}
+                onChange={setOutput}
+                rows={6}
+                empty="No output yet."
+              />
+
+              <Group title="Linked tasks">
+                <p className="-mt-1 text-xs text-ink-soft">Links are saved as soon as you add or remove them.</p>
+                <TaskLinksEditor task={task} />
+              </Group>
+
+          </>
+        }
+        side={
+          <>
+            <SideSection title="Details">
+                  <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                      Board
+                      <select
+                        value={boardSlug}
+                        onChange={(e) => {
+                          setBoardSlug(e.target.value);
+                          setColumnId(0); // chosen from the new board's columns once they load
+                        }}
+                        className={input}
+                      >
+                        {view.boards.map((b) => (
+                          <option key={b.id} value={b.slug}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                      Column
+                      <select value={effectiveColumn} onChange={(e) => setColumnId(Number(e.target.value))} className={input}>
+                        {targetColumns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                      Priority
+                      <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={input}>
+                        {PRIORITIES.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                      Due date
+                      <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={input} />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-ink-soft">
+                      Tags (comma separated)
+                      <input value={tags} onChange={(e) => setTags(e.target.value)} className={input} />
+                    </label>
+                    {view.fields.map((def) => (
+                      <label key={def.key} className="flex flex-col gap-1 text-xs text-ink-soft">
+                        {def.label}
+                        <FieldInput def={def} value={values[def.key]} onChange={(v) => setValues({ ...values, [def.key]: v })} />
+                      </label>
+                    ))}
+                  </div>
+
+            </SideSection>
+            <SideSection title="Pull requests">
+              <PullRequestsEditor value={pullRequests} onChange={setPullRequests} />
+            </SideSection>
+          </>
+        }
       />
-
-      <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <label className="flex flex-col gap-1 text-xs text-ink-soft">
-          Board
-          <select
-            value={boardSlug}
-            onChange={(e) => {
-              setBoardSlug(e.target.value);
-              setColumnId(0); // chosen from the new board's columns once they load
-            }}
-            className={input}
-          >
-            {view.boards.map((b) => (
-              <option key={b.id} value={b.slug}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-soft">
-          Column
-          <select value={effectiveColumn} onChange={(e) => setColumnId(Number(e.target.value))} className={input}>
-            {targetColumns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-soft">
-          Priority
-          <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={input}>
-            {PRIORITIES.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-soft">
-          Due date
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={input} />
-        </label>
-        <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-soft max-sm:col-span-1">
-          Tags (comma separated)
-          <input value={tags} onChange={(e) => setTags(e.target.value)} className={input} />
-        </label>
-        {view.fields.map((def) => (
-          <label key={def.key} className="flex flex-col gap-1 text-xs text-ink-soft">
-            {def.label}
-            <FieldInput def={def} value={values[def.key]} onChange={(v) => setValues({ ...values, [def.key]: v })} />
-          </label>
-        ))}
-      </div>
-
-      <MarkdownField
-        label="Description"
-        hint="what needs to be done"
-        value={description}
-        onChange={setDescription}
-        rows={6}
-        empty="No description yet."
-      />
-      <MarkdownField
-        label="Output"
-        hint="what the work produced: results, decisions, how to use it"
-        value={output}
-        onChange={setOutput}
-        rows={6}
-        empty="No output yet."
-      />
-
-      <Group title="Pull requests">
-        <PullRequestsEditor value={pullRequests} onChange={setPullRequests} />
-      </Group>
-
-      <Group title="Linked tasks">
-        <p className="-mt-1 text-xs text-ink-soft">Links are saved as soon as you add or remove them.</p>
-        <TaskLinksEditor task={task} />
-      </Group>
 
       {(save.error || remove.error) && <p className="text-prio-urgent">{String((save.error ?? remove.error)?.message)}</p>}
       <div className="flex items-center justify-between gap-2 pt-1">

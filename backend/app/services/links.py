@@ -149,8 +149,17 @@ async def add_link(
     link = TaskLink(source_id=source.id, target_id=target.id, type=stored.value)
     db.add(link)
     await db.flush()
+    # Both tasks remember it, each in its own wording ("blocks" here, "is blocked by" there).
     events.record(
         db, "task", task.id, "linked", actor, {"other": other.id, "kind": data.kind.value}
+    )
+    events.record(
+        db,
+        "task",
+        other.id,
+        "linked",
+        actor,
+        {"other": task.id, "kind": kind_from(link, other.id).value},
     )
     await db.commit()
     events.publish(
@@ -167,6 +176,7 @@ async def remove_link(db: AsyncSession, link_id: int, actor: str = "user") -> No
     ids = (link.source_id, link.target_id)
     await db.delete(link)
     events.record(db, "task", ids[0], "unlinked", actor, {"other": ids[1]})
+    events.record(db, "task", ids[1], "unlinked", actor, {"other": ids[0]})
     await db.commit()
     events.publish("link.deleted", {"id": link_id, "project_id": project_id})
 
@@ -195,6 +205,7 @@ async def remove_between(
         raise NotFound("those tasks are not linked" + (f" as {kind.value!r}" if kind else ""))
     await db.execute(delete(TaskLink).where(TaskLink.id.in_([link.id for link in links])))
     events.record(db, "task", task_id, "unlinked", actor, {"other": other_id})
+    events.record(db, "task", other_id, "unlinked", actor, {"other": task_id})
     await db.commit()
     events.publish(
         "link.deleted", {"task_id": task_id, "other_id": other_id, "project_id": task.project_id}

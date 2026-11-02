@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Board, Column, Task
+from app.models import ActivityLog, Board, Column, LinkKind, Task
 from app.services import boards, events, fields, links, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -105,6 +105,7 @@ async def update_task(
 ) -> Task:
     task = await get_task(db, task_id)
     changes = data.model_dump(exclude_unset=True)
+    before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
         patch = changes.pop("fields") or {}
@@ -112,7 +113,10 @@ async def update_task(
             await fields.list_defs(db, task.project_id), task.fields, patch
         )
     apply_changes(task, changes)
-    events.record(db, "task", task.id, "updated", actor, {"changed": list(changes)})
+    # The edit form sends every field, so record only the ones that really changed.
+    changed = [key for key in before if getattr(task, key) != before[key]]
+    if changed:
+        events.record(db, "task", task.id, "updated", actor, {"changed": changed})
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id})
     return task
@@ -178,3 +182,72 @@ async def search_tasks(
     found = list((await db.scalars(stmt)).all())
     await links.annotate(db, found)
     return found
+
+
+async def list_activity(
+    db: AsyncSession, task_id: int, limit: int = 50
+) -> list[schemas.ActivityOut]:
+    """What happened to a task, newest first, each entry as a readable sentence."""
+    await get_task(db, task_id)
+    rows = (
+        await db.scalars(
+            select(ActivityLog)
+            .where(ActivityLog.entity_type == "task", ActivityLog.entity_id == task_id)
+            .order_by(ActivityLog.created_at.desc(), ActivityLog.id.desc())
+            .limit(limit)
+        )
+    ).all()
+
+    column_ids = {
+        p[k] for r in rows if r.action == "moved" for p in [r.payload] for k in ("from", "to")
+    }
+    task_ids = {r.payload["other"] for r in rows if r.action in ("linked", "unlinked")}
+    column_names = (
+        dict(
+            (
+                await db.execute(select(Column.id, Column.name).where(Column.id.in_(column_ids)))
+            ).all()
+        )
+        if column_ids
+        else {}
+    )
+    titles = (
+        dict((await db.execute(select(Task.id, Task.title).where(Task.id.in_(task_ids)))).all())
+        if task_ids
+        else {}
+    )
+    return [
+        schemas.ActivityOut(
+            id=r.id,
+            action=r.action,
+            actor=r.actor,
+            summary=_summary(r, column_names, titles),
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) -> str:
+    payload = row.payload
+    other = f"“{titles.get(payload.get('other'), 'a deleted task')}”"
+    match row.action:
+        case "created":
+            return "Created the task"
+        case "updated":
+            changed = [c.replace("_", " ") for c in payload.get("changed", [])]
+            return f"Edited {', '.join(changed)}" if changed else "Edited the task"
+        case "moved":
+            old = columns.get(payload.get("from"), "another column")
+            new = columns.get(payload.get("to"), "another column")
+            return f"Moved from {old} to {new}"
+        case "pull_request_added":
+            return f"Added pull request {payload.get('url', '')}".strip()
+        case "linked":
+            kind = payload.get("kind")
+            label = links.LABELS.get(LinkKind(kind), "is linked to") if kind else "is linked to"
+            return f"Marked as {label} {other}" if kind else f"Linked to {other}"
+        case "unlinked":
+            return f"Removed the link with {other}"
+        case _:
+            return row.action.replace("_", " ").capitalize()

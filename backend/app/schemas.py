@@ -250,6 +250,14 @@ class TaskLinkOut(BaseModel):
     other: TaskRef
 
 
+class ActivityOut(BaseModel):
+    id: int
+    action: str  # created, updated, moved, linked, unlinked, pull_request_added
+    actor: str  # "user" or "claude"
+    summary: str  # readable sentence, e.g. "Moved from Todo to Done"
+    created_at: datetime
+
+
 class ColumnWithTasks(ColumnOut):
     tasks: list[TaskOut]
 

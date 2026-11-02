@@ -22,6 +22,9 @@ export const useSession = (id: number | null) =>
     enabled: id !== null,
   });
 
+export const useTaskActivity = (id: number) =>
+  useQuery({ queryKey: ["activity", id], queryFn: () => api.taskActivity(id) });
+
 export const useTaskLinks = (id: number) =>
   useQuery({ queryKey: ["links", id], queryFn: () => api.taskLinks(id) });
 /** Tasks of a project matching a title fragment, for the link picker. */

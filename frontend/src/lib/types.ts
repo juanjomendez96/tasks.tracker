@@ -91,6 +91,14 @@ export interface TaskRef {
   is_done: boolean;
 }
 
+export interface Activity {
+  id: number;
+  action: string;
+  actor: string; // "user" or "claude"
+  summary: string; // e.g. "Moved from Todo to Done"
+  created_at: string;
+}
+
 export interface TaskLink {
   id: number;
   kind: LinkKind;

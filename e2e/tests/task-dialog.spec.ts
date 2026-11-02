@@ -49,8 +49,15 @@ test("a task opens read-only with output, pull requests and its inverse link", a
   await expect(dialog.getByRole("textbox")).toHaveCount(0); // nothing editable while reading
   await expect(dialog.getByText("changelog written")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /acme\/app#1/ })).toBeVisible();
-  await expect(dialog.getByText(/is blocked by/i)).toBeVisible();
-  await expect(dialog.getByText("Show output in the task dialog")).toBeVisible();
+  await expect(dialog.getByText("Is blocked by", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Show output in the task dialog/ })).toBeVisible();
+
+  // The rail on the right: facts, who made it, and what happened to it.
+  const rail = dialog.getByRole("complementary");
+  await expect(rail.getByText("Pull requests")).toBeVisible();
+  await expect(rail.getByText("You", { exact: true }).first()).toBeVisible();
+  await expect(rail.getByText("Created the task")).toBeVisible();
+  await expect(rail.getByText(/Marked as is blocked by/)).toBeVisible();
   await evidence(page, "task-dialog-read-only");
 });
 
@@ -77,7 +84,8 @@ test("editing adds an output, a pull request and a link, then returns to reading
   await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
   await expect(dialog.getByText("Friday")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /acme\/app#7/ })).toBeVisible();
-  await expect(dialog.getByText(/is caused by/i)).toBeVisible();
+  await expect(dialog.getByText("Is caused by", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("complementary").getByText("Edited output, pull requests", { exact: false })).toBeVisible();
 
   // The link is stored once and reads correctly from the other side.
   const back = await (await seed.api.get(`/api/tasks/${releaseId}/links`)).json();

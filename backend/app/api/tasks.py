@@ -52,6 +52,11 @@ async def get_task(task_id: int, db: AsyncSession = DB):
     return await svc.get_task_annotated(db, task_id)
 
 
+@router.get("/{task_id}/activity", response_model=list[schemas.ActivityOut])
+async def task_activity(task_id: int, db: AsyncSession = DB):
+    return await svc.list_activity(db, task_id)
+
+
 @router.patch("/{task_id}", response_model=schemas.TaskOut)
 async def update_task(task_id: int, data: schemas.TaskUpdate, db: AsyncSession = DB):
     return await svc.update_task(db, task_id, data)

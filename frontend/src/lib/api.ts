@@ -18,6 +18,7 @@ import type {
   SessionDetail,
   TagInfo,
   Task,
+  Activity,
   TaskLink,
   TaskRef,
   LinkKind,
@@ -135,6 +136,7 @@ export const api = {
   task: (id: number) => request<Task>(`/tasks/${id}`),
 
   // links between tasks
+  taskActivity: (id: number) => request<Activity[]>(`/tasks/${id}/activity`),
   taskLinks: (id: number) => request<TaskLink[]>(`/tasks/${id}/links`),
   addLink: (id: number, data: { other_id: number; kind: LinkKind }) =>
     request<TaskLink>(`/tasks/${id}/links`, send("POST", data)),
