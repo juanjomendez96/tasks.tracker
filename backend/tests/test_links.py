@@ -181,3 +181,45 @@ async def test_task_refs_search_for_the_link_picker(client):
     assert len(everything.json()) == 3  # empty query lists recent tasks
     first = everything.json()[0]
     assert {"board_slug", "board_name", "column_name", "is_done"} <= first.keys()
+
+
+async def test_pull_request_links_are_validated_and_deduplicated(client):
+    p = await make_project(client)
+    t = await task(
+        client,
+        p["id"],
+        "Ship it",
+        pull_requests=[" https://github.com/o/r/pull/1 ", "https://github.com/o/r/pull/1"],
+    )
+    assert t["pull_requests"] == ["https://github.com/o/r/pull/1"]  # trimmed, repeat dropped
+    assert (await task(client, p["id"], "none"))["pull_requests"] == []
+
+    for bad in ("github.com/o/r/pull/1", "ftp://x/y", "not a link", ""):
+        r = await client.post(
+            "/api/tasks", json={"project_id": p["id"], "title": "x", "pull_requests": [bad]}
+        )
+        assert r.status_code == 422, bad
+
+    r = await client.patch(
+        f"/api/tasks/{t['id']}",
+        json={
+            "pull_requests": [
+                "https://github.com/o/r/pull/2",
+                "https://gitlab.com/o/r/-/merge_requests/3",
+            ]
+        },
+    )
+    assert r.json()["pull_requests"] == [
+        "https://github.com/o/r/pull/2",
+        "https://gitlab.com/o/r/-/merge_requests/3",
+    ]
+    assert (
+        await client.patch(f"/api/tasks/{t['id']}", json={"pull_requests": ["nope"]})
+    ).status_code == 422
+    # other edits leave the list alone, and an empty list clears it
+    assert (await client.patch(f"/api/tasks/{t['id']}", json={"title": "Renamed"})).json()[
+        "pull_requests"
+    ] != []
+    assert (await client.patch(f"/api/tasks/{t['id']}", json={"pull_requests": []})).json()[
+        "pull_requests"
+    ] == []

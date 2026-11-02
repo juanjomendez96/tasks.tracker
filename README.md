@@ -30,7 +30,8 @@ Tools:
 - Projects and boards: `list_projects`, `get_board`, `create_project`, `update_project`,
   `list_boards`, `create_board`, `add_column`, `update_column`
 - Customisation: `define_field` (custom task fields), `set_tag_color`
-- Tasks: `search_tasks`, `create_task`, `update_task`, `move_task` (also across boards)
+- Tasks: `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task` (also across boards),
+  `add_pull_request`, `link_tasks`, `unlink_tasks`
 - Ideas: `add_idea`, `update_idea`, `list_ideas`, `promote_idea` (onto a board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`
 
@@ -53,6 +54,14 @@ table** and light/dark mode in the sidebar.
 **Ideas** belong to a project and capture the problem, expected outcome, impact and effort
 (1-5) and links. "Make tasks" puts an idea on a board of its project as one task, or splits it
 into several; "Quick wins first" sorts high impact / low effort to the top.
+
+**Tasks** open read-only, with an **Edit** button for the form. Besides the description a task has an
+**Output** (what the work produced, in markdown), **Pull requests** (links, shown as `owner/repo#12`)
+and **linked tasks**: relates to, blocks / is blocked by, causes / is caused by, duplicates and
+follows up, between any two tasks of the same project. You link once and the other task shows the
+inverse. A task whose blocker is not in a done column gets a red **Blocked** chip, and cards show
+small indicators for pull requests, links and output. Claude can read and write all of it
+(`get_task`, `add_pull_request`, `link_tasks`).
 
 Everything visual is a CSS variable in `frontend/src/theme.css` (colours, radius, fonts, card
 density, lane width). The UI components in `frontend/src/components/ui` are plain code you own.

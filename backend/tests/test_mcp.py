@@ -228,3 +228,33 @@ async def test_bad_links_explain_themselves_via_mcp(client):
         await call("link_tasks", task_id=a["id"], other_task_id=a["id"], kind="blocks")
     with pytest.raises(ToolError, match="not found"):
         await call("link_tasks", task_id=a["id"], other_task_id=99999, kind="blocks")
+
+
+async def test_add_pull_request_appends_without_overwriting(client):
+    await client.post("/api/projects", json={"name": "Alpha"})
+    t = payload(
+        await call(
+            "create_task",
+            project="alpha",
+            title="Build it",
+            pull_requests=["https://github.com/o/r/pull/1"],
+        )
+    )
+    again = payload(
+        await call("add_pull_request", task_id=t["id"], url="https://github.com/o/r/pull/2")
+    )
+    assert again["pull_requests"] == [
+        "https://github.com/o/r/pull/1",
+        "https://github.com/o/r/pull/2",
+    ]
+    repeat = payload(
+        await call("add_pull_request", task_id=t["id"], url="https://github.com/o/r/pull/2")
+    )
+    assert repeat["pull_requests"] == again["pull_requests"]  # idempotent
+    assert (
+        payload(await call("get_task", task_id=t["id"]))["pull_requests"] == again["pull_requests"]
+    )
+    with pytest.raises(ToolError, match="http"):
+        await call("add_pull_request", task_id=t["id"], url="github.com/o/r/pull/3")
+    with pytest.raises(ToolError, match="not found"):
+        await call("add_pull_request", task_id=99999, url="https://github.com/o/r/pull/3")

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models import FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
 
@@ -11,6 +11,17 @@ Score = Annotated[int, Field(ge=1, le=5)]
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+def clean_urls(urls: list[str]) -> list[str]:
+    """Trim, require http(s), and drop repeats while keeping order."""
+    seen: dict[str, None] = {}
+    for raw in urls:
+        url = raw.strip()
+        if not url.startswith(("http://", "https://")) or " " in url:
+            raise ValueError(f"not a link starting with http:// or https://: {raw!r}")
+        seen.setdefault(url)
+    return list(seen)
 
 
 # --- Projects ----------------------------------------------------------------
@@ -163,6 +174,7 @@ class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     description: str = ""
     output: str = ""
+    pull_requests: list[str] = []
     priority: Priority = Priority.medium
     tags: list[str] = []
     due_date: date | None = None
@@ -170,16 +182,24 @@ class TaskCreate(BaseModel):
     fields: dict[str, Any] = {}
     idea_id: int | None = None
 
+    _urls = field_validator("pull_requests")(clean_urls)
+
 
 class TaskUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
     output: str | None = None
+    pull_requests: list[str] | None = None  # replaces the whole list
     priority: Priority | None = None
     tags: list[str] | None = None
     due_date: date | None = None
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
+
+    @field_validator("pull_requests")
+    @classmethod
+    def _urls(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else clean_urls(value)
 
 
 class TaskMove(BaseModel):
@@ -195,6 +215,7 @@ class TaskOut(ORM):
     title: str
     description: str
     output: str
+    pull_requests: list[str]
     priority: str
     tags: list[str]
     position: float

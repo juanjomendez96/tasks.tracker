@@ -12,6 +12,7 @@ Personal agentic Kanban: projects → boards → columns → tasks, plus ideas a
 ## Data model
 - A **project** has several **boards**; a board has **columns** and **saved views** (filter tabs); tasks live in columns. `Task.project_id` is kept (denormalised) so project-wide search, fields and cross-board moves need no join.
 - Project-wide: custom **field definitions** (values in `Task.fields` JSONB, validated by `services/fields.py`), **tag colours** (`Tag`; tasks keep plain `text[]` tags), accent colour and priority colours (`Project.settings`).
+- Tasks also carry `output` (markdown result), `pull_requests` (list of http(s) URLs; `add_pull_request` appends, `update_task` replaces) and typed **links** (`TaskLink`, `services/links.py`). A relationship is stored once as `source -> target` with a canonical type; the API speaks in perspective kinds (`blocked_by`, `caused_by`, ...) that map to it. Links stay within one project, never to the task itself, and `relates_to` is symmetric (one row per pair). `Task.link_count` / `Task.blocked` are transient attributes set by `links.annotate()` for board and task responses.
 - **Ideas** always belong to a project and are promoted onto a board (one task, or several via `titles`); `Task.idea_id` links back. Never reintroduce `promoted_task_id`.
 - Board APIs address boards by slug or id; omitted board means the project's first board.
 

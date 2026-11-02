@@ -24,6 +24,19 @@ async def get_task_annotated(db: AsyncSession, task_id: int) -> Task:
     return task
 
 
+async def add_pull_request(db: AsyncSession, task_id: int, url: str, actor: str = "user") -> Task:
+    """Append a pull request link to a task (no-op if it is already there)."""
+    task = await get_task(db, task_id)
+    (clean,) = schemas.clean_urls([url])
+    if clean not in task.pull_requests:
+        task.pull_requests = [*task.pull_requests, clean]
+        events.record(db, "task", task.id, "pull_request_added", actor, {"url": clean})
+        await db.commit()
+        events.publish("task.updated", {"id": task.id, "project_id": task.project_id})
+    await links.annotate(db, [task])
+    return task
+
+
 async def _end_position(db: AsyncSession, column_id: int) -> float:
     last = await db.scalar(select(func.max(Task.position)).where(Task.column_id == column_id))
     return (last or 0) + STEP
@@ -70,6 +83,7 @@ async def create_task(db: AsyncSession, data: schemas.TaskCreate, actor: str = "
         title=data.title,
         description=data.description,
         output=data.output,
+        pull_requests=data.pull_requests,
         priority=data.priority.value,
         tags=data.tags,
         due_date=data.due_date,

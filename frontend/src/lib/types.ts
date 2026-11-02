@@ -55,6 +55,8 @@ export interface Task {
   column_id: number;
   title: string;
   description: string;
+  output: string;
+  pull_requests: string[];
   priority: Priority;
   tags: string[];
   position: number;
@@ -62,8 +64,38 @@ export interface Task {
   source: Source;
   fields: Record<string, FieldValue>;
   idea_id: number | null;
+  link_count: number;
+  blocked: boolean; // an unfinished task blocks this one
   created_at: string;
   updated_at: string;
+}
+
+/** A link as seen from one task; the server stores each relationship once. */
+export type LinkKind =
+  | "relates_to"
+  | "blocks"
+  | "blocked_by"
+  | "causes"
+  | "caused_by"
+  | "duplicates"
+  | "duplicated_by"
+  | "follows_up"
+  | "followed_up_by";
+
+export interface TaskRef {
+  id: number;
+  title: string;
+  column_name: string;
+  board_name: string;
+  board_slug: string;
+  is_done: boolean;
+}
+
+export interface TaskLink {
+  id: number;
+  kind: LinkKind;
+  label: string; // e.g. "is blocked by"
+  other: TaskRef;
 }
 
 export interface Column {

@@ -280,6 +280,7 @@ async def create_task(
     title: str,
     description: str = "",
     output: str = "",
+    pull_requests: list[str] | None = None,
     board: str | None = None,
     column: str | None = None,
     priority: Priority = Priority.medium,
@@ -304,6 +305,7 @@ async def create_task(
                 title=title,
                 description=description,
                 output=output,
+                pull_requests=pull_requests or [],
                 priority=priority,
                 tags=tags or [],
                 fields=fields or {},
@@ -320,11 +322,12 @@ async def update_task(
     title: str | None = None,
     description: str | None = None,
     output: str | None = None,
+    pull_requests: list[str] | None = None,
     priority: Priority | None = None,
     tags: list[str] | None = None,
     fields: dict | None = None,
 ) -> dict:
-    """Update a task. Only values you pass change; tags replaces the list.
+    """Update a task. Only values you pass change; tags and pull_requests replace the list.
 
     Write the result of the work into `output` (markdown) when finishing a task.
 
@@ -335,6 +338,7 @@ async def update_task(
             title=title,
             description=description,
             output=output,
+            pull_requests=pull_requests,
             priority=priority,
             tags=tags,
             fields=fields,
@@ -355,6 +359,16 @@ async def get_task(task_id: int) -> dict:
         task = await tasks.get_task_annotated(db, task_id)
         found = await links.list_links(db, task_id)
         return {**_task(task), "links": [link.model_dump(mode="json") for link in found]}
+
+
+@tool
+async def add_pull_request(task_id: int, url: str) -> dict:
+    """Attach a pull request link to a task without touching the ones already there.
+
+    Call this when you open a PR for a task, so the board shows where the work is under review.
+    """
+    async with SessionLocal() as db:
+        return _task(await tasks.add_pull_request(db, task_id, url, ACTOR))
 
 
 @tool

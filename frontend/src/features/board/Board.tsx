@@ -9,13 +9,13 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Bookmark, Pencil, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
 import { useBoardView, useInvalidating, useMoveTask } from "@/lib/queries";
-import type { Filters, Task } from "@/lib/types";
+import type { Filters, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BoardContext } from "./context";
 import { FilterBar } from "./FilterBar";
@@ -41,6 +41,8 @@ export function Board() {
   const deleteView = useInvalidating((id: number) => api.deleteView(id), ["board"]);
   const [active, setActive] = useState<Task | null>(null);
   const [open, setOpen] = useState<Task | null>(null);
+  const navigate = useNavigate();
+  const wantedTask = Number(params.get("task")) || null;
   // A small drag distance keeps clicks (open dialog) distinct from drags.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -54,12 +56,30 @@ export function Board() {
   );
   const tagColors = useMemo(() => Object.fromEntries((view?.tags ?? []).map((t) => [t.name, t.color])), [view?.tags]);
 
+  // ?task=ID (set when following a link to a task on another board) opens that task once.
+  useEffect(() => {
+    if (!wantedTask || !view) return;
+    const found = view.columns.flatMap((c) => c.tasks).find((t) => t.id === wantedTask);
+    if (found) setOpen(found);
+    const next = new URLSearchParams(params);
+    next.delete("task");
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedTask, view?.board.id]);
+
   if (isLoading) return <p className="p-8 text-ink-soft">Loading board…</p>;
   if (error || !view) return <p className="p-8 text-prio-urgent">Couldn't load this board: {String(error)}</p>;
 
   const setFilters = (next: Filters) => setParams(filtersToParams(next), { replace: true });
   const activeView = view.views.find((v) => filterKey(v.filters) === filterKey(filters));
   const dialogTask = open ? (view.columns.flatMap((c) => c.tasks).find((t) => t.id === open.id) ?? open) : null;
+
+  /** Follow a link: stay on this board when the task is here, otherwise go to its board. */
+  const openLinked = (other: TaskRef) => {
+    const local = view.columns.flatMap((c) => c.tasks).find((t) => t.id === other.id);
+    if (local) setOpen(local);
+    else navigate(`/p/${view.project.slug}/b/${other.board_slug}?task=${other.id}`);
+  };
 
   const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current?.task ?? null);
 
@@ -151,7 +171,7 @@ export function Board() {
           </div>
           <DragOverlay>{active && <CardBody task={active} dragging />}</DragOverlay>
         </DndContext>
-        <TaskDialog task={dialogTask} view={view} onClose={() => setOpen(null)} />
+        <TaskDialog task={dialogTask} view={view} onClose={() => setOpen(null)} onOpenTask={openLinked} />
       </div>
     </BoardContext.Provider>
   );

@@ -18,6 +18,9 @@ import type {
   SessionDetail,
   TagInfo,
   Task,
+  TaskLink,
+  TaskRef,
+  LinkKind,
 } from "./types";
 
 export const TOKEN = import.meta.env.VITE_TRACKER_TOKEN ?? "change-me";
@@ -120,13 +123,24 @@ export const api = {
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
-    data: Partial<Pick<Task, "title" | "description" | "priority" | "tags" | "due_date">> & {
+    data: Partial<
+      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date">
+    > & {
       fields?: Record<string, FieldValue | null>;
     },
   ) => request<Task>(`/tasks/${id}`, send("PATCH", data)),
   moveTask: (id: number, data: { column_id: number; after_id?: number; before_id?: number }) =>
     request<Task>(`/tasks/${id}/move`, send("POST", data)),
   deleteTask: (id: number) => request<void>(`/tasks/${id}`, send("DELETE")),
+  task: (id: number) => request<Task>(`/tasks/${id}`),
+
+  // links between tasks
+  taskLinks: (id: number) => request<TaskLink[]>(`/tasks/${id}/links`),
+  addLink: (id: number, data: { other_id: number; kind: LinkKind }) =>
+    request<TaskLink>(`/tasks/${id}/links`, send("POST", data)),
+  removeLink: (linkId: number) => request<void>(`/links/${linkId}`, send("DELETE")),
+  taskRefs: (projectId: number, q: string, exclude: number) =>
+    request<TaskRef[]>(`/projects/${projectId}/task-refs${qs({ q, exclude })}`),
 
   // ideas
   ideas: (p: { project?: number; status?: string; tag?: string; sort?: IdeaSort } = {}) =>

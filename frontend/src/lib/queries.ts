@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { BoardView, IdeaSort } from "./types";
 
@@ -20,6 +20,16 @@ export const useSession = (id: number | null) =>
     queryKey: ["session", id],
     queryFn: () => api.session(id as number),
     enabled: id !== null,
+  });
+
+export const useTaskLinks = (id: number) =>
+  useQuery({ queryKey: ["links", id], queryFn: () => api.taskLinks(id) });
+/** Tasks of a project matching a title fragment, for the link picker. */
+export const useTaskRefs = (projectId: number, q: string, exclude: number) =>
+  useQuery({
+    queryKey: ["taskrefs", projectId, q, exclude],
+    queryFn: () => api.taskRefs(projectId, q, exclude),
+    placeholderData: keepPreviousData,
   });
 
 /** Move with an optimistic cache update so the card lands instantly; the server result wins. */

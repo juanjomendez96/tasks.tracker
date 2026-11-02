@@ -206,6 +206,8 @@ class Task(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
     output: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # URLs of the pull requests that implement the task (any host), oldest first
+    pull_requests: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     priority: Mapped[str] = mapped_column(String(10), default=Priority.medium.value)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     position: Mapped[float] = mapped_column(Float)

@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarDays, Check, Sparkles } from "lucide-react";
+import { Ban, CalendarDays, Check, FileText, GitPullRequest, Link2, Sparkles } from "lucide-react";
 import type { FieldDef, FieldValue, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useBoardContext } from "./context";
@@ -46,7 +46,14 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
   const { fields, tagColors } = useBoardContext();
   const shown = fields.filter((f) => f.show_on_card && task.fields[f.key] !== undefined);
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
-  const hasMeta = task.tags.length > 0 || shown.length > 0 || task.due_date;
+  const hasMeta =
+    task.tags.length > 0 ||
+    shown.length > 0 ||
+    task.due_date ||
+    task.blocked ||
+    task.link_count > 0 ||
+    task.pull_requests.length > 0 ||
+    task.output.trim().length > 0;
   return (
     <div
       className={cn(
@@ -70,6 +77,14 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
       </div>
       {hasMeta && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-4">
+          {task.blocked && (
+            <span
+              title="Blocked by a task that is not done yet"
+              className="inline-flex items-center gap-1 rounded-full bg-prio-urgent/15 px-1.5 text-[11px] font-semibold text-prio-urgent"
+            >
+              <Ban size={10} /> Blocked
+            </span>
+          )}
           {task.due_date && (
             <span
               className={cn(
@@ -86,6 +101,21 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
           {shown.map((def) => (
             <FieldChip key={def.key} def={def} value={task.fields[def.key]} />
           ))}
+          {task.pull_requests.length > 0 && (
+            <span title={`${task.pull_requests.length} pull request(s)`} className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft">
+              <GitPullRequest size={11} /> {task.pull_requests.length}
+            </span>
+          )}
+          {task.link_count > 0 && (
+            <span title={`Linked to ${task.link_count} task(s)`} className="inline-flex items-center gap-0.5 text-[11px] text-ink-soft">
+              <Link2 size={11} /> {task.link_count}
+            </span>
+          )}
+          {task.output.trim().length > 0 && (
+            <span title="Has output" className="inline-flex items-center text-ink-soft">
+              <FileText size={11} aria-label="Has output" />
+            </span>
+          )}
         </div>
       )}
     </div>

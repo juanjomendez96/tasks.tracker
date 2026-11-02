@@ -4,7 +4,8 @@ import { TOKEN } from "./api";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
-  task: ["board", "idea", "sessions"],
+  task: ["board", "idea", "sessions", "links", "taskrefs"],
+  link: ["board", "links"],
   column: ["board"],
   board: ["board", "boards", "idea"],
   field: ["board"],
@@ -20,6 +21,7 @@ const EVENTS = [
   "board.created", "board.updated", "board.deleted",
   "field.created", "field.updated", "field.deleted",
   "tag.updated", "view.created", "view.updated", "view.deleted",
+  "link.created", "link.deleted",
   "project.created", "project.updated", "project.deleted",
   "idea.created", "idea.updated", "idea.deleted",
   "session.updated",
