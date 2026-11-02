@@ -31,6 +31,7 @@ The role each group of tools needs:
 | Project structure | `update_project`, `create_board`, `add_column`, `update_column`, `define_field`, `set_tag_color` | Project admin. |
 | Projects | `create_project` | Application admin. |
 | Claude sessions | `start_session`, `log_session_note`, `link_task_to_session`, `end_session` | Not an application auditor. `start_session` for a project also needs editor on that project. |
+| Analytics | `get_kpis` | Project admin. |
 
 A project the person cannot see is reported as not found. A tool that the role does not allow fails with
 the message the REST API gives for the same request.
@@ -101,6 +102,16 @@ Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplic
 | `promote_idea` | `idea_id` (int), `board` (str), `column` (str), `titles` (list of str) | Turn an idea into tasks on a board of its project; returns the created tasks. Without `titles` the idea becomes one task carrying its problem, outcome and notes. With `titles` it is split into one task per title. `board` defaults to the first board, `column` to its first. |
 
 Idea statuses: `new`, `exploring`, `promoted`, `discarded`.
+
+## Analytics
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `get_kpis` | `project` (str), `board` (str, omitted means all boards), `days` (int, `30`; `7`, `30` or `90` only), `tag` (str), `tz` (str, IANA time zone, `UTC`) | The project's Analytics numbers: throughput, created vs completed, lead and cycle time, work in progress, blocked, overdue and oldest open tasks, Claude's share and the ideas funnel. It returns the same numbers as the Analytics page for the same filters. Project admins only. Read-only: it changes no row and writes no history. |
+
+`get_kpis` differs from the other tools: when `board` is left out, it counts all boards, not the first one.
+A bad `days` or `tz`, an unknown project or board, and a caller who is not a project admin all get a tool
+error that names the problem.
 
 ## Claude sessions
 

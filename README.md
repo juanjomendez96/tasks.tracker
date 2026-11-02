@@ -99,6 +99,7 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
   `add_pull_request`, `link_tasks`, `unlink_tasks`, `add_comment` (`create_task` takes `parent` to make a subtask)
 - Ideas: `add_idea`, `update_idea`, `list_ideas`, `promote_idea` (onto a board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`
+- Analytics (project admins only): `get_kpis`
 
 `board` arguments default to the project's first board. Deleting projects, boards, columns and fields is
 only possible in the UI.
@@ -200,6 +201,23 @@ URL.
 
 Claude registers its sessions with `start_session`, logs progress with `log_session_note`, links the
 tasks it worked on with `link_task_to_session`, and closes the session with `end_session`.
+
+### Analytics
+
+Each project has an **Analytics** tab. Only project admins see it, and the API refuses everyone else.
+It shows how the project's work flows:
+
+- Throughput and created vs completed, per week
+- Lead time and cycle time, as median and 85th percentile in days
+- Work in progress per column, with its WIP limit marked
+- Blocked tasks, overdue tasks and the oldest open tasks
+- Claude's share of the work
+- The ideas funnel
+
+The filters are the period (7, 30 or 90 days), the board and the tag. They live in the URL, so a filtered
+page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
+it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
+The numbers refresh when the page opens or a filter changes. They do not update live.
 
 ### Customisation
 
