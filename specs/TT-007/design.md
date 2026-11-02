@@ -280,16 +280,15 @@ New third-party components. Versions are pinned exactly in `backend/pyproject.to
 
 Test-only: `pyotp` in the backend test dependencies. Node: no new package (`node:crypto`).
 
-## ADRs needed (titles only; numbers assigned when written)
-1. Authentication architecture: session cookies for the UI, personal bearer tokens for REST and MCP, no shared token.
-2. Authorization model: application roles and project and board memberships, enforced in services with a principal.
-3. Audit trail: acting user on every change, security events in the activity log, append-only by trigger.
-4. New library: argon2-cffi for password hashing.
-5. New library: pyotp for TOTP codes.
-6. New library: segno for server-side QR codes.
-7. New library: cryptography for encrypting TOTP secrets at rest (with `TRACKER_SECRET_KEY`).
-
-Each ADR is written as `Proposed` at G3 and set to `Accepted` when G3 is approved, as the SDD rules require.
+## ADRs
+Written as `Proposed` (numbers from `docs/adr/`). Each is set to `Accepted` when G3 is approved, as the SDD rules require.
+1. Authentication architecture: session cookies for the UI, personal bearer tokens for REST and MCP, no shared token. Written as [ADR-0003](../../docs/adr/0003-authenticate-with-sessions-and-personal-tokens.md).
+2. Authorization model: application roles and project and board memberships, enforced in services with a principal. Written as [ADR-0004](../../docs/adr/0004-authorize-with-two-role-levels.md).
+3. Audit trail: acting user on every change, security events in the activity log, append-only by trigger. Not yet written; it is not in this documentation pass.
+4. New library: argon2-cffi for password hashing. Written as [ADR-0005](../../docs/adr/0005-adopt-argon2-pyotp-segno-and-cryptography.md), with items 5 to 7.
+5. New library: pyotp for TOTP codes. Written as [ADR-0005](../../docs/adr/0005-adopt-argon2-pyotp-segno-and-cryptography.md).
+6. New library: segno for server-side QR codes. Written as [ADR-0005](../../docs/adr/0005-adopt-argon2-pyotp-segno-and-cryptography.md).
+7. New library: cryptography for encrypting TOTP secrets at rest (with `TRACKER_SECRET_KEY`). Written as [ADR-0005](../../docs/adr/0005-adopt-argon2-pyotp-segno-and-cryptography.md).
 
 ## Task order and slices
 See `tasks.md`. The order keeps the app working at each step: accounts and sessions first (no route change yet), then MFA, roles, memberships and checks, then tokens and removal of the shared token, then the audit trail.

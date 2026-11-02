@@ -31,6 +31,15 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - **Ideas** always belong to a project and are promoted onto a board (one task, or several via `titles`); `Task.idea_id` links back. Never reintroduce `promoted_task_id`.
 - Board APIs address boards by slug or id; omitted board means the project's first board.
 
+## Accounts, roles and auth
+- Every caller is a principal (user, application role, channel `ui`/`api`/`claude`). Browsers use the `tt_session` cookie with `X-CSRF-Token` on writes; scripts and Claude use a personal token as bearer. There is no shared token.
+- Access is decided only in services, via `permissions.authorize` and `permissions.visible_clause`; routers, MCP tools and the UI never decide. A project the person cannot see is a 404, not a 403.
+- Every `/api` route depends on `Depends(current_principal)` except the sign-in steps; a test lists the routes. New events: `events.record(db, ..., principal, payload)` and `events.publish(event, data, project_id)`, so the stream can filter per subscriber.
+- Security events go through `audit.security_event` with ids and action names only: never a password, code, token or secret.
+- `activity_log` is append-only, enforced by a trigger. Users are disabled, never deleted.
+- Backend test fixtures: `client` (signed-in admin), `make_user`, `as_user`, `give_totp`, `frozen_clock`. MCP tests call tools through `mcp_helpers.call`.
+- e2e global setup signs in as an admin from `E2E_ADMIN_*` (or `TRACKER_ADMIN_*` in `.env`), creates a per-run account and personal token, and teardown disables the account.
+
 ## Releases
 - Versioning is automatic: PR titles are Conventional Commits (`fix:` patch, `feat:` minor, `feat!:` major; `docs:`, `chore:`, `ci:`, `test:`, `refactor:` do not release) and PRs are squash-merged, so the title decides the bump. Do not use `feat:` in a commit unless a minor release is intended.
 - Never edit `CHANGELOG.md` or the `version` in `backend/pyproject.toml` / `frontend/package.json` by hand; `.github/workflows/release.yml` does it via `scripts/set_version.py`. Mimics the setup in `/Users/juanjomendez/code/claude.skills`.
@@ -43,14 +52,15 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - The `e2e` job in `ci.yml` does the same on every same-repo PR, so the PR comment stays current with each push.
 
 ## Commands
-- `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`)
+- `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`, with a generated `TRACKER_SECRET_KEY` and admin password, printed once)
+- `make admin-qr`: prints the QR code for `TRACKER_ADMIN_TOTP_SECRET`
 - `make migrate`, `make test`, `make fmt`, `make shell-db`
 - New migration: `docker compose run --rm --no-deps -v "$PWD/backend/alembic:/app/alembic" api alembic revision --autogenerate -m "msg"`
 
 ## Conventions
 - api and db are only ever published on 127.0.0.1; only the UI port follows `BIND_ADDRESS` (opt-in LAN access).
 - Business logic lives in `app/services/*`. Routers (`app/api`) and MCP tools (`app/mcp_server.py`) are thin wrappers that call services. Never put logic in routers.
-- Services take an `AsyncSession`, commit, write an `ActivityLog` row and publish an SSE event.
+- Services take an `AsyncSession` and the principal as the second argument, check the role, commit, write an `ActivityLog` row and publish an SSE event.
 - Deleting a board or column never drops tasks silently: services raise `Invalid` unless `move_to` is given (boards also accept an explicit `delete_tasks=true`, never combined with `move_to`). Keep it that way, and keep destructive structure changes (delete board/column/field) out of MCP.
 - Custom field values are validated against the project's definitions; unknown keys are an error (typos must not vanish). On task update, `fields` merges and a null value clears a key.
 - Frontend filtering is client-side (`lib/filters.ts`, pure `matches`), state lives in URL search params so a filtered board is linkable; saved views store the same `Filters` object.
