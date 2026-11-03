@@ -3,8 +3,10 @@ import {
   DragOverlay,
   PointerSensor,
   closestCorners,
+  pointerWithin,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -20,8 +22,15 @@ import { cn } from "@/lib/utils";
 import { BoardContext } from "./context";
 import { FilterBar } from "./FilterBar";
 import { Lane } from "./Lane";
+import { useCollapsedColumns } from "./collapsed";
 import { CardBody } from "./TaskCard";
 import { TaskDialog } from "./TaskDialog";
+
+/** A collapsed column is a narrow strip: a drop counts for it whenever the pointer is inside it. */
+const collision: CollisionDetection = (args) => {
+  const strip = pointerWithin(args).filter((hit) => hit.data?.droppableContainer.data.current?.collapsed);
+  return strip.length ? strip : closestCorners(args);
+};
 
 const viewTab = (on: boolean) =>
   cn(
@@ -45,6 +54,7 @@ export function Board() {
   const wantedTask = Number(params.get("task")) || null;
   // A small drag distance keeps clicks (open dialog) distinct from drags.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const collapsed = useCollapsedColumns(view?.board.id ?? 0);
 
   const visible = useMemo(
     () =>
@@ -154,7 +164,7 @@ export function Board() {
         </div>
         <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} />
 
-        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
           <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-6 pb-6">
             {visible.map((column, i) => (
               <Lane
@@ -162,6 +172,8 @@ export function Board() {
                 column={column}
                 total={view.columns[i].tasks.length}
                 boardSlug={view.board.slug}
+                collapsed={collapsed.isCollapsed(column.id)}
+                onToggle={() => collapsed.toggle(column.id)}
                 onOpen={setOpen}
                 onAdd={(column_id, title) =>
                   create.mutate({ project_id: view.project.id, board_id: view.board.id, column_id, title })
