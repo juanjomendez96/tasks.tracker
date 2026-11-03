@@ -157,7 +157,7 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
 
 test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
   // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14 and TEST-TT-018-11 extend it
-  // to the Dates and Flow tabs.
+  // to the Dates and Flow tabs; TEST-TT-020-07 to 10 boards and the board table.
   test.setTimeout(240_000);
   const big = await seedProject("analytics big");
   try {
@@ -182,6 +182,9 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     await run([...byTask.values()], async (list) => {
       for (const m of list) await big.api.post(`/api/tasks/${m.id}/move`, { data: { column_id: m.column_id } });
     });
+
+    // TEST-TT-020-07: ten boards, so the board table has ten rows to build.
+    for (let n = 2; n <= 10; n++) await big.api.post(`/api/projects/${big.project.id}/boards`, { data: { name: `Board ${n}` } });
 
     // The server alone, so a slow run shows whether the API or the page is to blame.
     const apiStarted = Date.now();
@@ -210,6 +213,11 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const took = Date.now() - started;
     console.log(`analytics tiles after ${took} ms`);
     expect(took).toBeLessThan(1000);
+    // TEST-TT-020-07 verifies REQ-TT-020-07: the board table of ten boards within the same second.
+    await page.waitForFunction(() => document.querySelectorAll('table[aria-label="Boards"] tbody tr').length === 10);
+    const tableTook = Date.now() - started;
+    console.log(`analytics board table after ${tableTook} ms`);
+    expect(tableTook).toBeLessThan(1000);
     await evidence(page, "analytics-big-project");
 
     // TEST-TT-017-14 verifies REQ-TT-017-14: the Dates tab within a second too.
