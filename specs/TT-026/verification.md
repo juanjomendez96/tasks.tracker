@@ -24,4 +24,4 @@ Self-review against the requirements by the building agent (no separate reviewer
 - Evidence screenshots looked at: `last-admin-warning`, `access-every-project`, `new-project-no-admin`.
 
 ## Release review (G4)
-Pending maintainer approval.
+Approved by the maintainer on 2026-11-03 ("approve it").
