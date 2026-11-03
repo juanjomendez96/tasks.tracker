@@ -162,6 +162,11 @@ gear icon (**Project settings**) to change it:
 - **Tag colours** and **priority colours**, and the project's **accent colour**.
 - **Key**: the prefix of the project's task keys (see below).
 
+On a board, the « button in a column header collapses that column to a narrow strip that keeps its name,
+task count, done tick and WIP warning; » expands it again. You can still drop a card on a collapsed
+column. Collapsing is your own view: it is remembered per board in your browser, and nobody else's board
+changes.
+
 ### Task keys
 
 Each task has a key such as `TT-001`. It is the project's key plus a number that counts per project,

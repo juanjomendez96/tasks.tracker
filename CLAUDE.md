@@ -32,6 +32,7 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - **Roadmap** (`services/roadmap.py`, read only) and **milestones** (`services/milestones.py`, per project, a task has at most one, deleted milestones keep their tasks). `Task.start_date` and `Task.milestone` follow the click-to-edit pattern in the dialog; the roadmap and milestone changes are project-admin only.
 - **Canvas** (`services/canvas.py`): one per project, notes and groups, every member reads it, admins and editors change it, reviewers comment. A group move shifts its notes on the server in one transaction; last move wins. Notes are dragged with pointer events, no extra library. A note's toolbar and resize handle are mounted only while it is hovered, focused or selected (each note is focusable, so Tab reaches them): keep per-note markup small, a canvas holds hundreds.
 - Board APIs address boards by slug or id; omitted board means the project's first board.
+- Collapsed columns (`features/board/collapsed.ts`) are a per-person view preference in `localStorage` (`tt.collapsed.<boardId>`), never on the server or in the URL; every storage access is guarded. A collapsed lane keeps its droppable, and the board's collision rule prefers a collapsed strip under the pointer (`collision` in `Board.tsx`).
 
 ## Accounts, roles and auth
 - Every caller is a principal (user, application role, channel `ui`/`api`/`claude`). Browsers use the `tt_session` cookie with `X-CSRF-Token` on writes; scripts and Claude use a personal token as bearer. There is no shared token.
