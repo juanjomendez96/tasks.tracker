@@ -1,23 +1,58 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useAllBoards, useProjects, useTags } from "@/lib/queries";
-import type { DrillQuery, KpiFilters } from "@/lib/types";
+import { useSetSearchParam } from "@/lib/searchParams";
+import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
 import { ExportMenu, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
-import { useState } from "react";
-import { useSetSearchParam } from "@/lib/searchParams";
 
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
 
-const PERIODS = [7, 30, 90] as const;
+type Pick = DrillQuery & { label: string };
+/** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
+export interface TabProps {
+  kpis: Kpis;
+  onPick: (pick: Pick) => void;
+  drill: ReactNode;
+}
+
+/** The tabs of the page, in order. A new tab is one entry here; its id is the `tab=` value. */
+const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    render: ({ kpis, onPick, drill }) => (
+      <>
+        <KpiTiles kpis={kpis} onPick={onPick} />
+        {drill}
+        <Suspense fallback={<p className="text-ink-soft">Loading charts…</p>}>
+          <Charts kpis={kpis} onPick={onPick} />
+        </Suspense>
+      </>
+    ),
+  },
+  {
+    id: "dates",
+    label: "Dates",
+    render: ({ kpis, onPick, drill }) => (
+      <>
+        <DatesTab kpis={kpis} onPick={onPick} />
+        {drill}
+      </>
+    ),
+  },
+];
+
+const PERIODS = [7, 30, 90, 180, 365] as const;
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
 
-/** /p/:slug/analytics, for project admins. All state is in the URL: period, board and tag. */
+/** /p/:slug/analytics, for project admins. All state is in the URL: tab, period, board and tag. */
 export function AnalyticsPage() {
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
@@ -28,7 +63,8 @@ export function AnalyticsPage() {
   const boards = allBoards.filter((b) => b.project_id === project?.id);
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
-  const [pick, setPick] = useState<(DrillQuery & { label: string }) | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
 
   const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
   const filters: KpiFilters = { period, board: params.get("board") ?? undefined, tag: params.get("tag") ?? undefined };
@@ -85,15 +121,34 @@ export function AnalyticsPage() {
         <ExportMenu project={slug} filters={filters} items={OVERVIEW_EXPORTS} />
       </div>
 
+      <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            id={`analytics-tab-${t.id}`}
+            aria-selected={t.id === tab.id}
+            aria-controls={`analytics-panel-${t.id}`}
+            onClick={() => set("tab", t.id === TABS[0].id ? "" : t.id)}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-1.5 text-sm",
+              t.id === tab.id ? "border-accent font-semibold text-ink" : "border-transparent text-ink-soft hover:text-ink",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {error && <p className="text-prio-urgent">Couldn't load the numbers: {String(error.message)}</p>}
       {!kpis && !error && <p className="text-ink-soft">Loading…</p>}
       {kpis && (
-        <div className="flex flex-col gap-4">
-          <KpiTiles kpis={kpis} onPick={setPick} />
-          <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />
-          <Suspense fallback={<p className="text-ink-soft">Loading charts…</p>}>
-            <Charts kpis={kpis} onPick={setPick} />
-          </Suspense>
+        <div role="tabpanel" id={`analytics-panel-${tab.id}`} aria-labelledby={`analytics-tab-${tab.id}`} className="flex flex-col gap-4">
+          {tab.render({
+            kpis,
+            onPick: setPick,
+            drill: <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />,
+          })}
         </div>
       )}
     </div>

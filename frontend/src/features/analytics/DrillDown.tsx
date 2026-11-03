@@ -40,7 +40,7 @@ export function DrillDown({
   pick: (DrillQuery & { label: string }) | null;
   onClose: () => void;
 }) {
-  const query = pick && { kpi: pick.kpi, week: pick.week, column: pick.column, actor: pick.actor };
+  const query = pick && (({ label: _, ...q }) => q)(pick);
   const { data: rows, isLoading, error } = useDrill(project, filters, query);
   const [open, setOpen] = useState<DrillRow | null>(null);
   if (!pick) return null;
@@ -68,6 +68,7 @@ export function DrillDown({
                 <span className="w-20 shrink-0 font-mono text-xs text-ink-soft">{row.key}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft sm:inline">{row.board_name}</span>
+                {row.days !== null && <span className="shrink-0 text-xs font-medium text-ink-soft">{row.days > 0 ? `+${row.days}` : row.days} d</span>}
                 <span className="shrink-0 text-xs text-ink-soft">{row.column_name}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft md:inline">{when(row.at)}</span>
               </button>

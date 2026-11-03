@@ -155,7 +155,7 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
 });
 
 test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
-  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser.
+  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14 extends it to the Dates tab.
   test.setTimeout(240_000);
   const big = await seedProject("analytics big");
   try {
@@ -209,6 +209,18 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     console.log(`analytics tiles after ${took} ms`);
     expect(took).toBeLessThan(1000);
     await evidence(page, "analytics-big-project");
+
+    // TEST-TT-017-14 verifies REQ-TT-017-14: the Dates tab within a second too.
+    const datesStarted = Date.now();
+    await page.getByRole("tab", { name: "Dates" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "No due date" && /^\d+$/.test(s.textContent ?? ""),
+      ),
+    );
+    const datesTook = Date.now() - datesStarted;
+    console.log(`analytics dates tab after ${datesTook} ms`);
+    expect(datesTook).toBeLessThan(1000);
   } finally {
     await big.cleanup();
   }
