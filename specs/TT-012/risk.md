@@ -36,8 +36,8 @@ probability low / medium._
 - **Sequence of events:** One click removes access without warning.
 - **Harm:** Lost work time; access must be granted again by hand.
 - **Severity:** minor  **Probability:** medium  **Risk before mitigation:** acceptable
-- **Control:** REQ-TT-012-08, REQ-TT-012-05
-- **Residual risk:** acceptable. Restore brings the account back; project access must be granted again (memberships are not remembered, by D1).
+- **Control:** REQ-TT-012-08, REQ-TT-012-15, REQ-TT-012-05
+- **Residual risk:** acceptable. Removal is a second, deliberate step after Disable; Disable alone is fully reversible. After a removal, enabling brings the account back and project access is granted again by hand.
 
 ### RISK-TT-012-05: Project admins see every username
 - **Category:** privacy (GDPR)

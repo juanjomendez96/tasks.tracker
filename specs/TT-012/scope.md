@@ -14,10 +14,10 @@ N/A (feature).
 ## Decisions
 | # | Question | Decision |
 |---|---|---|
-| D1 | What "remove from the application" means | **Option (a), chosen by the maintainer on 2026-11-03.** Removing a user disables the account, deletes all their project and board memberships, ends their sessions and pending sign-ins, and revokes their personal tokens. The account row stays, so the history keeps the name and `activity_log` stays append-only. No real delete. |
-| D2 | Disable and Remove both in the UI? | Proposed: **Remove replaces Disable** in the UI; a removed account can be **Restored** (enabled again, with no project access until granted). The `PATCH /users/{id}` `disabled` flag stays in the API (tests and scripts use it). To confirm at G1. |
-| D3 | Removing yourself | Proposed: refused. An admin cannot remove their own account (they would sign themselves out mid-action). To confirm at G1. |
-| D4 | A user who is the only admin of a project | Proposed: removal is refused, naming those projects, until another project admin is added. Nothing is changed. To confirm at G1. |
+| D1 | What "remove from the application" means | **Option (a), chosen by the maintainer on 2026-11-03.** A removed user is disabled, has no project or board memberships, no sessions or pending sign-ins, and no working personal tokens. The account row stays, so the history keeps the name and `activity_log` stays append-only. No real delete. |
+| D2 | Disable and Remove both in the UI? | **Decided by the maintainer on 2026-11-03: keep both, in two steps.** **Disable** stays as it is (signs out, revokes tokens, keeps memberships; **Enable** gives everything back). **Remove** is offered only on a disabled account and takes away every project and board membership. Enabling a removed account brings it back with no project access. |
+| D3 | Removing yourself | **Decided by the maintainer on 2026-11-03: not allowed.** An admin can neither disable nor remove their own account. |
+| D4 | A user who is the only admin of a project | **Decided by the maintainer on 2026-11-03:** removal is refused, naming those projects, until another project admin is added. Nothing is changed. |
 
 ## In scope
 - **Remove from the application** (D1 to D4), with a confirmation that says what will happen.
@@ -25,7 +25,7 @@ N/A (feature).
   user's panel on the Users page.
 - **Users page redesign:**
   - search by username or display name;
-  - removed (disabled) accounts hidden by default, with a "Show removed" switch;
+  - removed accounts hidden by default, with a "Show removed" switch (disabled accounts stay visible, marked);
   - each row shows role, status and the projects the person is in (chips with their role);
   - a row opens one **user panel** (account, project access, remove) instead of several buttons per row.
 - **Project access:**

@@ -4,9 +4,9 @@ _Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012)
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | `users.remove_user` and `POST /users/{id}/remove`: disable, drop memberships, end sessions, revoke tokens, one event; refusals | REQ-TT-012-01, REQ-TT-012-02, REQ-TT-012-03, REQ-TT-012-04 | TEST-TT-012-01, TEST-TT-012-02, TEST-TT-012-03, TEST-TT-012-04 | todo |
-| 2 | Restore through `PATCH disabled=false` comes back with no projects | REQ-TT-012-05 | TEST-TT-012-05 | todo |
-| 3 | `UserOut.projects` | REQ-TT-012-06 | TEST-TT-012-06 | todo |
+| 1 | `users.remove_user` and `POST /users/{id}/remove` on disabled accounts: drop memberships, end sessions, revoke tokens, one event; refusals (enabled, self, sole project admin); self-disable refused | REQ-TT-012-01, REQ-TT-012-02, REQ-TT-012-03, REQ-TT-012-04, REQ-TT-012-15 | TEST-TT-012-01, TEST-TT-012-02, TEST-TT-012-03, TEST-TT-012-04, TEST-TT-012-15 | todo |
+| 2 | Enabling a removed user brings them back with no projects | REQ-TT-012-05 | TEST-TT-012-05 | todo |
+| 3 | `UserOut.projects` and `UserOut.removed` | REQ-TT-012-06 | TEST-TT-012-06 | todo |
 | 4 | `member_candidates` service and route | REQ-TT-012-07 | TEST-TT-012-07 | todo |
 | 5 | Users page: search, Show removed, project chips; rows open the user panel | REQ-TT-012-09, REQ-TT-012-10 | TEST-TT-012-09, TEST-TT-012-10 | todo |
 | 6 | User panel: projects, add to several, remove from project and from the application with confirmations, restore, last-admin hints | REQ-TT-012-08, REQ-TT-012-11, REQ-TT-012-14, REQ-TT-012-05 | TEST-TT-012-08, TEST-TT-012-11, TEST-TT-012-14 | todo |
@@ -19,9 +19,10 @@ _Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012)
 |---|---|---|
 | TEST-TT-012-01 | pytest | REQ-TT-012-01: memberships, board overrides, sessions, tokens gone; old cookie and token get 401; history keeps the name; non-admin 403 |
 | TEST-TT-012-02 | pytest | REQ-TT-012-02: only admin of a project → 422 naming it, nothing changed |
-| TEST-TT-012-03 | pytest | REQ-TT-012-03: self and last enabled admin → 422 |
+| TEST-TT-012-03 | pytest | REQ-TT-012-03: disable or remove yourself → 422; last enabled admin disable → 422 |
 | TEST-TT-012-04 | pytest | REQ-TT-012-04: one `user.removed` event with ids only |
-| TEST-TT-012-05 | pytest | REQ-TT-012-05: restore → enabled, no memberships |
+| TEST-TT-012-05 | pytest | REQ-TT-012-05: enable after remove → enabled, no memberships |
+| TEST-TT-012-15 | pytest | REQ-TT-012-15: remove on an enabled account → 422, nothing changed |
 | TEST-TT-012-06 | pytest | REQ-TT-012-06: projects with role, invisible projects left out |
 | TEST-TT-012-07 | pytest | REQ-TT-012-07: candidates exclude members and disabled; 404 non-member, 403 editor |
 | TEST-TT-012-08 | e2e | REQ-TT-012-08: cancel sends nothing; confirm text |
