@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import type { RoadmapFilters, Zoom } from "@/lib/types";
 
 export const ZOOMS: { value: Zoom; label: string }[] = [
+  { value: "day", label: "Days" },
   { value: "week", label: "Weeks" },
   { value: "month", label: "Months" },
   { value: "quarter", label: "Quarters" },

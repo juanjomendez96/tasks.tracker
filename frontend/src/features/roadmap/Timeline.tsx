@@ -4,7 +4,7 @@ import { Chart, type ChartInstance } from "@/features/analytics/Chart";
 import type { Roadmap, RoadmapBar, Zoom } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { optionFor, planFor, type Ghost, type Plan } from "./chartOption";
-import { EDGE, RAIL, ROW, chipRows, dayAt, dayOf, dragged, isoOf, shortDate, ticksFor, xOf, type DragMode } from "./model";
+import { EDGE, RAIL, ROW, chipRows, dayAt, dayOf, dragged, isoOf, pixelRatioFor, shortDate, ticksFor, xOf, type DragMode } from "./model";
 
 export interface Reschedule {
   bar: RoadmapBar;
@@ -132,6 +132,8 @@ export function Timeline({
   const stacks = Math.max(1, ...[...chipRow.values()].map((r) => r + 1));
   const headerH = HEADER_TOP + stacks * (CHIP_H + 2) + 4;
   const height = Math.max(rows.length, 1) * ROW;
+  // Very tall or very wide (Days over a long window) canvases are drawn at one pixel per CSS pixel.
+  const pixelRatio = rows.length > 150 ? 1 : pixelRatioFor(layout.width, height, window.devicePixelRatio || 1);
 
   const nothing = roadmap.lanes.every((l) => l.rows.length === 0);
   const dependencies = roadmap.dependencies;
@@ -160,6 +162,7 @@ export function Timeline({
               {labels.map((t) => (
                 <span
                   key={t.day}
+                  data-day-label={zoom === "day" ? t.day : undefined}
                   className="absolute top-1 pl-1.5 text-[11px] font-semibold whitespace-nowrap text-ink-soft"
                   style={{ left: xOf(layout, t.day) }}
                 >
@@ -252,6 +255,7 @@ export function Timeline({
               data-testid="timeline"
               data-px-per-day={layout.pxPerDay}
               data-start-day={layout.startDay}
+              data-pixel-ratio={pixelRatio}
               data-today={roadmap.today}
               data-bars={plan.bars.size}
               data-dependencies={dependencies.length}
@@ -276,7 +280,7 @@ export function Timeline({
                 }
               }}
             >
-              <Chart label="Roadmap timeline" build={build} onInit={attach} height={height} width={layout.width} lowRes={rows.length > 150} />
+              <Chart label="Roadmap timeline" build={build} onInit={attach} height={height} width={layout.width} lowRes={pixelRatio === 1} />
             </div>
           </div>
         </div>

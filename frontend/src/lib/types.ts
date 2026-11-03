@@ -614,7 +614,7 @@ export interface RoadmapFilters {
   tag?: string;
   months?: number;
 }
-export type Zoom = "week" | "month" | "quarter";
+export type Zoom = "day" | "week" | "month" | "quarter";
 
 // --- Canvas ---------------------------------------------------------------------
 export type NoteColor = "yellow" | "blue" | "green" | "pink" | "grey";

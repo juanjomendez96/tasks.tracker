@@ -6,7 +6,7 @@ export const RAIL = 232;
 export const BAR_H = 16;
 export const EDGE = 6;
 
-export const PX_PER_DAY: Record<Zoom, number> = { week: 16, month: 6, quarter: 2.4 };
+export const PX_PER_DAY: Record<Zoom, number> = { day: 40, week: 16, month: 6, quarter: 2.4 };
 
 const DAY_MS = 86_400_000;
 
@@ -17,6 +17,7 @@ export const dayOf = (iso: string) => {
 };
 export const isoOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const shortDate = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -29,7 +30,7 @@ export interface Tick {
   major: boolean;
 }
 
-/** Gridlines and header labels for a zoom level: weeks, months or quarters are the labelled ones. */
+/** Gridlines and header labels for a zoom level: days, weeks, months or quarters are the labelled ones. */
 export function ticksFor(zoom: Zoom, first: number, last: number): Tick[] {
   const ticks: Tick[] = [];
   for (let day = first; day <= last; day++) {
@@ -40,7 +41,10 @@ export function ticksFor(zoom: Zoom, first: number, last: number): Tick[] {
     const monthStart = dom === 1;
     const quarterStart = monthStart && month % 3 === 0;
     const year = date.getUTCFullYear();
-    if (zoom === "week") {
+    if (zoom === "day") {
+      const label = monthStart ? `1 ${MONTHS[month]}` : `${WEEKDAYS[date.getUTCDay()]} ${dom}`;
+      ticks.push({ day, label, major: monday || monthStart });
+    } else if (zoom === "week") {
       if (monday) ticks.push({ day, label: `${dom} ${MONTHS[month]}`, major: true });
       else ticks.push({ day, label: "", major: false });
     } else if (zoom === "month") {
@@ -76,6 +80,12 @@ export function layoutFor(roadmap: Roadmap, zoom: Zoom): Layout {
   const endDay = dayOf(roadmap.window.end) + 1;
   const pxPerDay = PX_PER_DAY[zoom];
   return { startDay, endDay, pxPerDay, width: Math.round((endDay - startDay) * pxPerDay) };
+}
+
+/** Browsers refuse a canvas wider than 32,767 px or larger than 2^28 px: draw at ratio 1 rather than blank. */
+export function pixelRatioFor(width: number, height: number, dpr: number): number {
+  const fits = width * dpr <= 32_767 && width * height * dpr * dpr <= 2 ** 28;
+  return fits ? dpr : 1;
 }
 
 export const xOf = (layout: Layout, day: number) => (day - layout.startDay) * layout.pxPerDay;
