@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.18](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.17...v0.0.18) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- export analytics as CSV and print to PDF (TT-022) ([`5413441`](https://github.com/juanjomendez96/tasks.tracker/commit/5413441609f636d24598ba51b898631cc1a54831)) ([#18](https://github.com/juanjomendez96/tasks.tracker/pull/18)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.17](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.16...v0.0.17) - 2026-11-03
 
 1 commit: 1 fix.
