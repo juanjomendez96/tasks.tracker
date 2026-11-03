@@ -6,6 +6,7 @@ import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
 import { useBoardView } from "@/lib/queries";
 import type { DrillQuery, DrillRow, KpiFilters, TaskRef } from "@/lib/types";
+import { exportUrl } from "./ExportMenu";
 import { useDrill } from "./useAnalytics";
 
 const when = (iso: string) =>
@@ -39,7 +40,7 @@ export function DrillDown({
   pick: (DrillQuery & { label: string }) | null;
   onClose: () => void;
 }) {
-  const query = pick && { kpi: pick.kpi, week: pick.week, column: pick.column, actor: pick.actor };
+  const query = pick && (({ label: _, ...q }) => q)(pick);
   const { data: rows, isLoading, error } = useDrill(project, filters, query);
   const [open, setOpen] = useState<DrillRow | null>(null);
   if (!pick) return null;
@@ -47,7 +48,12 @@ export function DrillDown({
     <section aria-label="Tasks behind this number" className="animate-fade-in rounded-card border border-line bg-surface p-4">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="flex-1 text-base font-semibold">{pick.label}</h3>
-        <Button variant="ghost" size="icon" aria-label="Close the list" onClick={onClose}>
+        {query && (
+          <a href={exportUrl(project, filters, query)} download className="text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline print:hidden">
+            Download CSV
+          </a>
+        )}
+        <Button variant="ghost" size="icon" aria-label="Close the list" onClick={onClose} className="print:hidden">
           <X size={15} />
         </Button>
       </div>
@@ -62,6 +68,7 @@ export function DrillDown({
                 <span className="w-20 shrink-0 font-mono text-xs text-ink-soft">{row.key}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft sm:inline">{row.board_name}</span>
+                {row.days !== null && <span className="shrink-0 text-xs font-medium text-ink-soft">{row.days > 0 ? `+${row.days}` : row.days} d</span>}
                 <span className="shrink-0 text-xs text-ink-soft">{row.column_name}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft md:inline">{when(row.at)}</span>
               </button>

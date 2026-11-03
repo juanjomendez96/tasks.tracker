@@ -1,5 +1,6 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { DrillQuery, Kpis } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Chart, type Palette } from "./Chart";
 import type { ChartOption } from "./echarts";
 
@@ -19,10 +20,13 @@ const axes = (p: Palette, categories: string[]) => ({
   yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: p.line } }, axisLabel: { color: p.soft } },
 });
 
-function Card({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+function Card({ title, hint, children, tools }: { title: string; hint: string; children: ReactNode; tools?: ReactNode }) {
   return (
     <section className="rounded-card border border-line bg-surface p-4">
-      <h3 className="text-base font-semibold">{title}</h3>
+      <div className="flex items-start gap-2">
+        <h3 className="flex-1 text-base font-semibold">{title}</h3>
+        {tools}
+      </div>
       <p className="mb-2 text-xs text-ink-soft">{hint}</p>
       {children}
     </section>
@@ -117,6 +121,41 @@ export default function Charts({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pi
     [kpis],
   );
 
+  const [groupBy, setGroupBy] = useState<"board" | "tag" | "priority">("board");
+  const groups = kpis.done_by[groupBy];
+  const doneBy = useCallback(
+    (p: Palette): ChartOption => ({
+      ...base(p),
+      legend: undefined,
+      tooltip: { ...base(p).tooltip, trigger: "item" },
+      grid: { left: 110, right: 24, top: 8, bottom: 8 },
+      xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: p.line } }, axisLabel: { color: p.soft } },
+      yAxis: { type: "category", inverse: true, data: groups.map((g) => g.label), axisLine: { lineStyle: { color: p.line } }, axisLabel: { color: p.soft, width: 96, overflow: "truncate" } },
+      series: [
+        {
+          name: "Done",
+          type: "bar",
+          barMaxWidth: 28,
+          data: groups.map((g) => (groupBy === "priority" ? { value: g.count, itemStyle: { color: p.prio[g.key.slice(9)] } } : g.count)),
+          itemStyle: { color: p.accent, borderRadius: [0, 4, 4, 0] },
+        },
+      ],
+    }),
+    [groups, groupBy],
+  );
+  const leadTrend = useCallback(
+    (p: Palette): ChartOption => ({
+      ...base(p),
+      ...axes(p, names),
+      yAxis: { type: "value", splitLine: { lineStyle: { color: p.line } }, axisLabel: { color: p.soft, formatter: "{value} d" } },
+      series: [
+        { name: "Median", type: "line", connectNulls: true, data: kpis.lead_trend.map((w) => w.median_days), itemStyle: { color: p.accent }, lineStyle: { color: p.accent } },
+        { name: "85th percentile", type: "line", connectNulls: true, data: kpis.lead_trend.map((w) => w.p85_days), itemStyle: { color: p.soft }, lineStyle: { color: p.soft, type: "dashed" } },
+      ],
+    }),
+    [kpis, names],
+  );
+
   const at = (index: number) => weeks[index];
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -164,6 +203,41 @@ export default function Charts({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pi
             const claude = pt.seriesName === "Claude";
             onPick({ kpi: "activity", week: at(pt.dataIndex), actor: claude ? "claude" : "user", label: `Activity by ${pt.seriesName} in the week of ${names[pt.dataIndex]}` });
           }}
+        />
+      </Card>
+      <Card
+        title="Done by"
+        hint="The period's done tasks per board, tag or priority. Click a bar for its tasks."
+        tools={
+          <div role="group" aria-label="Group done tasks by" className="flex rounded-chip border border-line bg-surface p-0.5">
+            {(["board", "tag", "priority"] as const).map((g) => (
+              <button
+                key={g}
+                aria-pressed={g === groupBy}
+                onClick={() => setGroupBy(g)}
+                className={cn("rounded-chip px-2 py-0.5 text-xs capitalize", g === groupBy ? "bg-ink text-bg" : "text-ink-soft hover:bg-surface-2")}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <Chart
+          label="Done by"
+          build={doneBy}
+          height={Math.max(160, groups.length * 34 + 16)}
+          onPoint={(pt) => {
+            const g = groups[pt.dataIndex];
+            if (g) onPick({ kpi: "done_by", group: g.key, label: `Done: ${g.label}` });
+          }}
+        />
+      </Card>
+      <Card title="Lead time per week" hint="Median and 85th percentile days from created to first done, by the week it was done. Click a point for its tasks.">
+        <Chart
+          label="Lead time per week"
+          build={leadTrend}
+          onPoint={(pt) => onPick({ kpi: "lead_week", week: at(pt.dataIndex), label: `Lead time, week of ${names[pt.dataIndex]}` })}
         />
       </Card>
     </div>
