@@ -1,7 +1,7 @@
 # Requirements: TT-026
 
 _One heading per requirement. Ids are `REQ-TT-026-NN` and never reused. EARS wording ("shall").
-Status: draft for gate G2 (pending maintainer approval). Total: 8 requirements._
+Status: G2 approved by the maintainer on 2026-11-03. Total: 8 requirements._
 
 ### REQ-TT-026-01: Application admins manage access to every project
 - **Statement:** WHEN an application admin lists the members or member candidates of any project, or adds, changes or removes a project member, the system shall allow it whether or not the admin is a member of that project.

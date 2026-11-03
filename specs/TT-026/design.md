@@ -1,6 +1,6 @@
 # Design: TT-026
 
-_Status: draft for gate G2+G3 (pending maintainer approval). No migration._
+_Status: G2+G3 approved by the maintainer on 2026-11-03. No migration._
 
 ## Backend
 - **`projects.get_project_for_access(db, principal, ref)`**: the project if the caller is an application admin

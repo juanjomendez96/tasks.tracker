@@ -1,6 +1,6 @@
 # Risk: TT-026
 
-_Status: draft for gate G3 (pending maintainer approval). Class A: the regulated sections are not applicable
+_Status: G3 approved by the maintainer on 2026-11-03. Class A: the regulated sections are not applicable
 (docs/samd/config.md)._
 
 ### RISK-TT-026-01: Application admins reach project content
