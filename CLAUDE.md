@@ -74,3 +74,5 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - `uvicorn` runs with `--timeout-graceful-shutdown 2`: an open SSE tab otherwise blocks auto-reload forever.
 - Tests run against a real Postgres (the compose `db`), not mocks.
 - Use ruff (line length 100). Do not reintroduce `ORJSONResponse` (deprecated in current FastAPI).
+- Analytics lives in `services/analytics.py`: read-only, no table. Each KPI is a list of items and its number is that list's length, so drill-down and number agree. The page never computes a KPI, and only project admins may read it (checked in the service). A new KPI needs a backend test per definition, with its REQ id in the test name.
+- Charts use the ECharts wrapper (`features/analytics/Chart.tsx`) and import only from `features/analytics/echarts.ts`, only the tree-shaken modules listed there (`tests/test_echarts_soup.py` checks it). Animation comes from the reduced-motion setting through the wrapper.

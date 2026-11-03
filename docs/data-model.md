@@ -30,6 +30,10 @@ migrations disagree.
 | **BoardMembership** (`board_memberships`) | A user's role on one board, which replaces the project role there: `editor`, `reviewer` or `auditor`. | belongs to a Board and a User |
 | **ActivityLog** (`activity_log`) | The history of changes: entity type and id, action, actor (`user` or `claude`), the acting account (`actor_user_id`, empty for rows written before accounts existed) and a JSON payload. Rows are append-only. | no foreign keys: it points at any row by `entity_type` and `entity_id`; `actor_user_id` points at a User |
 
+Analytics adds no entity. It reads `activity_log`, `tasks`, `columns`, `boards`, `ideas` and `task_links`.
+Done flags and WIP limits are read as they are now, and a move into a deleted column never counts as done
+(see [architecture.md](architecture.md#analytics)).
+
 The diagram below shows the same entities. Solid arrows are foreign keys. Dashed arrows are links by
 value, not by key.
 

@@ -206,6 +206,17 @@ Claude Code reaches it at `http://localhost:8000/mcp` with a personal token in `
 repository's [`.mcp.json`](../.mcp.json) sends that token. Tool and resource definitions, and the role each
 one needs, are listed in [mcp-tools.md](mcp-tools.md).
 
+## Analytics
+
+Analytics is a read path. `app/services/analytics.py` computes every KPI on the server from `activity_log`,
+`tasks`, `columns`, `boards`, `ideas` and `task_links`. It stores nothing: no table, no column, no activity
+row and no SSE event. The REST routes in `app/api/analytics.py` and the `get_kpis` MCP tool both call that
+service, so the page and Claude get the same numbers. The service checks that the caller is a project admin.
+On the frontend, `features/analytics` only lays out what the API returns. Every chart goes through one wrapper,
+`Chart.tsx`, which draws with Apache ECharts. Only `features/analytics/echarts.ts` imports ECharts, and only the
+tree-shaken modules it lists. ECharts loads with the Analytics page, and the wrapper turns animation off when
+reduced motion is requested. The decision is in [ADR-0006](adr/0006-use-apache-echarts-for-charts.md).
+
 ## Running the API
 
 The API command in `docker-compose.yml` runs `alembic upgrade head`, then uvicorn with `--reload` and
