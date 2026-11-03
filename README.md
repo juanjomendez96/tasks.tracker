@@ -246,6 +246,13 @@ page can be linked and shows the same numbers. Click a number or a chart point t
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.
 
+**Export** (top right) downloads any list behind a number as a CSV file, with the filters you chose in
+the file name; an open list also has its own **Download CSV** link. The file holds exactly the rows the
+list shows, opens in any spreadsheet (UTF-8, ISO dates), and text that a spreadsheet could run as a
+formula is written with a leading `'`. Each download is recorded in the security events. **Print / Save
+as PDF** opens your browser's print dialog: the printed page shows the project, the filters and the date,
+without the sidebar and the controls.
+
 ### Roadmap
 
 Each project has a **Roadmap** tab. Only project admins see it, and the API refuses everyone else. It
