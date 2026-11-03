@@ -157,8 +157,8 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
 });
 
 test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
-  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14 and TEST-TT-018-11 extend it
-  // to the Dates and Flow tabs.
+  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14, TEST-TT-018-11 and
+  // TEST-TT-024-10 extend it to the Dates, Flow and People tabs.
   test.setTimeout(240_000);
   const big = await seedProject("analytics big");
   try {
@@ -241,6 +241,19 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const flowTook = Date.now() - flowStarted;
     console.log(`analytics flow tab after ${flowTook} ms`);
     expect(flowTook).toBeLessThan(1000);
+
+    // TEST-TT-024-10 verifies REQ-TT-024-10: the People tab within a second, server and page.
+    const peopleApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/people`)).ok()).toBe(true);
+    const peopleApiTook = Date.now() - peopleApi;
+    console.log(`analytics people API after ${peopleApiTook} ms`);
+    expect(peopleApiTook).toBeLessThan(1000);
+    const peopleStarted = Date.now();
+    await page.getByRole("tab", { name: "People" }).click();
+    await page.waitForFunction(() => document.querySelector('table[aria-label="People"] tbody tr') !== null);
+    const peopleTook = Date.now() - peopleStarted;
+    console.log(`analytics people tab after ${peopleTook} ms`);
+    expect(peopleTook).toBeLessThan(1000);
   } finally {
     await big.cleanup();
   }
