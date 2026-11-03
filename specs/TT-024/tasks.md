@@ -1,18 +1,18 @@
 # Tasks: TT-024
 
-_Ordered; one red-green-refactor cycle and one commit each. Built after TT-017 (tabs) and TT-018 (review column picker). Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Built after TT-017 (tabs) and TT-018 (review column picker). Status: built (G1 and G2+G3 approved)._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | `ProjectSettings.people_metrics` (default on) and the switch in project settings | REQ-TT-024-07 | TEST-TT-024-07 | todo |
-| 2 | `people.figures`: done, created, commented with the Claude attribution rule | REQ-TT-024-01 | TEST-TT-024-01 | todo |
-| 3 | Reviews passed / sent back | REQ-TT-024-02 | TEST-TT-024-02 | todo |
-| 4 | Lead, cycle and open created | REQ-TT-024-03 | TEST-TT-024-03 | todo |
-| 5 | Access rules and the route; ordering | REQ-TT-024-05, REQ-TT-024-06, REQ-TT-024-08 | TEST-TT-024-05, TEST-TT-024-06, TEST-TT-024-08 | todo |
-| 6 | Drill-down KPIs with the same rules | REQ-TT-024-04 | TEST-TT-024-04 | todo |
-| 7 | People tab, member access, no sorting; screenshots | REQ-TT-024-09, REQ-TT-024-08 | TEST-TT-024-09 | todo |
-| 8 | Timing on the performance data set | REQ-TT-024-10 | TEST-TT-024-10 | todo |
-| 9 | Docs: README (incl. the employee/DPIA note), CLAUDE.md | all (documentation) | none (trace check) | todo |
+| 1 | `ProjectSettings.people_metrics` (default on) and the switch in project settings | REQ-TT-024-07 | TEST-TT-024-07 | done |
+| 2 | `people.figures`: done, created, commented with the Claude attribution rule | REQ-TT-024-01 | TEST-TT-024-01 | done |
+| 3 | Reviews passed / sent back | REQ-TT-024-02 | TEST-TT-024-02 | done |
+| 4 | Lead, cycle and open created | REQ-TT-024-03 | TEST-TT-024-03 | done |
+| 5 | Access rules and the route; ordering | REQ-TT-024-05, REQ-TT-024-06, REQ-TT-024-08 | TEST-TT-024-05, TEST-TT-024-06, TEST-TT-024-08 | done |
+| 6 | Drill-down KPIs with the same rules | REQ-TT-024-04 | TEST-TT-024-04 | done |
+| 7 | People tab, member access, no sorting; screenshots | REQ-TT-024-09, REQ-TT-024-08 | TEST-TT-024-09 | done |
+| 8 | Timing on the performance data set | REQ-TT-024-10 | TEST-TT-024-10 | done |
+| 9 | Docs: README (incl. the employee/DPIA note), CLAUDE.md | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |
