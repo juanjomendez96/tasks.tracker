@@ -10,3 +10,9 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T17:45Z | 2+3 | pending | G2+G3 waiting for maintainer approval | requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-03T18:30Z | 1 | maintainer | G1 approved (scope with the proposed decisions) | scope.md |
 | 2026-11-03T18:30Z | 2+3 | maintainer | G2+G3 approved (Class A, one approval) together with the other TT-016 slices | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Task 1 built test-first (efbdccd); refactor 5e35778 draws simulated days in blocks with `random.choices` (worst case 0.2 s) and uses integer percentile ranks (whole percents) to avoid float rounding of nearest rank | backend/app/services/forecast.py |
+| 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Tasks 2, 3 and 4 built in one commit (85192bd): they share the service functions. Deviation from design: milestone forecasts come from their own route `GET /analytics/forecast/milestones` (one call for all rows) instead of one call per milestone | backend/, design.md |
+| 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Task 5 (52decd4): Forecast card on the Dates tab and a "Likely by (85 %)" column on the milestone rows; the card reads board, tag, `forecast=` and `by=` from the URL itself, so TT-017's TabProps are unchanged | frontend/src/features/analytics |
+| 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Task 6 (4f7e43c): timing guards added after the code (noted in verification.md); task 7 docs (38b46b4) | backend/tests, e2e/tests, README.md, CLAUDE.md |
+| 2026-11-03T20:10Z | 5 | claude (claude-opus-5-5) | Verification: pytest 294, unit 35, Playwright 97/97 twice, tsc/ruff/alembic clean; verification.md filled | verification.md |
+| 2026-11-03T20:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |

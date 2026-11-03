@@ -1,16 +1,16 @@
 # Tasks: TT-021
 
-_Ordered; one red-green-refactor cycle and one commit each. Built after TT-017 (tabs, milestone rows). Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Built after TT-017 (tabs, milestone rows). Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | `history` and `simulate` as pure functions with a seeded rng: history days, walk, percentiles, horizon, run budget | REQ-TT-021-02, REQ-TT-021-03, REQ-TT-021-05, REQ-TT-021-10 | TEST-TT-021-02, TEST-TT-021-03, TEST-TT-021-05, TEST-TT-021-10 | todo |
-| 2 | `forecast` service and route: targets, too little history, access | REQ-TT-021-01, REQ-TT-021-04, REQ-TT-021-09 | TEST-TT-021-01, TEST-TT-021-04, TEST-TT-021-09 | todo |
-| 3 | Milestone target and "how many by" | REQ-TT-021-06, REQ-TT-021-07 | TEST-TT-021-06, TEST-TT-021-07 | todo |
-| 4 | Drill-down KPIs `forecast_remaining`, `forecast_history` | REQ-TT-021-08 | TEST-TT-021-08 | todo |
-| 5 | Forecast card on the Dates tab, milestone column, URL keys | REQ-TT-021-11, REQ-TT-021-06 | TEST-TT-021-11 | todo |
-| 6 | Timing on the performance data set | REQ-TT-021-10 | TEST-TT-021-10 | todo |
-| 7 | Docs: README Analytics section, CLAUDE.md | all (documentation) | none (trace check) | todo |
+| 1 | `history` and `simulate` as pure functions with a seeded rng: history days, walk, percentiles, horizon, run budget | REQ-TT-021-02, REQ-TT-021-03, REQ-TT-021-05, REQ-TT-021-10 | TEST-TT-021-02, TEST-TT-021-03, TEST-TT-021-05, TEST-TT-021-10 | done |
+| 2 | `forecast` service and route: targets, too little history, access | REQ-TT-021-01, REQ-TT-021-04, REQ-TT-021-09 | TEST-TT-021-01, TEST-TT-021-04, TEST-TT-021-09 | done |
+| 3 | Milestone target and "how many by" | REQ-TT-021-06, REQ-TT-021-07 | TEST-TT-021-06, TEST-TT-021-07 | done |
+| 4 | Drill-down KPIs `forecast_remaining`, `forecast_history` | REQ-TT-021-08 | TEST-TT-021-08 | done |
+| 5 | Forecast card on the Dates tab, milestone column, URL keys | REQ-TT-021-11, REQ-TT-021-06 | TEST-TT-021-11 | done |
+| 6 | Timing on the performance data set | REQ-TT-021-10 | TEST-TT-021-10 | done |
+| 7 | Docs: README Analytics section, CLAUDE.md | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |
