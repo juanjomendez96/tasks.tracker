@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.26](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.25...v0.0.26) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- scheduled Analytics reports with stored runs and optional webhooks (TT-023) ([`a199369`](https://github.com/juanjomendez96/tasks.tracker/commit/a199369014cc95ffa0b985027d316abfc0f3aa7d)) ([#26](https://github.com/juanjomendez96/tasks.tracker/pull/26)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.25](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.24...v0.0.25) - 2026-11-03
 
 1 commit: 1 fix.
