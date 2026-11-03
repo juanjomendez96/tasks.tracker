@@ -434,3 +434,62 @@ async def _force_due(schedule_id, when):
         row = await db.get(ReportSchedule, schedule_id)
         row.next_due_at = when
         await db.commit()
+
+
+@pytest.fixture
+def receiver(monkeypatch):
+    """A fake https endpoint for webhooks: records each request, answers with `receiver.status`."""
+    import httpx
+
+    from app.services import reports
+
+    class Receiver:
+        def __init__(self):
+            self.status = 200
+            self.requests: list[httpx.Request] = []
+
+        def handle(self, request: httpx.Request) -> httpx.Response:
+            self.requests.append(request)
+            return httpx.Response(self.status)
+
+    r = Receiver()
+    monkeypatch.setattr(reports, "_transport", httpx.MockTransport(r.handle))
+    return r
+
+
+async def test_a_webhook_gets_a_summary_and_a_link_only(
+    client, project, db, dns, receiver, frozen_clock
+):
+    """TEST-TT-023-12 verifies REQ-TT-023-12: project, schedule, tab, filters, numbers, link."""
+    import json
+
+    await _some_tasks(client, project)
+    frozen_clock.advance(minutes=1)
+    s = (await client.post(_url(project, "schedules"), json=_body(webhook_url=SECRET_URL))).json()
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["webhook_status"] == "200"
+    assert len(receiver.requests) == 1
+    request = receiver.requests[0]
+    assert str(request.url) == SECRET_URL and request.method == "POST"
+    body = json.loads(request.content)
+    assert set(body) == {"project", "schedule", "tab", "filters", "made_at", "numbers", "link"}
+    assert 3 <= len(body["numbers"]) <= 5
+    assert body["link"].endswith(f"/p/{project['slug']}/analytics/reports/{run['id']}")
+    text = request.content.decode()
+    for private in ("Ship it", "Write docs", client.username):
+        assert private not in text
+
+    receiver.status = 500
+    frozen_clock.advance(seconds=5)
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["status"] == "ok" and run["webhook_status"] == "HTTP 500"
+    assert len(receiver.requests) == 1 + 3  # one try and two retries
+    events = (await client.get("/api/security-events")).json()
+    failed = [e for e in events if e["action"] == "report.webhook_failed"]
+    assert failed and "s3cr3t" not in str(failed) and "hooks.example.com" not in str(failed)
+
+    dns["hooks.example.com"] = ["192.168.1.10"]  # the name now points inside: refused at send
+    receiver.requests.clear()
+    frozen_clock.advance(seconds=5)
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["webhook_status"] == "refused" and receiver.requests == []

@@ -13,11 +13,13 @@ from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+import httpx
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
+from app.config import settings
 from app.models import MemberRole, Project, ProjectMembership, ReportRun, ReportSchedule, User
 from app.services import analytics, audit, boards, clock, crypto, export, permissions, projects
 from app.services.errors import Forbidden, Invalid, NotFound
@@ -51,6 +53,9 @@ TAB_EXPORTS: dict[str, list[tuple[str, dict]]] = {
     ],
 }
 REASON_LIMIT = 300
+WEBHOOK_TIMEOUT = 5.0  # seconds per try
+WEBHOOK_RETRIES = 2
+_transport: httpx.AsyncBaseTransport | None = None  # tests put a fake receiver here
 
 
 # --- Access -------------------------------------------------------------------------------
@@ -382,7 +387,67 @@ async def make_run(
         return None
     await _keep_newest(db, schedule)
     await db.commit()
+    if run.status != "failed" and schedule.webhook_url_encrypted:
+        run.webhook_status = await _call_webhook(db, schedule, run)
+        await db.commit()
     return run
+
+
+def _headline(kpis: dict) -> dict:
+    """3 to 5 numbers for the webhook: counts only, nothing about tasks or people."""
+    return {
+        "done": kpis["throughput"]["total"],
+        "completion_rate": kpis["completion"]["rate"],
+        "open": kpis["wip"]["total"],
+        "blocked": kpis["blocked"]["count"],
+        "overdue": kpis["overdue"]["count"],
+    }
+
+
+async def _call_webhook(db: AsyncSession, schedule: ReportSchedule, run: ReportRun) -> str:
+    """POST a short summary and a link (REQ-TT-023-12); returns the result kept on the run."""
+    url = webhook_url(schedule)
+    try:
+        check_webhook(url)  # again: the name may resolve somewhere else by now
+    except Invalid:
+        return _webhook_failed(db, schedule, run, "refused")
+    project = await db.get(Project, schedule.project_id)
+    body = {
+        "project": project.name,
+        "schedule": schedule.name,
+        "tab": schedule.tab,
+        "filters": run.snapshot["filters"],
+        "made_at": run.made_at.isoformat(),
+        "numbers": _headline(run.snapshot["kpis"]),
+        "link": f"{settings.tracker_public_url.rstrip('/')}/p/{project.slug}/analytics/reports/{run.id}",
+    }
+    result = "error"
+    async with httpx.AsyncClient(
+        timeout=WEBHOOK_TIMEOUT, follow_redirects=False, transport=_transport
+    ) as http:
+        for _ in range(1 + WEBHOOK_RETRIES):
+            try:
+                response = await http.post(url, json=body)
+            except httpx.TimeoutException:
+                result = "timeout"
+                continue
+            except httpx.HTTPError:
+                result = "error"
+                continue
+            if response.is_success:
+                return str(response.status_code)
+            result = f"HTTP {response.status_code}"
+            if response.status_code < 500:
+                break  # a refusal will not change on a retry
+    return _webhook_failed(db, schedule, run, result)
+
+
+def _webhook_failed(db: AsyncSession, schedule: ReportSchedule, run: ReportRun, result: str) -> str:
+    audit.security_event(
+        db, "report", "report.webhook_failed", schedule.id,
+        payload={"project_id": schedule.project_id, "run_id": run.id, "result": result},
+    )  # fmt: skip
+    return result
 
 
 async def _keep_newest(db: AsyncSession, schedule: ReportSchedule) -> None:
