@@ -18,3 +18,9 @@ Self-review by the building agent: each test seen failing for the missing behavi
 ## Release review (G4)
 - **Approved by (role):** <filled in by a human>
 - **Signature / QMS record:** <reference to the signed record in the QMS; never filled in by Claude>
+
+## After merging TT-017 (2026-11-03)
+| Test | Requirement | Command | Commit | Date | Result |
+|---|---|---|---|---|---|
+| TEST-TT-022-01 | REQ-TT-022-01 | `make test` (tests/test_export.py, incl. TT-017 lists with group/days/bucket) | 0d8f8ca | 2026-11-03 | pass |
+| TEST-TT-022-06 | REQ-TT-022-06 | `make e2e` (analytics-export.spec.ts: per-tab Export items with parameters), full suite twice 98/98 | 0d8f8ca | 2026-11-03 | pass |

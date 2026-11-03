@@ -862,7 +862,9 @@ async def drill(
 
 def item_days(ctx: Ctx, kpi: str, item: Item) -> float | int | None:
     """The number a drill-down row stands for, where its KPI has one (days)."""
-    if item.days is not None:  # set by the KPI itself (TT-017: days late, overdue, planned vs actual)
+    if (
+        item.days is not None
+    ):  # set by the KPI itself (TT-017: days late, overdue, planned vs actual)
         return item.days
     if kpi == "lead_time":
         return _days((item.at - item.task.created_at).total_seconds())
