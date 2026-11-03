@@ -24,7 +24,7 @@ DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
-    "reviewed", "sent_back", "age",
+    "reviewed", "sent_back", "age", "in_progress",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -393,6 +393,21 @@ async def _open_ids(db: AsyncSession, ctx: Ctx) -> set[int]:
         select(Task.id, Task.column_id).where(Task.project_id == ctx.project_id)
     )
     return {task_id for task_id, column_id in rows.all() if not ctx.is_done(column_id)}
+
+
+def first_columns(ctx: Ctx) -> set[int]:
+    """The first column (lowest position) of each board."""
+    first: dict[int, ColumnRow] = {}
+    for col in ctx.columns.values():
+        if col.board_id not in first or col.position < first[col.board_id].position:
+            first[col.board_id] = col
+    return {c.id for c in first.values()}
+
+
+def in_progress_tasks(ctx: Ctx) -> list[TaskRow]:
+    """Open tasks outside their board's first column (and outside done columns) (TT-020 P3)."""
+    first = first_columns(ctx)
+    return [t for t in open_tasks(ctx) if t.column_id not in first]
 
 
 def overdue_tasks(ctx: Ctx) -> list[TaskRow]:
@@ -922,6 +937,91 @@ def _weeks(ctx: Ctx, counts: dict[date, int]) -> list[schemas.WeekCount]:
     return [schemas.WeekCount(week=w.isoformat(), count=counts[w]) for w in ctx.weeks]
 
 
+async def board_rows(
+    db: AsyncSession, ctx: Ctx, blocked: list[TaskRow]
+) -> list[schemas.BoardRowOut]:
+    """The board comparison (REQ-TT-020-01): the page's own lists, grouped by each task's board,
+    so the rows add up to the page and each number is its drill-down with that board."""
+    if ctx.board_id is not None:
+        return []
+    boards = (
+        await db.execute(
+            select(Board.id, Board.name, Board.slug)
+            .where(Board.project_id == ctx.project_id)
+            .order_by(Board.position, Board.id)
+        )
+    ).all()
+
+    def board_of(task: TaskRow) -> int:
+        return ctx.columns[task.column_id].board_id
+
+    def count(tasks) -> dict[int, int]:
+        out: dict[int, int] = {}
+        for t in tasks:
+            out[board_of(t)] = out.get(board_of(t), 0) + 1
+        return out
+
+    done_items = throughput_items(ctx)
+    sent = sent_back_items(ctx)
+    open_n = count(open_tasks(ctx))
+    done_n = count(i.task for i in done_items)
+    progress_n = count(in_progress_tasks(ctx))
+    blocked_n = count(blocked)
+    overdue_n = count(overdue_tasks(ctx))
+    sent_n = count(i.task for i in sent)
+    lead: dict[int, list[float]] = {}
+    for i in lead_items(ctx):
+        lead.setdefault(board_of(i.task), []).append((i.at - i.task.created_at).total_seconds())
+    done_tasks: dict[int, set[int]] = {}
+    for i in done_items:
+        done_tasks.setdefault(board_of(i.task), set()).add(i.task.id)
+    sent_tasks: dict[int, set[int]] = {}
+    for i in sent:
+        sent_tasks.setdefault(board_of(i.task), set()).add(i.task.id)
+    first = first_columns(ctx)
+    progress_by_column: dict[int, int] = {}
+    for t in in_progress_tasks(ctx):
+        progress_by_column[t.column_id] = progress_by_column.get(t.column_id, 0) + 1
+
+    rows = []
+    for board_id, name, slug in boards:
+        middle = [
+            c
+            for c in ctx.columns.values()
+            if c.board_id == board_id and c.id not in first and not c.is_done
+        ]
+        limits = [c.wip_limit for c in middle if c.wip_limit is not None]
+        over = sum(
+            1
+            for c in middle
+            if c.wip_limit is not None and progress_by_column.get(c.id, 0) > c.wip_limit
+        )
+        done_count = len(done_tasks.get(board_id, set()))
+        rows.append(
+            schemas.BoardRowOut(
+                board_id=board_id,
+                name=name,
+                slug=slug,
+                open=open_n.get(board_id, 0),
+                done=done_n.get(board_id, 0),
+                in_progress=progress_n.get(board_id, 0),
+                wip_limit=sum(limits) if limits else None,
+                columns_over_limit=over,
+                blocked=blocked_n.get(board_id, 0),
+                overdue=overdue_n.get(board_id, 0),
+                lead_median_days=_days(percentile(lead.get(board_id, []), 0.5)),
+                lead_count=len(lead.get(board_id, [])),
+                sent_back=sent_n.get(board_id, 0),
+                rework_rate=(
+                    round(100 * len(sent_tasks.get(board_id, set())) / done_count, 1)
+                    if done_count
+                    else None
+                ),
+            )
+        )
+    return rows
+
+
 async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
     done = _per_week(ctx, throughput_items(ctx))
     created = _per_week(ctx, created_items(ctx))
@@ -984,6 +1084,7 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         on_time=on_time(ctx),
         dates=dates(ctx),
         milestones=await milestone_progress(db, ctx),
+        boards=await board_rows(db, ctx, blocked),
     )
 
 
@@ -1071,6 +1172,8 @@ async def _drill_items(
         return age_items(ctx, bucket or "")
     if kpi == "sent_back":
         return sent_back_items(ctx)
+    if kpi == "in_progress":
+        return plain(in_progress_tasks(ctx))
     if kpi == "reviewed":
         col = review_column(ctx, review)
         return time_in_column_items(ctx, col.id) if col else []

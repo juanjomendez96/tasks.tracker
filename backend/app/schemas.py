@@ -787,6 +787,25 @@ class MilestoneProgressOut(BaseModel):
     at_risk: bool  # tasks still open and the target is within 7 days or past
 
 
+class BoardRowOut(BaseModel):
+    """One board in the board comparison (TT-020); every count is the length of a drill-down."""
+
+    board_id: int
+    name: str
+    slug: str
+    open: int
+    done: int  # done entries in the period
+    in_progress: int  # open tasks outside the board's first and done columns
+    wip_limit: int | None  # sum of those columns' limits; None when none has one
+    columns_over_limit: int
+    blocked: int
+    overdue: int
+    lead_median_days: float | None
+    lead_count: int
+    sent_back: int  # backward moves in the period (TT-018)
+    rework_rate: float | None  # tasks sent back ÷ tasks done, %
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -811,6 +830,7 @@ class KpisOut(BaseModel):
     on_time: OnTimeOut
     dates: DatesOut
     milestones: list[MilestoneProgressOut]  # by target date
+    boards: list[BoardRowOut] = []  # board comparison; empty when a board filter is set (TT-020)
 
 
 class DrillRow(BaseModel):
