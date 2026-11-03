@@ -8,7 +8,7 @@ risk management plan in the repository; the scale above is the one used here._
 ### RISK-TT-011-01: Unauthorised reading or changing of a canvas
 - **Category:** security (ISO 27001)
 - **Hazard / threat:** A user outside the project, or a reviewer or auditor, reads or changes notes.
-- **Sequence of events:** A canvas endpoint or MCP tool checks only that the user is logged in, or the UI hides a control but the API still accepts the call.
+- **Sequence of events:** A canvas endpoint or MCP tool checks only that the user is logged in, or the UI hides a button but the API still accepts the call.
 - **Harm:** Team text is read or changed by someone who should not see it or change it.
 - **Severity:** serious  **Probability:** medium  **Risk before mitigation:** not acceptable
 - **Control:** REQ-TT-011-21, REQ-TT-011-22, REQ-TT-011-23, REQ-TT-011-31
