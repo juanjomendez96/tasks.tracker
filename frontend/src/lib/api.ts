@@ -174,7 +174,7 @@ export const api = {
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
     id: number,
-    data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
+    data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: Partial<ProjectSettings> },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
   members: (projectId: number) => request<Member[]>(`/projects/${projectId}/members`),
   memberCandidates: (projectId: number) => request<Candidate[]>(`/projects/${projectId}/member-candidates`),

@@ -5,6 +5,7 @@ export type FieldValue = string | number | boolean;
 
 export interface ProjectSettings {
   priority_colors: Partial<Record<Priority, string>>;
+  people_metrics: boolean; // the Analytics People tab (TT-024); on by default
 }
 
 export interface Project {

@@ -48,6 +48,8 @@ def clean_urls(urls: list[str]) -> list[str]:
 # --- Projects ----------------------------------------------------------------
 class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
+    # The Analytics People tab (TT-024); project admins may turn it off for privacy.
+    people_metrics: bool = True
 
 
 class ProjectCreate(BaseModel):

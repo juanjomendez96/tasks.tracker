@@ -191,7 +191,34 @@ function General({ project }: { project: Project }) {
         </Button>
       </div>
       <ErrorLine error={save.error} />
+      <PeopleSwitch project={project} />
     </Section>
+  );
+}
+
+/** The Analytics People tab, on by default (TT-024). Saved at once, like the other switches. */
+function PeopleSwitch({ project }: { project: Project }) {
+  const toggle = useInvalidating(
+    (on: boolean) => api.updateProject(project.id, { settings: { people_metrics: on } }),
+    ["projects", "people"],
+  );
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-3 text-xs text-ink-soft">
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={project.settings.people_metrics !== false}
+          disabled={toggle.isPending}
+          onChange={(e) => toggle.mutate(e.target.checked)}
+        />
+        Show per-person numbers (Analytics → People)
+      </label>
+      <span>
+        Tasks done, created and commented per person. Only project admins and each person (their own row) can see
+        them; turned off, nobody can.
+      </span>
+      <ErrorLine error={toggle.error} />
+    </div>
   );
 }
 
