@@ -120,3 +120,38 @@ async def test_every_table_number_opens_its_tasks(client, project, seed, db):
         for field, kpi in kinds.items():
             rows = await drill(client, project, kpi, board=row["slug"])
             assert len(rows) == row[field], (row["name"], field)
+
+
+async def test_subtask_progress(client, project, seed, db):
+    """TEST-TT-020-05 verifies REQ-TT-020-05: parents decide the filters, subtasks count anywhere."""
+    empty = (await kpis(client, project))["subtasks"]
+    assert empty == {"parents": 0, "fully_done": 0, "share": None, "ready_to_close": 0}
+
+    _ops, ops_cols = await _board(client, db, project, "Ops")
+    done_parent = await seed.task("2026-01-01T09:00:00", tags=["web"])  # old: period never applies
+    s1 = await seed.task("2026-01-02T09:00:00", column="Done")
+    s2 = await _on(seed, "2026-01-02T09:00:00", ops_cols["Done"])  # on another board, untagged
+    s1.parent_id = s2.parent_id = done_parent.id
+    closed = await seed.task("2026-10-01T09:00:00", column="Done", tags=["web"])  # all done, closed
+    s3 = await seed.task("2026-10-02T09:00:00", column="Done")
+    s3.parent_id = closed.id
+    busy = await seed.task("2026-10-01T09:00:00")
+    s4 = await seed.task("2026-10-02T09:00:00", column="Done")
+    s5 = await seed.task("2026-10-02T09:00:00", column="Todo")
+    s4.parent_id = s5.parent_id = busy.id
+    await seed.task("2026-10-03T09:00:00")  # no subtasks: not a parent
+    await seed.save()
+
+    data = (await kpis(client, project))["subtasks"]
+    assert data == {"parents": 3, "fully_done": 2, "share": 66.7, "ready_to_close": 1}
+    parents = {r["task_id"] for r in await drill(client, project, "parents")}
+    assert parents == {done_parent.id, closed.id, busy.id}
+    assert len(await drill(client, project, "subtasks_done")) == 2
+    ready = await drill(client, project, "ready_to_close")
+    assert [r["task_id"] for r in ready] == [done_parent.id]
+
+    web = (await kpis(client, project, tag="web"))["subtasks"]
+    assert web == {"parents": 2, "fully_done": 2, "share": 100.0, "ready_to_close": 1}
+    assert (await kpis(client, project, period=7))["subtasks"] == data
+    on_ops = (await kpis(client, project, board="ops"))["subtasks"]
+    assert on_ops["parents"] == 0  # the parents sit on the first board

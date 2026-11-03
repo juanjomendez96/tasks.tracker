@@ -806,6 +806,15 @@ class BoardRowOut(BaseModel):
     rework_rate: float | None  # tasks sent back ÷ tasks done, %
 
 
+class SubtasksOut(BaseModel):
+    """Parents and their subtasks now (TT-020); the period does not apply."""
+
+    parents: int  # tasks passing the filters that have subtasks
+    fully_done: int  # of those, all subtasks in done columns
+    share: float | None  # fully_done ÷ parents, %; None without parents
+    ready_to_close: int  # fully done, but the parent itself is still open
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -831,6 +840,7 @@ class KpisOut(BaseModel):
     dates: DatesOut
     milestones: list[MilestoneProgressOut]  # by target date
     boards: list[BoardRowOut] = []  # board comparison; empty when a board filter is set (TT-020)
+    subtasks: SubtasksOut | None = None  # subtask progress (TT-020)
 
 
 class DrillRow(BaseModel):

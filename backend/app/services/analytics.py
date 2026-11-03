@@ -24,7 +24,7 @@ DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
-    "reviewed", "sent_back", "age", "in_progress",
+    "reviewed", "sent_back", "age", "in_progress", "parents", "subtasks_done", "ready_to_close",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -70,6 +70,7 @@ class TaskRow:
     priority: str = "medium"
     start_date: date | None = None
     milestone_id: int | None = None
+    parent_id: int | None = None
 
 
 @dataclass
@@ -195,6 +196,7 @@ async def _context(
             Task.priority,
             Task.start_date,
             Task.milestone_id,
+            Task.parent_id,
         ).where(Task.project_id == project.id)
     )
     everything = [
@@ -210,6 +212,7 @@ async def _context(
             t.priority,
             t.start_date,
             t.milestone_id,
+            t.parent_id,
         )
         for t in task_rows.all()
     ]
@@ -937,6 +940,40 @@ def _weeks(ctx: Ctx, counts: dict[date, int]) -> list[schemas.WeekCount]:
     return [schemas.WeekCount(week=w.isoformat(), count=counts[w]) for w in ctx.weeks]
 
 
+def parent_tasks(ctx: Ctx) -> dict[int, list[TaskRow]]:
+    """Parents that pass the filters, with all their subtasks wherever they sit (TT-020 P2)."""
+    children: dict[int, list[TaskRow]] = {}
+    for t in ctx.everything:
+        if t.parent_id is not None:
+            children.setdefault(t.parent_id, []).append(t)
+    return {p.id: children[p.id] for p in ctx.tasks if p.id in children}
+
+
+def subtasks_done_parents(ctx: Ctx) -> list[TaskRow]:
+    """Parents whose subtasks are all in done columns (a missing column is never done)."""
+    by_id = {t.id: t for t in ctx.tasks}
+    parents = parent_tasks(ctx)
+    return sorted(
+        (by_id[p] for p, kids in parents.items() if all(ctx.is_done(k.column_id) for k in kids)),
+        key=lambda t: t.created_at,
+    )
+
+
+def ready_to_close(ctx: Ctx) -> list[TaskRow]:
+    return [t for t in subtasks_done_parents(ctx) if ctx.is_open(t)]
+
+
+def subtask_progress(ctx: Ctx) -> schemas.SubtasksOut:
+    parents = len(parent_tasks(ctx))
+    done = len(subtasks_done_parents(ctx))
+    return schemas.SubtasksOut(
+        parents=parents,
+        fully_done=done,
+        share=round(100 * done / parents, 1) if parents else None,
+        ready_to_close=len(ready_to_close(ctx)),
+    )
+
+
 async def board_rows(
     db: AsyncSession, ctx: Ctx, blocked: list[TaskRow]
 ) -> list[schemas.BoardRowOut]:
@@ -1085,6 +1122,7 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         dates=dates(ctx),
         milestones=await milestone_progress(db, ctx),
         boards=await board_rows(db, ctx, blocked),
+        subtasks=subtask_progress(ctx),
     )
 
 
@@ -1174,6 +1212,13 @@ async def _drill_items(
         return sent_back_items(ctx)
     if kpi == "in_progress":
         return plain(in_progress_tasks(ctx))
+    if kpi == "parents":
+        by_id = {t.id: t for t in ctx.tasks}
+        return plain(sorted((by_id[p] for p in parent_tasks(ctx)), key=lambda t: t.created_at))
+    if kpi == "subtasks_done":
+        return plain(subtasks_done_parents(ctx))
+    if kpi == "ready_to_close":
+        return plain(ready_to_close(ctx))
     if kpi == "reviewed":
         col = review_column(ctx, review)
         return time_in_column_items(ctx, col.id) if col else []
