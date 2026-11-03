@@ -18,6 +18,13 @@ export const useBoardView = (project: string, board: string) =>
     queryFn: () => api.boardView(project, board),
     enabled: !!project && !!board,
   });
+/** Every tag of the project (all boards), without loading any board. */
+export const useTags = (projectId: number | undefined) =>
+  useQuery({
+    queryKey: ["tags", projectId],
+    queryFn: () => api.tags(projectId as number),
+    enabled: projectId !== undefined,
+  });
 export const useIdeas = (p: { project?: number; status?: string; tag?: string; sort?: IdeaSort }) =>
   useQuery({ queryKey: ["ideas", p], queryFn: () => api.ideas(p) });
 export const useIdea = (id: number | null) =>

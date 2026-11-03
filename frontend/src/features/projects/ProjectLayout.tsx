@@ -1,4 +1,4 @@
-import { Lightbulb, Plus, Settings } from "lucide-react";
+import { BarChart3, Lightbulb, Plus, Settings } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,11 @@ export function ProjectLayout() {
           <NavLink to={`/p/${slug}/ideas`} className={tab}>
             <Lightbulb size={14} /> Ideas
           </NavLink>
+          {project.my_role === "admin" && (
+            <NavLink to={`/p/${slug}/analytics`} className={tab}>
+              <BarChart3 size={14} /> Analytics
+            </NavLink>
+          )}
         </nav>
         <NavLink
           to={`/p/${slug}/settings${current ? `?board=${current}` : ""}`}

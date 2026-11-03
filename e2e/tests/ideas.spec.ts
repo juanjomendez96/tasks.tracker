@@ -71,6 +71,8 @@ test("an idea opens in a big modal where every part is edited in place", async (
   await dialog.getByRole("button", { name: "Link", exact: true }).click();
   await dialog.getByLabel("Link", { exact: true }).fill("https://example.com/mock");
   await dialog.getByLabel("Link", { exact: true }).press("Enter");
+  // wait for the new link to be saved and shown: removing the old one from stale data would undo it
+  await expect(dialog.getByRole("button", { name: "Remove link https://example.com/mock" })).toBeVisible();
   await dialog.getByRole("button", { name: "Remove link https://example.com/design" }).click();
 
   await expect

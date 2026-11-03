@@ -281,3 +281,73 @@ export type SecurityEvent = {
   summary: string;
   created_at: string;
 };
+
+// --- Analytics: exactly what the API returns; the page only formats it ---------------------
+export interface Duration {
+  median_days: number | null;
+  p85_days: number | null;
+  count: number;
+}
+export interface AgedTask {
+  task_id: number;
+  key: string;
+  title: string;
+  age_days: number;
+}
+export interface ClaudeShareTotals {
+  created_claude: number;
+  created_user: number;
+  created_share: number | null;
+  activity_claude: number;
+  activity_user: number;
+  activity_share: number | null;
+}
+export interface Kpis {
+  period: number;
+  tz: string;
+  window_start: string;
+  window_end: string;
+  throughput: { total: number; weeks: { week: string; count: number }[] };
+  lead_time: Duration;
+  cycle_time: Duration;
+  wip: {
+    total: number;
+    over_limit_count: number;
+    columns: {
+      column_id: number;
+      name: string;
+      board_id: number;
+      board_name: string;
+      count: number;
+      wip_limit: number | null;
+      over_limit: boolean;
+    }[];
+  };
+  blocked: { count: number; tasks: AgedTask[] };
+  overdue: { count: number; tasks: (AgedTask & { due_date: string; days_overdue: number })[] };
+  oldest_open: { tasks: AgedTask[] };
+  created_vs_completed: { weeks: { week: string; created: number; completed: number; net: number }[] };
+  claude_share: { weeks: (ClaudeShareTotals & { week: string })[]; totals: ClaudeShareTotals };
+  ideas_funnel: { new: number; exploring: number; promoted: number; discarded: number; tasks_from_ideas: number };
+}
+export interface KpiFilters {
+  period: number;
+  board?: string;
+  tag?: string;
+}
+/** Which number (or chart point) a task list explains. */
+export interface DrillQuery {
+  kpi: string;
+  week?: string;
+  column?: number;
+  actor?: "claude" | "user";
+}
+export interface DrillRow {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  column_name: string;
+  at: string;
+}

@@ -13,6 +13,7 @@ from app import schemas
 from app.db import SessionLocal
 from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
 from app.services import (
+    analytics,
     boards,
     comments,
     fields,
@@ -277,6 +278,30 @@ async def set_tag_color(project: str, tag: str, color: str) -> dict:
     async with SessionLocal() as db:
         proj = await projects.get_project(db, principal, project)
         return await tags.set_color(db, principal, proj.id, tag, schemas.TagColorIn(color=color))
+
+
+@tool
+async def get_kpis(
+    project: str,
+    board: str | None = None,
+    days: int = 30,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> dict:
+    """The project's flow KPIs, the same numbers as its Analytics page (project admins only).
+
+    Throughput and created vs completed per week, lead and cycle time (median and 85th
+    percentile, in days), work in progress against column limits, blocked and overdue tasks,
+    the oldest open tasks, Claude's share of the work, and the ideas funnel.
+    `days` is 7, 30 or 90; `board` (slug or id) and `tag` narrow the tasks; `tz` is an IANA
+    name such as "Europe/Madrid" and decides local days and the Monday-based weeks.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        result = await analytics.kpis(
+            db, principal, project, period=days, board=board, tag=tag, tz=tz
+        )
+        return result.model_dump(mode="json")
 
 
 # --- Tasks -------------------------------------------------------------------
