@@ -100,6 +100,8 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
 - Ideas: `add_idea`, `update_idea`, `list_ideas`, `promote_idea` (onto a board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`
 - Analytics (project admins only): `get_kpis`
+- Roadmap and milestones (project admins only): `get_roadmap`, `create_milestone`. `create_task` and
+  `update_task` also take `start_date` and `milestone`; setting a milestone needs project admin.
 
 `board` arguments default to the project's first board. Deleting projects, boards, columns and fields is
 only possible in the UI.
@@ -155,13 +157,17 @@ across all its boards. Set the key in the project's settings. Claude and the sea
 
 ### The task dialog
 
-A task opens in one dialog with no edit mode. Click the title, a badge (column, priority, due date,
-tags), the description, the output or any other part and change it in place. Every change is saved at
-once and shows up in the task's **history** on the right, together with who created it and its pull
-requests.
+A task opens in one dialog with no edit mode. Click the title, a badge (column, priority, start date,
+due date, milestone, tags), the description, the output or any other part and change it in place. Every
+change is saved at once and shows up in the task's **history** on the right, together with who created it
+and its pull requests.
 
 Besides the description, a task has:
 
+- **Start**: an optional start date. The task's bar on the roadmap begins there. A start date cannot be
+  after the due date.
+- **Milestone**: the one milestone of the project the task belongs to, such as a release. Project admins
+  choose it. Everyone else sees it as read-only text.
 - **Output**: what the work produced, in markdown.
 - **Pull requests**: links, shown as `owner/repo#12`.
 - **Linked tasks**: relates to, blocks / is blocked by, causes / is caused by, duplicates and follows up,
@@ -218,6 +224,30 @@ The filters are the period (7, 30 or 90 days), the board and the tag. They live 
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.
+
+### Roadmap
+
+Each project has a **Roadmap** tab. Only project admins see it, and the API refuses everyone else. It
+shows the planned work on a timeline:
+
+- **Lanes**: one lane per board. A task with a due date is a bar from its start date (or the day it was
+  created, when it has none) to its due date. Done tasks are faded.
+- **Today line**: a vertical line at today's date. An overdue task has a warning segment from its due
+  date to that line.
+- **Zoom**: week, month or quarter, and a window of 1 to 24 months.
+- **Milestones**: a marker at each target date, with the done and total count of its tasks. A milestone
+  is late when its date has passed and tasks in it are still open. Select a milestone to highlight its
+  tasks.
+- **Dependencies**: a blocking link draws an arrow from the blocker to the blocked task. The arrow is a
+  conflict when the blocker is due after the blocked task starts.
+- **Unscheduled**: open tasks without a due date, urgent first. **Later**: open ideas (status new or
+  exploring), best impact for least effort first.
+
+Drag a bar to move it. Both dates move together, as one history entry. Drag a bar's end to change only
+its due date. Drag a task from **Unscheduled** onto the timeline to give it a due date. Click a bar to
+open its task dialog.
+
+The board and tag filters and the zoom are in the URL, so a view can be linked.
 
 ### Customisation
 
