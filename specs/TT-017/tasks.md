@@ -4,14 +4,14 @@ _Ordered; one red-green-refactor cycle and one commit each. Status: waiting for 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Periods 180 and 365 | REQ-TT-017-02 | TEST-TT-017-02 | todo |
-| 2 | Completion rate, done by board/tag/priority, lead time trend (service, schema, drill kinds) | REQ-TT-017-03, REQ-TT-017-05, REQ-TT-017-06, REQ-TT-017-12 | TEST-TT-017-03, TEST-TT-017-05, TEST-TT-017-06, TEST-TT-017-12 | todo |
-| 3 | On time vs late, planned vs actual | REQ-TT-017-04, REQ-TT-017-10, REQ-TT-017-12 | TEST-TT-017-04, TEST-TT-017-10, TEST-TT-017-12 | todo |
-| 4 | Due soon, overdue by age, no due date | REQ-TT-017-07, REQ-TT-017-08, REQ-TT-017-09, REQ-TT-017-12 | TEST-TT-017-07, TEST-TT-017-08, TEST-TT-017-09, TEST-TT-017-12 | todo |
-| 5 | Milestone progress and at risk | REQ-TT-017-11, REQ-TT-017-12 | TEST-TT-017-11, TEST-TT-017-12 | todo |
-| 6 | Tabs and URL state | REQ-TT-017-01 | TEST-TT-017-01 | todo |
-| 7 | Overview and Dates tiles, charts, drill-downs | REQ-TT-017-13 | TEST-TT-017-13 | todo |
-| 8 | Performance check on 1,000 tasks / 10,000 rows | REQ-TT-017-14 | TEST-TT-017-14 | todo |
+| 1 | Periods 180 and 365 | REQ-TT-017-02 | TEST-TT-017-02 | done |
+| 2 | Completion rate, done by board/tag/priority, lead time trend (service, schema, drill kinds) | REQ-TT-017-03, REQ-TT-017-05, REQ-TT-017-06, REQ-TT-017-12 | TEST-TT-017-03, TEST-TT-017-05, TEST-TT-017-06, TEST-TT-017-12 | done |
+| 3 | On time vs late, planned vs actual | REQ-TT-017-04, REQ-TT-017-10, REQ-TT-017-12 | TEST-TT-017-04, TEST-TT-017-10, TEST-TT-017-12 | done |
+| 4 | Due soon, overdue by age, no due date | REQ-TT-017-07, REQ-TT-017-08, REQ-TT-017-09, REQ-TT-017-12 | TEST-TT-017-07, TEST-TT-017-08, TEST-TT-017-09, TEST-TT-017-12 | done |
+| 5 | Milestone progress and at risk | REQ-TT-017-11, REQ-TT-017-12 | TEST-TT-017-11, TEST-TT-017-12 | done |
+| 6 | Tabs and URL state | REQ-TT-017-01 | TEST-TT-017-01 | done |
+| 7 | Overview and Dates tiles, charts, drill-downs | REQ-TT-017-13 | TEST-TT-017-13 | done |
+| 8 | Performance check on 1,000 tasks / 10,000 rows | REQ-TT-017-14 | TEST-TT-017-14 | done |
 | 9 | Docs: README Analytics section, CLAUDE.md (tabs owned here) | all (documentation) | none (trace check) | todo |
 
 ## Test plan
