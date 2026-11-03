@@ -1,0 +1,15 @@
+# Tasks: TT-015
+
+_Ordered; one red-green-refactor cycle and one commit each. Status: waiting for G1 and G2+G3._
+
+| # | Task | Requirements | Tests | Status |
+|---|---|---|---|---|
+| 1 | Regression tests (two changes in one tick) on Roadmap, Analytics and Ideas, seen failing | REQ-TT-015-01 | TEST-TT-015-01 | todo |
+| 2 | `useSetSearchParam` and the three pages use it; existing URL tests still pass | REQ-TT-015-01, REQ-TT-015-02 | TEST-TT-015-01, TEST-TT-015-02 | todo |
+| 3 | Docs: CLAUDE.md convention line | all (documentation) | none (trace check) | todo |
+
+## Test plan (Playwright, `e2e/tests/url-filters.spec.ts`)
+| Test | Verifies |
+|---|---|
+| TEST-TT-015-01 | REQ-TT-015-01 on each of the three pages |
+| TEST-TT-015-02 | REQ-TT-015-02: the existing URL tests of roadmap, analytics and ideas, run unchanged |
