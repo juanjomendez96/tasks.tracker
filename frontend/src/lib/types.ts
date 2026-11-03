@@ -249,6 +249,28 @@ export interface ClaudeSession {
   model: string | null;
   started_at: string;
   ended_at: string | null;
+  user_id: number | null; // the person whose session it is
+  web_session_id: string | null;
+  transcript_path: string | null; // the path only
+  git_commit: string | null;
+  claude_code_version: string | null;
+  start_source: string | null;
+  end_reason: string | null;
+  last_active_at: string | null;
+  status: SessionStatus;
+}
+
+export type SessionStatus = "open" | "ended" | "not_closed";
+export type SessionFilters = { project?: string; branch?: string; status?: string; since?: string; until?: string };
+
+/** A session that touched a task (the task dialog's list). */
+export interface TaskSession {
+  id: number;
+  external_session_id: string;
+  title: string;
+  relation: "created" | "worked_on" | "completed";
+  status: SessionStatus;
+  started_at: string;
 }
 
 export interface SessionDetail extends ClaudeSession {

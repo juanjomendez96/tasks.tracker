@@ -6,7 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
-from app.services import boards, events, fields, links, milestones, permissions, projects
+from app.services import (
+    boards,
+    events,
+    fields,
+    links,
+    milestones,
+    permissions,
+    projects,
+    session_links,
+)
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -86,6 +95,7 @@ async def add_pull_request(db: AsyncSession, principal: Principal, task_id: int,
     if clean not in task.pull_requests:
         task.pull_requests = [*task.pull_requests, clean]
         events.record(db, "task", task.id, "pull_request_added", principal, {"url": clean})
+        await session_links.link_from_change(db, principal, task.id, "worked_on")
         await db.commit()
         events.publish(
             "task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id
@@ -237,6 +247,7 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
     db.add(task)
     await db.flush()
     events.record(db, "task", task.id, "created", principal, {"title": task.title})
+    await session_links.link_from_change(db, principal, task.id, "created")
     await db.commit()
     events.publish("task.created", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
@@ -286,6 +297,7 @@ async def update_task(
         if values:
             payload["values"] = values  # what they became, so the history can say it
         events.record(db, "task", task.id, "updated", principal, payload)
+        await session_links.link_from_change(db, principal, task.id, "worked_on")
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
@@ -316,6 +328,8 @@ async def move_task(
     task.position = await _position_between(db, column.id, task.id, data.after_id, data.before_id)
     task.column_id = column.id
     events.record(db, "task", task.id, "moved", principal, {"from": from_column, "to": column.id})
+    relation = "completed" if column.is_done else "worked_on"
+    await session_links.link_from_change(db, principal, task.id, relation)
     await db.commit()
     events.publish("task.moved", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task

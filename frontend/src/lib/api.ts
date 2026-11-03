@@ -16,6 +16,8 @@ import type {
   ProjectSettings,
   SavedView,
   SessionDetail,
+  SessionFilters,
+  TaskSession,
   TagInfo,
   Task,
   Activity,
@@ -296,8 +298,12 @@ export const api = {
     request<Task[]>(`/ideas/${id}/promote`, send("POST", data)),
 
   // sessions
-  sessions: () => request<ClaudeSession[]>("/sessions"),
-  session: (id: number) => request<SessionDetail>(`/sessions/${id}`),
+  sessions: (filters: SessionFilters = {}) => {
+    const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]);
+    return request<ClaudeSession[]>(`/sessions${q.size ? `?${q}` : ""}`);
+  },
+  session: (ref: number | string) => request<SessionDetail>(`/sessions/${encodeURIComponent(String(ref))}`),
+  taskSessions: (taskId: number) => request<TaskSession[]>(`/tasks/${taskId}/sessions`),
 };
 
 export type IdeaStatusFilter = IdeaStatus | "open";

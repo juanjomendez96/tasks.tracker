@@ -87,8 +87,25 @@ claude mcp add --transport http tasks-tracker http://localhost:8000/mcp \
 
 Revoke a token on the same page when you stop using it. A revoked token stops working at once.
 
-Then ask Claude things like "show me the board for inbox", "start a session for this work and create a
-task for the bug we just found", or run the `plan_next_steps` prompt.
+3. Restart Claude Code from that shell, then check the connection:
+
+   ```sh
+   make doctor
+   ```
+
+   It says whether the token is set and accepted, whether the API answers, and whether the session hooks
+   are configured, and how to fix each one. It never prints the token.
+
+**Sessions are recorded automatically.** The repository's `.claude/settings.json` runs
+`scripts/claude_session_hook.py` when a Claude Code session starts, stops and ends. With the same token it
+records the session under Claude Code's own session id (the one `claude --resume` takes), with the folder,
+git branch and commit, model and transcript path (never the transcript's content). The project comes from
+[`.tasks-tracker.json`](.tasks-tracker.json). Claude is told the id, so its notes and summary land on the
+right session. The hook never slows Claude down or stops it: it gives up after 2 seconds and writes why to
+`~/.claude/tasks-tracker-hook.log` (without the token).
+
+Then ask Claude things like "show me the board for inbox", "create a task for the bug we just found",
+or run the `plan_next_steps` prompt.
 
 The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp-tools.md). In short:
 
@@ -232,8 +249,17 @@ URL.
 
 ### Claude sessions
 
-Claude registers its sessions with `start_session`, logs progress with `log_session_note`, links the
-tasks it worked on with `link_task_to_session`, and closes the session with `end_session`.
+Every Claude Code session in this repository is recorded by the session hook (see Connect Claude
+Code). Claude adds notes with `log_session_note` and a summary with `end_session`. Tasks Claude creates,
+changes, moves, comments on or adds a pull request to are linked to its session automatically (created,
+worked on, completed when moved to a done column); `link_task_to_session` links one by hand.
+
+The **Claude sessions** page lists them with filters for project, branch, status and dates (kept in the
+URL). A session shows its id and the `claude --resume <id>` command, each with a copy button, its status
+(**open**, **ended**, or **not closed** when it has had no activity for 12 hours), start, end or last
+activity, duration, branch and commit, model, the tasks it touched, notes and summary. A task's dialog
+lists the sessions that touched it. A session belongs to the person whose token recorded it: only they
+can change it, and a session without a project is visible to them and to application admins only.
 
 ### Analytics
 
