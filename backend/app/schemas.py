@@ -823,7 +823,32 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
-    days: int | None = None  # days late, days overdue, or actual minus planned days
+    days: int | None = None  # days late, days overdue, actual minus planned, tasks blocked
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------

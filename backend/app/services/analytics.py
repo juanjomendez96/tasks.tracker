@@ -23,8 +23,10 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
-    "due_soon", "overdue_age", "no_due", "milestone",
+    "due_soon", "overdue_age", "no_due", "milestone", "blocked_time", "blocked_week",
+    "top_blockers",
 )  # fmt: skip
+TOP_BLOCKERS_SHOWN = 20
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
 OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
@@ -86,6 +88,7 @@ class Item:
     actor: str | None = None
     started_at: datetime | None = None  # cycle time: when the work left the first column
     days: int | None = None  # days late / overdue, or actual minus planned (TT-017)
+    blocked_days: float | None = None  # days blocked, or the longest current block (TT-019)
 
 
 @dataclass
@@ -747,6 +750,225 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
     )
 
 
+# --- Blocked (TT-019) ---------------------------------------------------------------------
+# A task is blocked by B while a `blocks` link B -> task exists, B is open and not deleted, and the
+# task itself is open. The spans are replayed from the activity log (REQ-TT-019-01).
+
+Span = tuple[datetime, datetime]
+
+
+def _clip(spans: list[Span], start: datetime, end: datetime) -> list[Span]:
+    return [(max(a, start), min(b, end)) for a, b in spans if min(b, end) > max(a, start)]
+
+
+def _merge(spans: list[Span]) -> list[Span]:
+    out: list[Span] = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _minus(spans: list[Span], holes: list[Span]) -> list[Span]:
+    """`spans` without the parts covered by `holes`."""
+    out = []
+    for a, b in spans:
+        cursor = a
+        for h0, h1 in sorted(holes):
+            if h1 <= cursor or h0 >= b:
+                continue
+            if h0 > cursor:
+                out.append((cursor, h0))
+            cursor = max(cursor, h1)
+        if cursor < b:
+            out.append((cursor, b))
+    return out
+
+
+def _done_spans(ctx: Ctx, task: TaskRow) -> list[Span]:
+    """When the task sat in a done column, from its moves (open spans end now)."""
+    moves = ctx.moves.get(task.id, [])
+    column = moves[0].src if moves else task.column_id
+    spans, since = [], task.created_at if ctx.is_done(column) else None
+    for m in moves:
+        if since is None and ctx.is_done(m.dst):
+            since = m.at
+        elif since is not None and not ctx.is_done(m.dst):
+            spans.append((since, m.at))
+            since = None
+    if since is not None:
+        spans.append((since, ctx.now))
+    return spans
+
+
+def _total_days(spans: list[Span]) -> float:
+    return _days(sum((b - a).total_seconds() for a, b in spans)) or 0.0
+
+
+@dataclass
+class Blocking:
+    intervals: dict[int, list[Span]]  # blocked task id -> merged blocked intervals
+    pairs: dict[tuple[int, int], list[Span]]  # (blocker, blocked) -> its own blocked spans
+    current: set[tuple[int, int]]  # pairs whose link exists now
+
+
+async def _blocking(db: AsyncSession, ctx: Ctx) -> Blocking:
+    """Replay link and deletion history into blocked intervals per task (REQ-TT-019-01)."""
+    rows = await db.execute(
+        select(
+            ActivityLog.entity_id, ActivityLog.action, ActivityLog.created_at, ActivityLog.payload
+        )
+        .join(Task, Task.id == ActivityLog.entity_id)
+        .where(
+            Task.project_id == ctx.project_id,
+            ActivityLog.entity_type == "task",
+            ActivityLog.action.in_(("linked", "unlinked")),
+        )
+        .order_by(ActivityLog.created_at, ActivityLog.id)
+    )
+    events: dict[tuple[int, int], list[tuple[datetime, bool]]] = {}
+    for task_id, action, when, payload in rows.all():
+        other = payload.get("other")
+        if action == "linked" and payload.get("kind") == "blocked_by":
+            events.setdefault((other, task_id), []).append((when, True))
+        elif action == "unlinked":  # the row has no kind: any unlink ends the pair (C4)
+            events.setdefault((other, task_id), []).append((when, False))
+    links = await db.execute(
+        select(TaskLink.source_id, TaskLink.target_id, TaskLink.created_at)
+        .join(Task, Task.id == TaskLink.target_id)
+        .where(Task.project_id == ctx.project_id, TaskLink.type == "blocks")
+    )
+    current = set()
+    for source, target, made in links.all():
+        current.add((source, target))
+        if not any(on for _, on in events.get((source, target), [])):
+            events.setdefault((source, target), []).insert(0, (made, True))  # before history
+    deleted_rows = await db.execute(
+        select(ActivityLog.entity_id, ActivityLog.created_at).where(
+            ActivityLog.entity_type == "task",
+            ActivityLog.action == "deleted",
+            ActivityLog.payload["project_id"].as_integer() == ctx.project_id,
+        )
+    )
+    deleted = {task_id: when for task_id, when in deleted_rows.all()}
+    by_id = {t.id: t for t in ctx.everything}
+    done = {t.id: _done_spans(ctx, t) for t in ctx.everything}
+
+    pairs: dict[tuple[int, int], list[Span]] = {}
+    for (blocker, blocked), changes in events.items():
+        if blocked not in by_id:
+            continue
+        spans, since = [], None
+        for when, on in sorted(changes, key=lambda c: c[0]):
+            if on and since is None:
+                since = when
+            elif not on and since is not None:
+                spans.append((since, when))
+                since = None
+        if since is not None:
+            spans.append((since, ctx.now))
+        end = deleted.get(blocker, ctx.now) if blocker not in by_id else ctx.now
+        spans = _clip(spans, by_id[blocked].created_at, end)
+        spans = _minus(spans, done.get(blocker, []) + done[blocked])
+        if spans:
+            pairs[(blocker, blocked)] = spans
+    intervals: dict[int, list[Span]] = {}
+    for (_, blocked), spans in pairs.items():
+        intervals.setdefault(blocked, []).extend(spans)
+    return Blocking({k: _merge(v) for k, v in intervals.items()}, pairs, current)
+
+
+def blocked_time_items(ctx: Ctx, b: Blocking) -> list[Item]:
+    """The sample (first done in the period) with how long each was blocked (REQ-TT-019-03)."""
+    out = []
+    for i in lead_items(ctx):
+        spans = _clip(b.intervals.get(i.task.id, []), i.task.created_at, i.at)
+        out.append(Item(i.task, i.at, i.column_id, blocked_days=_total_days(spans)))
+    return out
+
+
+def _week_end(ctx: Ctx, week: date) -> datetime:
+    return min(ctx.local_midnight(week + timedelta(days=7)), ctx.now)
+
+
+def blocked_week_items(ctx: Ctx, b: Blocking, week: date) -> list[Item]:
+    """Tasks blocked (and open) at the end of the week (REQ-TT-019-04)."""
+    end = _week_end(ctx, week)
+    out = []
+    for task in ctx.tasks:
+        hit = next((s for s in b.intervals.get(task.id, []) if s[0] <= end <= s[1]), None)
+        if hit and task.created_at <= end:
+            out.append(Item(task, hit[0], blocked_days=_total_days([(hit[0], end)])))
+    return sorted(out, key=lambda i: i.at)
+
+
+def top_blocker_items(ctx: Ctx, b: Blocking) -> list[Item]:
+    """Open tasks that block open, filtered tasks now; most blocked first (REQ-TT-019-05)."""
+    open_here = {t.id for t in open_tasks(ctx)}
+    by_id = {t.id: t for t in ctx.everything}
+    found: dict[int, list[float]] = {}
+    for blocker, blocked in b.current:
+        if blocked not in open_here or blocker not in by_id or not ctx.is_open(by_id[blocker]):
+            continue
+        now_span = next((s for s in b.pairs.get((blocker, blocked), []) if s[1] >= ctx.now), None)
+        length = _total_days([now_span]) if now_span else 0.0
+        found.setdefault(blocker, []).append(length)
+    ranked = sorted(found.items(), key=lambda kv: (-len(kv[1]), -max(kv[1]), kv[0]))
+    return [
+        Item(by_id[i], by_id[i].created_at, blocked_days=max(lengths), days=len(lengths))
+        for i, lengths in ranked
+    ]
+
+
+async def blockers_summary(db: AsyncSession, ctx: Ctx) -> schemas.BlockersOut:
+    b = await _blocking(db, ctx)
+    sample = blocked_time_items(ctx, b)
+    values = [i.blocked_days for i in sample]
+    ever = sum(1 for v in values if v > 0)
+    median = percentile(values, 0.5)
+    top = top_blocker_items(ctx, b)
+    return schemas.BlockersOut(
+        sample=len(sample),
+        blocked_count=ever,
+        median_blocked_days=None if median is None else round(median, 1),
+        share_blocked=round(100 * ever / len(sample), 1) if sample else None,
+        weeks=[
+            schemas.WeekCount(week=w.isoformat(), count=len(blocked_week_items(ctx, b, w)))
+            for w in ctx.weeks
+        ],
+        top=[
+            schemas.TopBlocker(
+                task_id=i.task.id,
+                key=i.task.key,
+                title=i.task.title,
+                board_name=ctx.columns[i.task.column_id].board_name,
+                board_slug=ctx.columns[i.task.column_id].board_slug,
+                blocks=i.days,
+                longest_days=i.blocked_days,
+            )
+            for i in top[:TOP_BLOCKERS_SHOWN]
+        ],
+        top_total=len(top),
+    )
+
+
+async def blockers(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> schemas.BlockersOut:
+    """The Blockers tab (TT-019); project admins only, like every KPI."""
+    filters = _filters(period, board, tag, tz)
+    return await blockers_summary(db, await _context(db, principal, project_ref, filters))
+
+
 async def kpis(
     db: AsyncSession,
     principal: Principal,
@@ -826,6 +1048,14 @@ async def _drill_items(
         if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
             raise Invalid("milestone must be the id of a milestone of this project")
         return milestone_items(ctx, milestone)
+    if kpi == "blocked_time":
+        return [i for i in blocked_time_items(ctx, await _blocking(db, ctx)) if i.blocked_days]
+    if kpi == "blocked_week":
+        if week is None:
+            raise Invalid("blocked_week needs week=<monday>")
+        return blocked_week_items(ctx, await _blocking(db, ctx), week)
+    if kpi == "top_blockers":
+        return top_blocker_items(ctx, await _blocking(db, ctx))
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -867,6 +1097,7 @@ async def tasks_for(
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
             days=i.days,
+            blocked_days=i.blocked_days,
         )
         for i in items
     ]
