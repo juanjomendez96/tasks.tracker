@@ -217,6 +217,16 @@ On the frontend, `features/analytics` only lays out what the API returns. Every 
 tree-shaken modules it lists. ECharts loads with the Analytics page, and the wrapper turns animation off when
 reduced motion is requested. The decision is in [ADR-0006](adr/0006-use-apache-echarts-for-charts.md).
 
+## Roadmap
+
+The roadmap is a read path, like analytics. `app/services/roadmap.py` builds the plan for both the REST route
+and the `get_roadmap` MCP tool, with a fixed number of queries. Milestones are written by
+`app/services/milestones.py`, which checks project admin on every call. The page in `features/roadmap` draws
+the timeline with Apache ECharts as one custom series, so the bars, the today line, the dependency arrows and
+the milestone marks share one canvas. That series is registered in `features/analytics/echarts.ts`, the only
+file that imports ECharts, and the page loads only when its tab opens. Dragging is handled on the chart
+itself. The labels, the panels and the keyboard controls are ordinary DOM.
+
 ## Running the API
 
 The API command in `docker-compose.yml` runs `alembic upgrade head`, then uvicorn with `--reload` and

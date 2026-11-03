@@ -28,10 +28,10 @@ The role each group of tools needs:
 | Reads | `list_projects`, `get_board`, `list_boards`, `search_tasks`, `get_task`, `list_ideas`, the board resource, `plan_next_steps` | Any role on the project. Application auditors read every project. `list_projects` lists only the projects the person can see. |
 | Comments | `add_comment` | Reviewer or above. |
 | Content | `create_task`, `update_task`, `move_task`, `add_pull_request`, `link_tasks`, `unlink_tasks`, `add_idea`, `update_idea`, `promote_idea` | Editor or above. A board role on the board replaces the project role there. |
-| Project structure | `update_project`, `create_board`, `add_column`, `update_column`, `define_field`, `set_tag_color` | Project admin. |
+| Project structure | `update_project`, `create_board`, `add_column`, `update_column`, `define_field`, `set_tag_color`, `create_milestone` | Project admin. |
 | Projects | `create_project` | Application admin. |
 | Claude sessions | `start_session`, `log_session_note`, `link_task_to_session`, `end_session` | Not an application auditor. `start_session` for a project also needs editor on that project. |
-| Analytics | `get_kpis` | Project admin. |
+| Analytics and roadmap | `get_kpis`, `get_roadmap` | Project admin. |
 
 A project the person cannot see is reported as not found. A tool that the role does not allow fails with
 the message the REST API gives for the same request.
@@ -75,8 +75,8 @@ Conventions used below:
 |---|---|---|
 | `search_tasks` | `query` (str), `project` (str), `board` (str, needs `project`), `tag` (str), `column` (str, needs `project`), `priority` (see above), `fields` (object, e.g. `{"skill": "fastapi"}`), `limit` (int, `50`) | Search tasks by text, tag, priority or custom field values (exact match). |
 | `get_task` | `task_id` (key or id) | One task in full, including its output, its links to other tasks and its comments. |
-| `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. |
-| `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. |
+| `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id), `start_date` (str, `YYYY-MM-DD`), `milestone` (str, a milestone's name or id) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. `start_date` cannot be after the due date. `milestone` needs project admin. |
+| `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object), `start_date` (str, `YYYY-MM-DD`, or `""` to clear), `milestone` (str, a name or id, or `""` to clear) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. Setting or clearing `milestone` needs project admin; the other values need editor. |
 | `move_task` | `task_id` (key or id), `column` (str), `board` (str, defaults to the task's board), `position` (`top` or `bottom`, `bottom`) | Move a task to a column (by name or id), optionally on another board of its project. |
 | `add_pull_request` | `task_id` (key or id), `url` (str) | Attach a pull request link to a task without touching the ones already there. |
 
@@ -112,6 +112,17 @@ Idea statuses: `new`, `exploring`, `promoted`, `discarded`.
 `get_kpis` differs from the other tools: when `board` is left out, it counts all boards, not the first one.
 A bad `days` or `tz`, an unknown project or board, and a caller who is not a project admin all get a tool
 error that names the problem.
+
+## Roadmap and milestones
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `get_roadmap` | `project` (str), `board` (str, omitted means all boards), `months` (int, `6`; 1 to 24), `tag` (str) | The project's roadmap, the same data as its Roadmap page for the same filters. It returns one lane per board with a bar for each dated task in the window, the blocking links between them (with a `conflict` flag), the unscheduled open tasks, the open ideas (`later`) and the milestones with their done and total counts. The window is `months` long and starts on the first day of last month. Project admins only. Read-only. |
+| `create_milestone` | `project` (str), `name` (str, 1 to 120 characters), `date` (str, target date `YYYY-MM-DD`), `description` (str, `""`) | Add a milestone (a release or a deadline) to a project. Project admins only. Put tasks in it with `milestone` on `create_task` or `update_task`. |
+
+A `milestone` argument must match exactly one milestone of the project by name, or be its id. A name that
+matches none or several is a tool error. `get_roadmap` and `create_milestone` refuse anyone who is not a
+project admin.
 
 ## Claude sessions
 
