@@ -231,8 +231,9 @@ tasks it worked on with `link_task_to_session`, and closes the session with `end
 
 ### Analytics
 
-Each project has an **Analytics** tab. Only project admins see it, and the API refuses everyone else.
-It has its own tabs:
+Each project has an **Analytics** tab. Project admins see all of it. Other members of the project see
+only its People tab, with their own row (see below); the API refuses them everything else. It has its
+own tabs:
 
 - **Overview**: how the work flows.
   - Throughput and created vs completed, per week, and the completion rate (done for every task created)
@@ -257,6 +258,19 @@ It has its own tabs:
   - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
   - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
   - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
+- **People**: per person, and for Claude, in the period: tasks done (who made the first move to a done
+  column), created and commented on; reviews (moves out of the review column, passed or sent back); the
+  median lead and cycle time of the tasks they finished; open tasks they created. Work done through
+  Claude counts on Claude's row, and the person's row says "+N via Claude".
+  - Project admins see everyone with activity in the period or a membership. Every other member sees
+    only their own row, and the API refuses anyone else's numbers or lists.
+  - Rows are in username order with Claude last. On purpose there is no sorting, colouring or chart by a
+    number: these are not rankings.
+  - A project admin can turn the tab off in the project's settings (General → "Show per-person
+    numbers"); then nobody sees it, and the API answers 404.
+  - These are personal data about people's work. Where the tracker is used with employees, check with
+    whoever is responsible for data protection (a DPIA may be needed) before relying on them, and keep
+    the tab off until then.
 
 The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
