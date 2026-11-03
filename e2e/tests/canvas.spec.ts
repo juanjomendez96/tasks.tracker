@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import path from "node:path";
-import { AUTH_DIR } from "../auth";
-import { type Seed, evidence, runAccount, seedProject } from "../helpers";
+import { AUTH_DIR, createPerson, retire } from "../auth";
+import { type Seed, evidence, runAccount, seedProject, sessionApi } from "../helpers";
 
 const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
 
@@ -481,5 +481,99 @@ test.describe("converting notes, authors and comments", () => {
     await items.first().getByRole("button", { name: "Delete comment" }).click();
     await expect(items).toHaveCount(1);
     expect(((await (await seed.api.get(`/api/tasks/${task}/comments`)).json()) as unknown[]).length).toBe(1);
+  });
+});
+
+test.describe("roles", () => {
+  test.beforeEach(async () => {
+    await clearCanvas(seed);
+  });
+
+  test("reviewers comment, auditors only read, editors change, outsiders see no Canvas tab", async ({ browser }) => {
+    // TEST-TT-011-30 verifies REQ-TT-011-21, REQ-TT-011-22 and REQ-TT-011-23.
+    const mine = await addNote(seed, "Team note", 200, 150);
+    const admin = await sessionApi();
+    const people = {
+      reviewer: await createPerson(admin),
+      auditor: await createPerson(admin),
+      editor: await createPerson(admin),
+      outsider: await createPerson(admin),
+    };
+    try {
+      for (const role of ["reviewer", "auditor", "editor"] as const)
+        await seed.api.post(`/api/projects/${seed.project.id}/members`, { data: { username: people[role].username, role } });
+      const open = async (who: keyof typeof people) => {
+        const context = await browser.newContext({ storageState: people[who].storageState, viewport: { width: 1440, height: 900 } });
+        const page = await context.newPage();
+        await page.goto(canvasUrl(seed));
+        return { page, context };
+      };
+
+      // reviewer: reads and comments, changes nothing
+      {
+        const { page, context } = await open("reviewer");
+        await expect(note(page, "Team note")).toBeVisible();
+        await expect(page.getByRole("button", { name: "New note" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "New group" })).toHaveCount(0);
+        const card = note(page, "Team note");
+        await card.hover();
+        for (const name of ["Colour", "Make idea", "Make task", "Delete note", "Resize note"]) await expect(card.getByRole("button", { name })).toHaveCount(0);
+        await expect(card.getByRole("button", { name: "Comments", exact: true })).toBeVisible();
+        const area = (await page.getByRole("region", { name: "Canvas" }).boundingBox())!;
+        await page.mouse.dblclick(area.x + 700, area.y + 400);
+        await dragBy(page, await centre(card), 100, 80);
+        await card.getByText("Team note").click();
+        await expect(page.getByRole("textbox", { name: "Note text" })).toHaveCount(0);
+        expect(await notesOf(seed)).toHaveLength(1);
+        expect(await noteById(seed, mine.id)).toMatchObject({ x: 200, y: 150 });
+        await card.hover();
+        await evidence(page, "canvas-roles");
+        await card.getByRole("button", { name: "Comments", exact: true }).click();
+        const thread = page.getByRole("dialog").getByRole("region", { name: "Comments" });
+        await thread.getByLabel("Write a comment").fill("Reviewed, looks fine");
+        await thread.getByRole("button", { name: "Comment", exact: true }).click();
+        await expect(thread.getByText("Reviewed, looks fine")).toBeVisible();
+        await expect(thread.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
+        await context.close();
+      }
+
+      // auditor: reads only, not even comments
+      {
+        const { page, context } = await open("auditor");
+        await expect(note(page, "Team note")).toBeVisible();
+        await expect(page.getByRole("button", { name: "New note" })).toHaveCount(0);
+        const card = note(page, "Team note");
+        await card.hover();
+        await card.getByRole("button", { name: /^\d+ comments$/ }).click();
+        const thread = page.getByRole("dialog").getByRole("region", { name: "Comments" });
+        await expect(thread.getByText("Reviewed, looks fine")).toBeVisible();
+        await expect(thread.getByLabel("Write a comment")).toHaveCount(0);
+        await context.close();
+      }
+
+      // editor: all the controls
+      {
+        const { page, context } = await open("editor");
+        await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
+        const card = note(page, "Team note");
+        await card.hover();
+        for (const name of ["Colour", "Make idea", "Make task", "Delete note", "Resize note"]) await expect(card.getByRole("button", { name })).toHaveCount(1);
+        await context.close();
+      }
+
+      // a person who is not a member never sees the canvas, nor its tab
+      {
+        const { page, context } = await open("outsider");
+        await expect(page.getByText(/There is no project called/)).toBeVisible();
+        await expect(page.getByRole("link", { name: "Canvas" })).toHaveCount(0);
+        await expect(page.getByText("Team note")).toHaveCount(0);
+        const denied = await people.outsider.api.get(`/api/projects/${seed.project.id}/canvas`);
+        expect(denied.status()).toBe(404);
+        await context.close();
+      }
+    } finally {
+      await retire(admin, ...Object.values(people));
+      await admin.dispose();
+    }
   });
 });
