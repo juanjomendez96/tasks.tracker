@@ -10,3 +10,5 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T16:05Z | 1-3 | pending | G1 and G2+G3 waiting for maintainer approval | scope.md, requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-03T16:10Z | 1 | maintainer | G1 approved (scope with D1: fix Roadmap, Analytics and Ideas) | scope.md |
 | 2026-11-03T16:10Z | 2+3 | maintainer | G2+G3 approved (Class A, one approval) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-03T16:45Z | 4-5 | claude (claude-opus-5-5) | Tasks 1 to 3 built test-first: 3 regression tests seen failing on the bug, then passing; roadmap URL test 10/10 repeats; full e2e 92/92 twice; tsc clean; CLAUDE.md convention added. Also on this branch at the maintainer's request: the graphviz-diagrams skill from make skills-sync (separate commit, not part of TT-015's requirements) | frontend/, e2e/tests/url-filters.spec.ts, CLAUDE.md, .agents/skills/graphviz-diagrams |
+| 2026-11-03T16:45Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
