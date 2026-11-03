@@ -143,8 +143,9 @@ async def test_roadmap_migration_keeps_tasks_and_adds_nullable_columns():
 
 
 async def test_canvas_migration_keeps_every_comment_and_guards_the_downgrade():
-    """TEST-TT-011-22 verifies REQ-TT-011-32 and REQ-TT-011-20: comments keep task_id; the
-    downgrade stops while note comments exist and changes nothing."""
+    """TEST-TT-011-22 verifies REQ-TT-011-32; TEST-TT-011-15 verifies REQ-TT-011-20 (with the
+    unchanged test_comments.py): comments keep task_id and the downgrade stops while note
+    comments exist, changing nothing."""
     admin = create_async_engine(_base, isolation_level="AUTOCOMMIT")
     scratch = SCRATCH + "_canvas"
     url = _base.rsplit("/", 1)[0] + f"/{scratch}"
