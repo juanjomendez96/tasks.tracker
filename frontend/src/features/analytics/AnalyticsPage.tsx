@@ -6,6 +6,8 @@ import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
+import { DATES_EXPORTS, ExportMenu, type ExportItem, OVERVIEW_EXPORTS } from "./ExportMenu";
+import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -21,10 +23,11 @@ export interface TabProps {
 }
 
 /** The tabs of the page, in order. A new tab is one entry here; its id is the `tab=` value. */
-const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] = [
+const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabProps) => ReactNode }[] = [
   {
     id: "overview",
     label: "Overview",
+    exports: OVERVIEW_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <KpiTiles kpis={kpis} onPick={onPick} />
@@ -38,6 +41,7 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   {
     id: "dates",
     label: "Dates",
+    exports: DATES_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <DatesTab kpis={kpis} onPick={onPick} />
@@ -79,7 +83,8 @@ export function AnalyticsPage() {
 
   return (
     <div className="relative h-full overflow-y-auto px-6 pb-10">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <PrintHeader project={project.name} tab="Analytics" filters={filters} boardName={boards.find((b) => b.slug === filters.board)?.name} />
+      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <h2 className="mr-auto text-xl font-bold">Analytics</h2>
         <div role="group" aria-label="Period" className="flex rounded-chip border border-line bg-surface p-0.5">
           {PERIODS.map((p) => (
@@ -115,6 +120,7 @@ export function AnalyticsPage() {
             ))}
           </select>
         </label>
+        <ExportMenu project={slug} filters={filters} items={tab.exports} />
       </div>
 
       <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">
