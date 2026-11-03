@@ -191,7 +191,10 @@ async def update_project(
     )
     if taken_by_other:
         raise Invalid(f"the key {data.key} is already used by another project")
-    apply_changes(project, data.model_dump(exclude_unset=True, mode="json"))
+    changes = data.model_dump(exclude_unset=True, mode="json")
+    if "settings" in changes:  # merge: changing one setting never resets the others
+        changes["settings"] = {**(project.settings or {}), **changes["settings"]}
+    apply_changes(project, changes)
     events.record(db, "project", project.id, "updated", principal)
     await db.commit()
     events.publish("project.updated", {"id": project.id}, project.id)

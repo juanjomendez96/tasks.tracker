@@ -38,6 +38,15 @@ export const useMilestoneForecasts = (project: string) =>
     enabled: project !== "",
   });
 
+/** The People tab's rows (TT-024): everyone for project admins, otherwise only the caller. */
+export const usePeople = (project: string, filters: KpiFilters, review: number | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ["people", project, filters, review],
+    queryFn: () => api.people(project, filters, browserTimeZone(), review),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
 export const useDrill = (project: string, filters: KpiFilters, query: DrillQuery | null) =>
   useQuery({
     queryKey: ["analytics-tasks", project, filters, query],

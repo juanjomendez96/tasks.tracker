@@ -71,8 +71,9 @@ test("the tiles show what the API says and the filters live in the URL", async (
   await expect(page).toHaveURL(/board=/);
 });
 
-test("only project admins see the Analytics tab", async ({ browser }) => {
-  // TEST-TT-009-12 verifies REQ-TT-009-12 in the browser.
+test("only project admins see the KPI tabs; other members get only the People tab", async ({ browser }) => {
+  // TEST-TT-009-12 verifies REQ-TT-009-12 in the browser, as changed by TT-024 (P1): members who are not
+  // project admins open Analytics but see only the People tab, and the KPI endpoints refuse them.
   const admin = await sessionApi();
   const editor = await createPerson(admin);
   try {
@@ -84,10 +85,11 @@ test("only project admins see the Analytics tab", async ({ browser }) => {
     const page = await context.newPage();
     await page.goto(`/p/${seed.project.slug}`);
     await expect(page.getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Analytics", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
     await page.goto(`/p/${seed.project.slug}/analytics`);
-    await expect(page.getByText("Analytics is for project admins.")).toBeVisible();
-    await evidence(page, "analytics-refused");
+    await expect(page.getByRole("tab")).toHaveCount(1);
+    await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Overview" })).toHaveCount(0);
     const direct = await editor.api.get(`/api/projects/${seed.project.id}/analytics`);
     expect(direct.status()).toBe(403);
     await context.close();
@@ -156,8 +158,9 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
 });
 
 test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
-  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14 and TEST-TT-018-11 extend it
-  // to the Dates and Flow tabs; TEST-TT-020-07 to 10 boards and the board table.
+  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14, TEST-TT-018-11 and
+  // TEST-TT-024-10 extend it to the Dates, Flow and People tabs; TEST-TT-020-07 to 10 boards and the
+  // board table.
   test.setTimeout(240_000);
   const big = await seedProject("analytics big");
   try {
@@ -272,6 +275,19 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const blockersTook = Date.now() - blockersStarted;
     console.log(`analytics blockers tab after ${blockersTook} ms`);
     expect(blockersTook).toBeLessThan(1000);
+
+    // TEST-TT-024-10 verifies REQ-TT-024-10: the People tab within a second, server and page.
+    const peopleApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/people`)).ok()).toBe(true);
+    const peopleApiTook = Date.now() - peopleApi;
+    console.log(`analytics people API after ${peopleApiTook} ms`);
+    expect(peopleApiTook).toBeLessThan(1000);
+    const peopleStarted = Date.now();
+    await page.getByRole("tab", { name: "People" }).click();
+    await page.waitForFunction(() => document.querySelector('table[aria-label="People"] tbody tr') !== null);
+    const peopleTook = Date.now() - peopleStarted;
+    console.log(`analytics people tab after ${peopleTook} ms`);
+    expect(peopleTook).toBeLessThan(1000);
   } finally {
     await big.cleanup();
   }

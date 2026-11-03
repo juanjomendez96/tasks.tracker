@@ -5,6 +5,7 @@ export type FieldValue = string | number | boolean;
 
 export interface ProjectSettings {
   priority_colors: Partial<Record<Priority, string>>;
+  people_metrics: boolean; // the Analytics People tab (TT-024); on by default
 }
 
 /** A project as the Users page manages its access (TT-026): every project, for application admins. */
@@ -463,6 +464,31 @@ export interface DrillQuery {
   milestone?: number; // milestone
   review?: number; // reviewed: the review column (TT-018)
   target?: string; // forecast_remaining, forecast_history: open or milestone:<id>
+  person?: string; // person_*: a user id or "claude" (TT-024)
+}
+/** One person's numbers on the People tab (TT-024). */
+export interface PersonRow {
+  person: string;
+  username: string;
+  display_name: string;
+  status: "active" | "disabled" | "removed";
+  is_claude: boolean;
+  done: number;
+  created: number;
+  commented: number;
+  reviews_passed: number | null;
+  reviews_sent_back: number | null;
+  lead_median_days: number | null;
+  cycle_median_days: number | null;
+  open_created: number;
+  via_claude: number;
+}
+export interface People {
+  scope: "all" | "self";
+  review_column_id: number | null;
+  has_review_column: boolean;
+  columns: { column_id: number; name: string; board_name: string }[];
+  rows: PersonRow[];
 }
 export interface DrillRow {
   task_id: number;
