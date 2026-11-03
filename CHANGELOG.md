@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.27](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.26...v0.0.27) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- record Claude sessions in worktrees and background agents (TT-027) ([`4f6a5ac`](https://github.com/juanjomendez96/tasks.tracker/commit/4f6a5ac99683dc21478980f2ddda828c407355f3)) ([#27](https://github.com/juanjomendez96/tasks.tracker/pull/27)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.26](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.25...v0.0.26) - 2026-11-03
 
 1 commit: 1 fix.
