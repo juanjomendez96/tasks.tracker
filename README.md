@@ -134,15 +134,21 @@ role replaces the project role on that board only. Boards have no admin role; pr
 
 Rules that follow from these:
 
-- Only application admins create projects. The person who creates one names the project's first admin.
-- An application admin sees only the projects it is a member of.
+- Only application admins create projects. The first project admin is optional: it is filled in with
+  you, and an empty field creates a project with no members yet.
+- An application admin sees the content only of the projects it is a member of, but manages who has
+  access to every project from the **Users** page. Giving itself a role there opens the
+  project, and the grant is a security event like any other.
 - A project you cannot see does not exist for you: the app answers "not found".
 - A disabled account cannot sign in, and its sessions end at once. Enabling it gives everything back.
 - Removing someone from the application is a second step, after disabling: **Remove** (in the person's
   panel on the Users page) takes them out of every project and board. The account itself stays, so tasks,
   comments and history keep the name; enabling it later gives no project back.
-- Nobody can disable or remove their own account, and a project's only admin cannot be removed or
-  demoted until someone else is made admin there. The screens grey these actions out and say why.
+- Nobody can disable or remove their own account, and the last enabled application admin stays. The
+  screens grey these actions out and say why.
+- A project may have no project admin: its last admin can be demoted or removed, or leave, after a
+  confirmation that says so. The Users page's **Access** view marks such a project **No admin**, and
+  application admins give it one there.
 
 The **Users** page lists everyone with their role, status and projects. Search by name, and turn on **Show
 removed** to see removed accounts. Click a person to open their panel: application role, password and

@@ -48,6 +48,7 @@ import type {
   NoteGroup,
   NoteGroupPatch,
   NotePatch,
+  ProjectAccess,
 } from "./types";
 
 let csrfToken = "";
@@ -166,7 +167,8 @@ export const api = {
 
   // projects & boards
   projects: () => request<Project[]>("/projects"),
-  createProject: (data: { name: string; description?: string; color?: string; first_admin_username: string }) =>
+  accessProjects: () => request<ProjectAccess[]>("/projects/access"),
+  createProject: (data: { name: string; description?: string; color?: string; first_admin_username?: string }) =>
     request<Project>("/projects", send("POST", data)),
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (

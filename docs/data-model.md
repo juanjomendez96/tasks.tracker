@@ -158,7 +158,11 @@ The rules that follow from the tables:
 - A project the person has no role on does not exist for them. The API and MCP answer "not found", the same
   answer as for a project that does not exist (404). A role that is too low gets "forbidden" (403).
 - Application auditors get no membership rows. Removing the application role ends their access at once.
-- Only application admins create projects. The person who creates a project names its first project admin.
+- Only application admins create projects. Naming a first project admin is optional; without one the
+  project starts with no members (TT-026).
+- Application admins manage the members of every project (list, add, change, remove: `get_project_for_access`
+  in `services/projects.py`), even without a role in it; that does not let them read its content. A project
+  may have no project admin.
 - Claude sessions that belong to no project can be used by anyone except application auditors, who only read them.
 - A subscriber receives a project's live events only while it may see the project (see
   [architecture.md](architecture.md)).

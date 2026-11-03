@@ -6,15 +6,15 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useInvalidating } from "@/lib/queries";
-import type { AppRole, MemberRole, Project, User } from "@/lib/types";
-import { ONLY_ADMIN, PROJECT_ROLES, adminCounts, field, roleLabel, useProjectAccess } from "./access";
+import type { AppRole, MemberRole, ProjectAccess, User } from "@/lib/types";
+import { PROJECT_ROLES, adminCounts, field, useProjectAccess } from "./access";
 
 export const APP_ROLES: { id: AppRole; label: string; hint: string }[] = [
   { id: "admin", label: "Admin", hint: "creates projects and manages accounts" },
   { id: "user", label: "User", hint: "works in the projects they are a member of" },
   { id: "auditor", label: "Auditor", hint: "reads every project, changes nothing" },
 ];
-const USER_KEYS = ["users", "members", "candidates", "projects"];
+const USER_KEYS = ["users", "members", "candidates", "projects", "access-projects"];
 
 /** The status badges of an account, shared by the list and the panel. */
 export function Status({ user }: { user: User }) {
@@ -50,7 +50,7 @@ export function UserPanel({
 }: {
   user: User | null;
   users: User[];
-  projects: Project[]; // the projects the signed-in admin administers
+  projects: ProjectAccess[]; // every project (TT-026)
   meId: number | undefined;
   onClose: () => void;
   onResetPassword: (user: User) => void;
@@ -73,16 +73,14 @@ function PanelBody({
 }: {
   user: User;
   users: User[];
-  projects: Project[];
+  projects: ProjectAccess[];
   meId: number | undefined;
   onResetPassword: (user: User) => void;
 }) {
   const self = user.id === meId;
   const enabledAdmins = users.filter((u) => u.app_role === "admin" && !u.disabled).length;
   const lastAdmin = user.app_role === "admin" && !user.disabled && enabledAdmins <= 1;
-  const admins = adminCounts(users);
-  const mine = new Set(projects.map((p) => p.id));
-  const access = useProjectAccess();
+  const access = useProjectAccess(adminCounts(users));
   const update = useInvalidating((data: { app_role?: AppRole; disabled?: boolean }) => api.updateUser(user.id, data), USER_KEYS);
   const resetMfa = useInvalidating(() => api.resetMfa(user.id), USER_KEYS);
   const remove = useInvalidating(() => api.removeUser(user.id), USER_KEYS);
@@ -149,43 +147,34 @@ function PanelBody({
       </Section>
 
       <Section title="Projects">
-        {user.projects.length === 0 && <p className="text-ink-soft">Not a member of any project you can see.</p>}
+        {user.projects.length === 0 && <p className="text-ink-soft">Not a member of any project.</p>}
         <ul className="flex flex-col divide-y divide-line/60">
           {user.projects.map((p) => {
             const project = { id: p.project_id, name: p.name };
-            const onlyAdmin = p.role === "admin" && (admins.get(p.project_id) ?? 0) <= 1;
             return (
               <li key={p.project_id} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="min-w-40 flex-1 font-medium">{p.name}</span>
-                {mine.has(p.project_id) ? (
-                  <>
-                    {onlyAdmin && <span className="text-xs text-ink-soft">{ONLY_ADMIN}</span>}
-                    <select
-                      aria-label={`Role of ${user.username} in ${p.name}`}
-                      value={p.role}
-                      disabled={onlyAdmin || access.pending}
-                      onChange={(e) => access.change(user, project, e.target.value as MemberRole)}
-                      className={field}
-                    >
-                      {PROJECT_ROLES.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={onlyAdmin}
-                      aria-label={`Remove ${user.username} from ${p.name}`}
-                      onClick={() => access.change(user, project, "")}
-                    >
-                      <UserMinus size={13} /> Remove
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-ink-soft">{roleLabel(p.role)}</span>
-                )}
+                <select
+                  aria-label={`Role of ${user.username} in ${p.name}`}
+                  value={p.role}
+                  disabled={access.pending}
+                  onChange={(e) => access.change(user, project, e.target.value as MemberRole)}
+                  className={field}
+                >
+                  {PROJECT_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Remove ${user.username} from ${p.name}`}
+                  onClick={() => access.change(user, project, "")}
+                >
+                  <UserMinus size={13} /> Remove
+                </Button>
               </li>
             );
           })}
@@ -249,7 +238,7 @@ function PanelBody({
   );
 }
 
-function AddToProjects({ user, projects }: { user: User; projects: Project[] }) {
+function AddToProjects({ user, projects }: { user: User; projects: ProjectAccess[] }) {
   const [picked, setPicked] = useState<number[]>([]);
   const [role, setRole] = useState<MemberRole>("editor");
   const [failed, setFailed] = useState<string[]>([]);
