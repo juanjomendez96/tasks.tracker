@@ -86,3 +86,23 @@ test("a printed tab shows what it is and hides the app around it", async ({ page
   await expect(page.getByRole("img", { name: "Throughput per week" })).toHaveAttribute("data-animation", "off");
   await evidence(page, "analytics-print");
 });
+
+test("each tab's Export menu lists that tab's lists, with their parameters", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 on the Dates tab (TT-017), and that a list's extra
+  // parameters (days, bucket, group) reach the CSV.
+  await page.goto(`/p/${seed.project.slug}/analytics?tab=dates`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  const soon = menu.getByRole("menuitem", { name: /Download CSV: Due in the next 7 days/ });
+  await expect(soon).toBeVisible();
+  expect(new URL(await soon.getAttribute("href")!, page.url()).searchParams.get("days")).toBe("7");
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Finished late/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Open tasks$/ })).toHaveCount(0);
+  const [download] = await Promise.all([page.waitForEvent("download"), soon.click()]);
+  expect(download.suggestedFilename()).toMatch(/due_soon/);
+  await page.keyboard.press("Escape");
+
+  await page.locator("summary", { hasText: "Export" }).click();
+  const late31 = menu.getByRole("menuitem", { name: /Download CSV: Overdue 31\+ days/ });
+  expect(new URL((await late31.getAttribute("href"))!, page.url()).searchParams.get("bucket")).toBe("31+");
+});

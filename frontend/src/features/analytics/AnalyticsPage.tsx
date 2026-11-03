@@ -6,7 +6,7 @@ import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
-import { ExportMenu, OVERVIEW_EXPORTS } from "./ExportMenu";
+import { DATES_EXPORTS, ExportMenu, type ExportItem, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
@@ -23,10 +23,11 @@ export interface TabProps {
 }
 
 /** The tabs of the page, in order. A new tab is one entry here; its id is the `tab=` value. */
-const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] = [
+const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabProps) => ReactNode }[] = [
   {
     id: "overview",
     label: "Overview",
+    exports: OVERVIEW_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <KpiTiles kpis={kpis} onPick={onPick} />
@@ -40,6 +41,7 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   {
     id: "dates",
     label: "Dates",
+    exports: DATES_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <DatesTab kpis={kpis} onPick={onPick} />
@@ -118,7 +120,7 @@ export function AnalyticsPage() {
             ))}
           </select>
         </label>
-        <ExportMenu project={slug} filters={filters} items={OVERVIEW_EXPORTS} />
+        <ExportMenu project={slug} filters={filters} items={tab.exports} />
       </div>
 
       <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">

@@ -17,6 +17,10 @@ export function exportUrl(project: string, filters: KpiFilters, query: DrillQuer
   if (query.week) params.set("week", query.week);
   if (query.column !== undefined) params.set("column", String(query.column));
   if (query.actor) params.set("actor", query.actor);
+  if (query.group !== undefined) params.set("group", query.group);
+  if (query.days !== undefined) params.set("days", String(query.days));
+  if (query.bucket) params.set("bucket", query.bucket);
+  if (query.milestone !== undefined) params.set("milestone", String(query.milestone));
   return `/api/projects/${encodeURIComponent(project)}/analytics/export.csv?${params}`;
 }
 
@@ -85,4 +89,17 @@ export const OVERVIEW_EXPORTS: ExportItem[] = [
   { label: "Oldest open tasks", query: { kpi: "oldest_open" } },
   { label: "Activity", query: { kpi: "activity" } },
   { label: "Tasks from ideas", query: { kpi: "ideas" } },
+];
+
+/** The Dates tab's lists (TT-017). */
+export const DATES_EXPORTS: ExportItem[] = [
+  { label: "Finished on time", query: { kpi: "on_time" } },
+  { label: "Finished late", query: { kpi: "late" } },
+  { label: "Due in the next 7 days", query: { kpi: "due_soon", days: 7 } },
+  { label: "Due in the next 14 days", query: { kpi: "due_soon", days: 14 } },
+  { label: "Overdue 1–7 days", query: { kpi: "overdue_age", bucket: "1-7" } },
+  { label: "Overdue 8–30 days", query: { kpi: "overdue_age", bucket: "8-30" } },
+  { label: "Overdue 31+ days", query: { kpi: "overdue_age", bucket: "31+" } },
+  { label: "Open tasks without a due date", query: { kpi: "no_due" } },
+  { label: "Planned against actual days", query: { kpi: "planned" } },
 ];

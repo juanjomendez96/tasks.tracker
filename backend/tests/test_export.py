@@ -205,3 +205,25 @@ async def test_an_export_is_one_security_event_with_ids_and_filters(client, proj
     }  # fmt: skip
     events = (await client.get("/api/security-events")).json()
     assert any(e["action"] == "analytics.exported" for e in events)
+
+
+async def test_csv_rows_match_the_drill_down_for_the_tt017_lists(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01: the lists TT-017 added, with their own parameters."""
+    await _some_work(seed)
+    cases = [
+        {"kind": "done_by", "group": "tag:web"},
+        {"kind": "done_by", "group": "priority:medium"},
+        {"kind": "due_soon", "days": 14},
+        {"kind": "overdue_age", "bucket": "31+"},
+        {"kind": "on_time"},
+        {"kind": "late"},
+        {"kind": "no_due"},
+        {"kind": "planned"},
+        {"kind": "lead_week"},
+    ]
+    for case in cases:
+        params = {k: v for k, v in case.items() if k != "kind"}
+        r = await export(client, project, **case)
+        assert r.status_code == 200, (case, r.text)
+        listed = await drill(client, project, kpi=case["kind"], **params)
+        assert [row["key"] for row in rows_of(r.text)] == [d["key"] for d in listed], case

@@ -61,6 +61,10 @@ async def analytics_export(
     week: str | None = None,
     column: int | None = None,
     actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
     period: int = 30,
     board: str | None = None,
     tag: str | None = None,
@@ -71,7 +75,7 @@ async def analytics_export(
     """One drill-down list as CSV (same rows as /analytics/tasks); project admins only."""
     name, text = await export.analytics_csv(
         db, who, ref, kind, period=period, board=board, tag=tag, tz=tz, week=week,
-        column=column, actor=actor,
+        column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
     )  # fmt: skip
     return Response(
         text,
