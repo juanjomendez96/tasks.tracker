@@ -211,3 +211,37 @@ async def detail(db: AsyncSession, principal: Principal, ref: int | str) -> sche
     base = schemas.SessionOut.model_validate(row).model_dump()
     tasks = [{"task_id": t, "title": title, "relation": rel} for t, title, rel in linked]
     return schemas.SessionDetail(**base, tasks=tasks)
+
+
+async def sessions_for_task(
+    db: AsyncSession, principal: Principal, task_id: int
+) -> list[schemas.TaskSessionOut]:
+    """The sessions that touched a task, newest first: what its dialog lists."""
+    task = await tasks.get_task(db, principal, task_id)
+    own = (
+        ClaudeSession.user_id == principal.user_id
+        if principal.app_role != AppRole.admin.value
+        else ClaudeSession.id.is_not(None)
+    )
+    rows = await db.execute(
+        select(ClaudeSession, SessionTask.relation)
+        .join(SessionTask, SessionTask.session_id == ClaudeSession.id)
+        .where(
+            SessionTask.task_id == task.id,
+            (ClaudeSession.project_id.is_(None) & own)
+            | permissions.visible_clause(principal, ClaudeSession.project_id),
+        )
+        .order_by(ClaudeSession.started_at.desc(), SessionTask.relation)
+    )
+    now = clock.now()
+    return [
+        schemas.TaskSessionOut(
+            id=row.id,
+            external_session_id=row.external_session_id,
+            title=row.title,
+            relation=relation,
+            status=status_of(row, now),
+            started_at=row.started_at,
+        )
+        for row, relation in rows
+    ]

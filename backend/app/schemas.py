@@ -487,6 +487,17 @@ class SessionOut(ORM):
     status: Literal["open", "ended", "not_closed"]  # set by services.sessions.annotate
 
 
+class TaskSessionOut(BaseModel):
+    """A session that touched a task, as the task dialog lists it."""
+
+    id: int
+    external_session_id: str
+    title: str
+    relation: SessionRelation
+    status: Literal["open", "ended", "not_closed"]
+    started_at: datetime
+
+
 class SessionDetail(SessionOut):
     tasks: list[dict]  # [{task_id, title, relation}]
 

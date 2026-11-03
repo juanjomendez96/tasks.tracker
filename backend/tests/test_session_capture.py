@@ -238,3 +238,30 @@ async def test_tasks_claude_touches_are_linked_to_the_owners_latest_open_session
         db, claude, schemas.TaskCreate(project_id=alpha["id"], title="Late")
     )
     assert await links(late.id) == []
+
+
+async def test_a_task_lists_the_sessions_that_touched_it(client, make_user, as_user):
+    """TEST-TT-025-15 verifies REQ-TT-025-15 (the list behind the task dialog)."""
+    from app import schemas
+    from app.db import SessionLocal
+    from app.services import tasks
+    from app.services.principal import Principal
+
+    alpha = await _project(client)
+    await client.post("/api/sessions", json=_start(project_id=alpha["id"], title="First"))
+    me = client.user
+    claude = Principal(user_id=me.id, username=me.username, app_role="admin", channel="claude")
+    async with SessionLocal() as db:
+        t = await tasks.create_task(
+            db, claude, schemas.TaskCreate(project_id=alpha["id"], title="T")
+        )
+    rows = (await client.get(f"/api/tasks/{t.id}/sessions")).json()
+    assert [(r["external_session_id"], r["relation"], r["status"]) for r in rows] == [
+        (SID, "created", "open")
+    ]
+    plain = (
+        await client.post("/api/tasks", json={"project_id": alpha["id"], "title": "Plain"})
+    ).json()
+    assert (await client.get(f"/api/tasks/{plain['id']}/sessions")).json() == []
+    outsider = await as_user(await make_user("out.example"))
+    assert (await outsider.get(f"/api/tasks/{t.id}/sessions")).status_code == 404

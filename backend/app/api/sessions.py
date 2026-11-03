@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -20,13 +20,23 @@ async def list_sessions(
     limit: int = 50,
     branch: str | None = None,
     status: Literal["open", "ended", "not_closed"] | None = None,
-    since: datetime | None = None,
-    until: datetime | None = None,
+    since: date | None = None,  # first day, inclusive
+    until: date | None = None,  # last day, inclusive
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
+    def day(d: date) -> datetime:
+        return datetime.combine(d, time.min, tzinfo=UTC)
+
     return await svc.list_sessions(
-        db, who, project, limit, branch=branch, status=status, since=since, until=until
+        db,
+        who,
+        project,
+        limit,
+        branch=branch,
+        status=status,
+        since=day(since) if since else None,
+        until=day(until) + timedelta(days=1) if until else None,
     )
 
 
