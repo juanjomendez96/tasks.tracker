@@ -48,10 +48,60 @@ def _safe(part: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "-", part)
 
 
-def file_name(key: str, kind: str, period: int, board, tag, day: date) -> str:
-    parts = [key, "analytics", kind, f"{period}d"]
+def file_name(key: str, kind: str, period: int, board, tag, day: date, extra=()) -> str:
+    parts = [key, "analytics", kind, *[str(e) for e in extra if e is not None], f"{period}d"]
     parts += [str(p) for p in (board, tag) if p]
     return _safe("-".join(parts) + f"-{day.isoformat()}") + ".csv"
+
+
+async def build_csv(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    kind: str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
+    target: str | None = None,
+) -> tuple[str, str, int]:
+    """(file name, CSV text, project id) of one drill-down list, without recording anything.
+
+    Used by the download below and by scheduled reports (TT-023), which keep their files."""
+    if kind not in analytics.DRILL_KPIS:
+        raise Invalid(f"unknown export {kind!r}: use one of {', '.join(analytics.DRILL_KPIS)}")
+    ctx, items = await analytics.drill(
+        db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
+        week=week, column=column, actor=actor, group=group, days=days, bucket=bucket,
+        milestone=milestone, review=review, target=target,
+    )  # fmt: skip
+    rows = [
+        [
+            i.task.key,
+            i.task.title,
+            ctx.columns[i.task.column_id].board_name,
+            ctx.column_name(i.column_id if i.column_id else i.task.column_id),
+            i.task.priority,
+            ", ".join(i.task.tags),
+            i.task.due_date,
+            i.at,
+            analytics.item_days(ctx, kind, i),
+        ]
+        for i in items
+    ]
+    project = await projects.get_project(db, principal, ctx.project_id)
+    extra = (group, days, bucket, milestone, review, target)
+    name = file_name(project.key, kind, period, board, tag, ctx.today, extra)
+    return name, to_csv(HEADER, rows), ctx.project_id
 
 
 async def analytics_csv(
@@ -75,33 +125,16 @@ async def analytics_csv(
     target: str | None = None,
 ) -> tuple[str, str]:
     """(file name, CSV text) of one drill-down list; same access and rows as the page."""
-    if kind not in analytics.DRILL_KPIS:
-        raise Invalid(f"unknown export {kind!r}: use one of {', '.join(analytics.DRILL_KPIS)}")
-    ctx, items = await analytics.drill(
+    name, text, project_id = await build_csv(
         db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
         week=week, column=column, actor=actor, group=group, days=days, bucket=bucket,
         milestone=milestone, review=review, target=target,
     )  # fmt: skip
-    rows = [
-        [
-            i.task.key,
-            i.task.title,
-            ctx.columns[i.task.column_id].board_name,
-            ctx.column_name(i.column_id if i.column_id else i.task.column_id),
-            i.task.priority,
-            ", ".join(i.task.tags),
-            i.task.due_date,
-            i.at,
-            analytics.item_days(ctx, kind, i),
-        ]
-        for i in items
-    ]
-    project = await projects.get_project(db, principal, ctx.project_id)
     audit.security_event(
         db,
         "analytics",
         "analytics.exported",
-        ctx.project_id,
+        project_id,
         actor=principal,
         payload={
             "kind": kind, "period": period, "board": board, "tag": tag,
@@ -109,4 +142,4 @@ async def analytics_csv(
         },
     )  # fmt: skip
     await db.commit()
-    return file_name(project.key, kind, period, board, tag, ctx.today), to_csv(HEADER, rows)
+    return name, text

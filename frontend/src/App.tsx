@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
+import { ReportPage } from "@/features/analytics/ReportPage";
 import { SecurityEvents } from "@/features/admin/SecurityEvents";
 import { Users } from "@/features/admin/Users";
 import { ChangePassword } from "@/features/auth/ChangePassword";
@@ -74,6 +75,7 @@ function Workspace() {
             <Route path="ideas" element={<Ideas />} />
             <Route path="canvas" element={<CanvasPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="analytics/reports/:runId" element={<ReportPage />} />
             <Route path="roadmap" element={<RoadmapRoute />} />
             <Route path="settings" element={<Settings />} />
           </Route>

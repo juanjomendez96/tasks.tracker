@@ -656,3 +656,48 @@ export interface Canvas {
 
 export type NotePatch = Partial<Pick<Note, "text" | "color" | "x" | "y" | "width" | "height" | "group_id">>;
 export type NoteGroupPatch = Partial<Pick<NoteGroup, "title" | "color" | "x" | "y" | "width" | "height">>;
+
+// --- Scheduled reports (TT-023) ---------------------------------------------------------
+export type ReportTab = "overview" | "dates";
+export interface ReportFilters {
+  period: number;
+  board: string | null;
+  tag: string | null;
+}
+export interface ReportScheduleInput {
+  name: string;
+  frequency: "weekly" | "monthly";
+  weekday: number | null; // 1 Monday .. 7 Sunday
+  day_of_month: number | null; // 1..28
+  hour: number;
+  timezone: string;
+  tab: ReportTab;
+  filters: ReportFilters;
+  retention: number;
+  webhook_url?: string | null; // only when set or cleared
+  active?: boolean;
+}
+export interface ReportSchedule extends Omit<ReportScheduleInput, "webhook_url"> {
+  id: number;
+  project_id: number;
+  webhook: string | null; // masked: scheme and host only
+  active: boolean;
+  paused_reason: string | null;
+  next_due_at: string;
+  owner: string;
+}
+export interface ReportRun {
+  id: number;
+  schedule_id: number;
+  schedule_name: string;
+  tab: ReportTab;
+  due_at: string;
+  made_at: string;
+  status: "ok" | "late" | "failed";
+  reason: string | null;
+  files: string[];
+  webhook_status: string | null;
+}
+export interface ReportRunDetail extends ReportRun {
+  snapshot: { tab: ReportTab; filters: ReportFilters; tz: string; computed_at: string; kpis: Kpis } | null;
+}

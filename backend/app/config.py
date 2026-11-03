@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     tracker_admin_totp_secret: str = ""
     # Base64 of 32 random bytes; encrypts TOTP secrets at rest.
     tracker_secret_key: str = ""
+    # Where people open the UI: links in report webhooks point here (TT-023).
+    tracker_public_url: str = "http://localhost:5173"
+    # "off" stops the report runner in this process (tests, one-off commands).
+    tracker_scheduler: str = "on"
 
 
 settings = Settings()

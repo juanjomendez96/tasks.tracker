@@ -11,7 +11,7 @@ from app.config import settings
 from app.db import SessionLocal, engine
 from app.mcp_server import build_app, mcp
 from app.models import Project
-from app.services import crypto, projects, users
+from app.services import crypto, projects, scheduler, users
 from app.services.errors import Forbidden, Invalid, NotFound, Unauthenticated
 
 mcp_app = build_app()
@@ -25,8 +25,12 @@ async def lifespan(_: FastAPI):
         if await db.scalar(select(Project.id).limit(1)) is None:
             await projects.seed_first_project(db)
         await users.bootstrap_admin(db)
-    async with mcp.session_manager.run():  # sub-app lifespans don't run when mounted
-        yield
+    runner = scheduler.start()  # scheduled reports (TT-023); TRACKER_SCHEDULER=off disables it
+    try:
+        async with mcp.session_manager.run():  # sub-app lifespans don't run when mounted
+            yield
+    finally:
+        await scheduler.stop(runner)
     await engine.dispose()
 
 

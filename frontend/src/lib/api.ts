@@ -50,6 +50,10 @@ import type {
   Blockers,
   Forecast,
   MilestoneForecast,
+  ReportRun,
+  ReportRunDetail,
+  ReportSchedule,
+  ReportScheduleInput,
   Canvas,
   Note,
   NoteGroup,
@@ -109,6 +113,17 @@ export const api = {
     request<Flow>(`/projects/${project}/analytics/flow${qs({ ...f, tz, review })}`),
   blockers: (project: string, f: KpiFilters, tz: string) =>
     request<Blockers>(`/projects/${project}/analytics/blockers${qs({ ...f, tz })}`),
+  reportSchedules: (project: string) => request<ReportSchedule[]>(`/projects/${project}/reports/schedules`),
+  createReportSchedule: (project: string, data: ReportScheduleInput) =>
+    request<ReportSchedule>(`/projects/${project}/reports/schedules`, send("POST", data)),
+  updateReportSchedule: (project: string, id: number, data: Partial<ReportScheduleInput>) =>
+    request<ReportSchedule>(`/projects/${project}/reports/schedules/${id}`, send("PATCH", data)),
+  deleteReportSchedule: (project: string, id: number) =>
+    request<void>(`/projects/${project}/reports/schedules/${id}`, send("DELETE")),
+  runReportNow: (project: string, id: number) =>
+    request<ReportRun>(`/projects/${project}/reports/schedules/${id}/run`, send("POST")),
+  reportRuns: (project: string) => request<ReportRun[]>(`/projects/${project}/reports/runs`),
+  reportRun: (project: string, id: number) => request<ReportRunDetail>(`/projects/${project}/reports/runs/${id}`),
   people: (project: string, f: KpiFilters, tz: string, review?: number) =>
     request<People>(`/projects/${project}/analytics/people${qs({ ...f, tz, review })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>

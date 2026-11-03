@@ -10,6 +10,7 @@ import { DrillDown } from "./DrillDown";
 import { DATES_EXPORTS, ExportMenu, BLOCKERS_EXPORTS, type ExportItem, FLOW_EXPORTS, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
 import { Forecast } from "./Forecast";
+import { ReportsTab } from "./ReportsTab";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -81,7 +82,20 @@ const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabP
       </Suspense>
     ),
   },
+  {
+    // Scheduled reports (TT-023): reads its project and filters from the URL itself.
+    id: "reports",
+    label: "Reports",
+    exports: [],
+    render: () => <ReportsFromUrl />,
+  },
 ];
+
+function ReportsFromUrl() {
+  const [params] = useSearchParams();
+  const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
+  return <ReportsTab filters={{ period, board: params.get("board") ?? undefined, tag: params.get("tag") ?? undefined }} />;
+}
 
 /** The People tab (TT-024): also for members who are not admins (own row), so it needs no `kpis`. */
 const PEOPLE = { id: "people", label: "People" };

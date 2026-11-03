@@ -8,6 +8,7 @@ os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE=
 os.environ["TRACKER_ADMIN_USERNAME"] = ""
 os.environ["TRACKER_ADMIN_PASSWORD"] = ""
 os.environ["TRACKER_ADMIN_TOTP_SECRET"] = ""
+os.environ["TRACKER_SCHEDULER"] = "off"  # tests call scheduler.tick() themselves
 
 import pytest
 import pytest_asyncio

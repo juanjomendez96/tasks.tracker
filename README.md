@@ -333,6 +333,16 @@ formula is written with a leading `'`. Each download is recorded in the security
 as PDF** opens your browser's print dialog: the printed page shows the project, the filters and the date,
 without the sidebar and the controls.
 
+**Reports** (the last tab) schedules a report of a tab, weekly or monthly at an hour in a time zone, with the
+page's filters. At that time the app makes a run: it keeps the tab's numbers as they were and every list as a
+CSV file, and lists it under **Runs** with its status (late when the app was down at its time, failed with the
+reason). **Open report** shows a run as a page of its stored numbers, ready for Print / Save as PDF; **Run now**
+makes one at once. A run uses the rights of the person who made the schedule: if they stop being a project
+admin or are disabled, the schedule pauses until an admin turns it on again. Each schedule keeps its last runs
+(12 by default). A schedule may also call a **webhook** (https only, never your own machine or local network):
+it receives the project, the schedule, the filters, five headline numbers and a link to the run, never task
+titles or names. Set `TRACKER_PUBLIC_URL` in `.env` to the address people open the app at, so those links work.
+
 ### Roadmap
 
 Each project has a **Roadmap** tab. Only project admins see it, and the API refuses everyone else. It

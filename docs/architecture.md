@@ -219,6 +219,33 @@ On the frontend, `features/analytics` only lays out what the API returns. Every 
 tree-shaken modules it lists. ECharts loads with the Analytics page, and the wrapper turns animation off when
 reduced motion is requested. The decision is in [ADR-0006](adr/0006-use-apache-echarts-for-charts.md).
 
+Scheduled reports are the one part of Analytics that stores something. A loop inside the api process
+(`app/services/scheduler.py`, started and cancelled by the lifespan in `main.py`) ticks every minute. Each
+tick claims due rows of `report_schedules` with `SELECT … FOR UPDATE SKIP LOCKED`, moves their next due time
+on, commits, and then makes the run through `app/services/reports.py` as the schedule's creator: the same
+`analytics.kpis` and CSV builder as the page, stored in `report_runs` (JSONB snapshot and CSV text). Several api
+processes are safe: a claimed row is skipped by the others, and `report_runs` is unique per schedule and due
+time. Webhooks go out with `httpx` (5 s, no redirects) only to https URLs on public addresses. The decision is
+in [ADR-0008](adr/0008-run-scheduled-reports-inside-the-api.md).
+
+```dot
+digraph report_runner {
+  rankdir=LR;
+  node [shape=box, style="rounded", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+  loop [label="scheduler loop\n(api lifespan)"];
+  svc [label="services/reports.py"];
+  kpi [label="analytics.kpis\nexport.build_csv"];
+  db [label="report_schedules\nreport_runs", shape=cylinder, style=""];
+  hook [label="webhook\n(https, public)", style="rounded,dashed"];
+  loop -> db [label="claim (SKIP LOCKED)"];
+  loop -> svc [label="make_run"];
+  svc -> kpi;
+  svc -> db [label="snapshot + CSV"];
+  svc -> hook [label="summary + link"];
+}
+```
+
 ## Roadmap
 
 The roadmap is a read path, like analytics. `app/services/roadmap.py` builds the plan for both the REST route
