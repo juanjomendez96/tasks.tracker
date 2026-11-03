@@ -56,7 +56,7 @@ export default function BlockersTab({ kpis, onPick, drill }: TabProps) {
         <Tile
           name="Time blocked"
           value={days(b.median_blocked_days)}
-          note={`median of the ${b.sample} tasks finished, ${last}`}
+          note={`median of the ${b.sample} ${b.sample === 1 ? "task" : "tasks"} finished, ${last}`}
           onClick={() => onPick({ kpi: "blocked_time", label: `Finished tasks that were blocked, ${last}` })}
         />
         <Tile
