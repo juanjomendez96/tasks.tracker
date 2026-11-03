@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.10](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.9...v0.0.10) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- shared canvas of sticky notes per project (TT-011) ([`151c395`](https://github.com/juanjomendez96/tasks.tracker/commit/151c3957c8a391d3cfb3d37d839365f62b7ffe56)) ([#10](https://github.com/juanjomendez96/tasks.tracker/pull/10)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.9](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.8...v0.0.9) - 2026-11-03
 
 1 commit: 1 fix.
