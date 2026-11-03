@@ -23,4 +23,4 @@ Self-review against the requirements by the building agent (no separate reviewer
 - Evidence screenshot looked at: `session-agents`.
 
 ## Release review (G4)
-Pending maintainer approval.
+Approved by the maintainer on 2026-11-03 ("Approve").
