@@ -163,3 +163,78 @@ async def test_only_the_owner_writes_and_sessions_without_a_project_are_private(
     assert (
         await auditor.post("/api/sessions", json=_start(external_session_id=third))
     ).status_code == 403
+
+
+async def test_tasks_claude_touches_are_linked_to_the_owners_latest_open_session(
+    client, db, make_user
+):
+    """TEST-TT-025-07 verifies REQ-TT-025-07."""
+    from app import schemas
+    from app.models import SessionTask
+    from app.services import comments, tasks
+    from app.services.principal import Principal
+
+    alpha = await _project(client)
+    board = (await client.get(f"/api/projects/{alpha['id']}/boards/board")).json()
+    done = next(c["id"] for c in board["columns"] if c["is_done"])
+    me = client.user
+    claude = Principal(user_id=me.id, username=me.username, app_role="admin", channel="claude")
+    ui = Principal(user_id=me.id, username=me.username, app_role="admin", channel="ui")
+
+    async def links(task_id):
+        rows = await db.execute(
+            select(ClaudeSession.external_session_id, SessionTask.relation)
+            .join(ClaudeSession, ClaudeSession.id == SessionTask.session_id)
+            .where(SessionTask.task_id == task_id)
+        )
+        return sorted(rows.all())
+
+    # No open session: changes work and link nothing.
+    lone = await tasks.create_task(
+        db, claude, schemas.TaskCreate(project_id=alpha["id"], title="Before")
+    )
+    assert await links(lone.id) == []
+
+    older, newer = "aaaaaaaa-0000-0000-0000-000000000001", "bbbbbbbb-0000-0000-0000-000000000002"
+    await client.post("/api/sessions", json=_start(external_session_id=older))
+    await client.post("/api/sessions", json=_start(external_session_id=newer))
+    await client.post(f"/api/sessions/{older}/activity")  # the older one was active last
+
+    t = await tasks.create_task(
+        db, claude, schemas.TaskCreate(project_id=alpha["id"], title="Made by Claude")
+    )
+    await tasks.update_task(db, claude, t.id, schemas.TaskUpdate(title="Renamed"))
+    await tasks.update_task(
+        db, claude, t.id, schemas.TaskUpdate(title="Renamed again")
+    )  # once per relation
+    await comments.add_comment(db, claude, t.id, schemas.CommentCreate(body="found it"))
+    await tasks.add_pull_request(db, claude, t.id, "https://github.com/o/r/pull/1")
+    await tasks.move_task(db, claude, t.id, schemas.TaskMove(column_id=done))
+    assert await links(t.id) == [(older, "completed"), (older, "created"), (older, "worked_on")]
+
+    # The web UI, or another person, links nothing.
+    by_ui = await tasks.create_task(
+        db, ui, schemas.TaskCreate(project_id=alpha["id"], title="By hand")
+    )
+    assert await links(by_ui.id) == []
+    other = await make_user("other.example", "admin")
+    them = Principal(user_id=other.id, username=other.username, app_role="admin", channel="claude")
+    await client.post(
+        f"/api/projects/{alpha['id']}/members", json={"username": "other.example", "role": "editor"}
+    )
+    theirs = await tasks.create_task(
+        db, them, schemas.TaskCreate(project_id=alpha["id"], title="Theirs")
+    )
+    assert await links(theirs.id) == []
+
+    # A session past the 12 h window receives no links.
+    from app.services import clock
+
+    for sid in (older, newer):
+        row = await db.scalar(select(ClaudeSession).where(ClaudeSession.external_session_id == sid))
+        row.last_active_at = row.started_at = clock.now() - timedelta(hours=13)
+    await db.commit()
+    late = await tasks.create_task(
+        db, claude, schemas.TaskCreate(project_id=alpha["id"], title="Late")
+    )
+    assert await links(late.id) == []
