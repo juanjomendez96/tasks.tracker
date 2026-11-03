@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.11](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.10...v0.0.11) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- project pages crash on Safari (no requestIdleCallback) ([`6a71a7c`](https://github.com/juanjomendez96/tasks.tracker/commit/6a71a7c14510d97b9da2baf7b6ef2ad0399883b9)) ([#11](https://github.com/juanjomendez96/tasks.tracker/pull/11)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.10](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.9...v0.0.10) - 2026-11-03
 
 1 commit: 1 fix.
