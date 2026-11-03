@@ -8,10 +8,19 @@ Read only, like the rest of Analytics; the random source is a parameter so tests
 
 import math
 import random
+import re
 from bisect import bisect_left
-from itertools import accumulate
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from itertools import accumulate
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import schemas
+from app.services import analytics
+from app.services.analytics import Ctx, Item, TaskRow
+from app.services.errors import Invalid
+from app.services.principal import Principal
 
 HISTORY_DAYS = 42
 HORIZON_DAYS = 730
@@ -26,7 +35,9 @@ BY_PERCENT = 15  # "how many by": the 15th percentile, so 85 % of runs reach at 
 @dataclass
 class Simulation:
     runs: int
-    finish_days: list[int | None]  # per run: days from today until nothing is left (None: > horizon)
+    finish_days: list[
+        int | None
+    ]  # per run: days from today until nothing is left (None: > horizon)
     p50: date | None = None
     p85: date | None = None
     p95: date | None = None
@@ -87,3 +98,141 @@ def simulate(
     if by_days:
         out.by_count = sorted(by_totals)[_rank(runs, BY_PERCENT)]
     return out
+
+
+# --- The service ----------------------------------------------------------------------------------
+
+
+@dataclass
+class Target:
+    name: str  # "open" or "milestone:<id>"
+    ctx: Ctx  # whose tasks make the history: the filtered ones, or the whole project
+    open: list[TaskRow]
+
+
+def history(ctx: Ctx) -> tuple[list[int], list[Item]]:
+    """Tasks first done on each of the 42 local days before today, and those first done entries."""
+    first_day = ctx.today - timedelta(days=HISTORY_DAYS)
+    counts = [0] * HISTORY_DAYS
+    entries = []
+    for entry in analytics.first_done_entries(ctx):
+        local = entry.at.astimezone(ctx.tz).date()
+        if first_day <= local < ctx.today:
+            counts[(local - first_day).days] += 1
+            entries.append(entry)
+    return counts, sorted(entries, key=lambda e: e.at)
+
+
+async def _target(db: AsyncSession, ctx: Ctx, target: str | None) -> Target:
+    if target in (None, "", "open"):
+        return Target("open", ctx, [t for t in ctx.tasks if ctx.is_open(t)])
+    found = re.fullmatch(r"milestone:(\d+)", target)
+    ids = {m.id for m in await analytics._milestones(db, ctx)}
+    if not found or int(found.group(1)) not in ids:
+        raise Invalid("target must be open or milestone:<id of a milestone of this project>")
+    milestone_id = int(found.group(1))
+    whole = replace(ctx, tasks=ctx.everything)  # a milestone counts every board and tag (F2)
+    tasks = [t for t in ctx.everything if t.milestone_id == milestone_id and ctx.is_open(t)]
+    return Target(f"milestone:{milestone_id}", whole, tasks)
+
+
+def _rng(ctx: Ctx, target: str) -> random.Random:
+    """The same numbers all day for the same target: seeded by project, local day and target."""
+    return random.Random(f"{ctx.project_id}:{ctx.today.isoformat()}:{target}")
+
+
+def _forecast(
+    ctx: Ctx, target: Target, rng: random.Random, by: date | None = None
+) -> schemas.ForecastOut:
+    counts, _ = history(target.ctx)
+    done = sum(counts)
+    out = schemas.ForecastOut(
+        target=target.name,
+        remaining=len(target.open),
+        enough_history=done >= MIN_DONE,
+        history_start=ctx.today - timedelta(days=HISTORY_DAYS),
+        history_end=ctx.today - timedelta(days=1),
+        history=counts,
+        history_done=done,
+        by=by,
+    )
+    if not out.enough_history or not target.open:
+        if by and not target.open:
+            out.by_count = 0
+        return out
+    sim = simulate(counts, len(target.open), ctx.today, rng, by=by)
+    out.p50, out.p85, out.p95 = sim.p50, sim.p85, sim.p95
+    out.beyond_horizon, out.by_count, out.runs = sim.beyond_horizon, sim.by_count, sim.runs
+    return out
+
+
+async def _context(db, principal, project_ref, board, tag, tz) -> Ctx:
+    """The analytics context; it also checks that the caller is a project admin (REQ-TT-021-09)."""
+    filters = analytics._filters(30, board, tag, tz)
+    return await analytics._context(db, principal, project_ref, filters)
+
+
+async def forecast(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    target: str | None = None,
+    by: str | None = None,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    rng: random.Random | None = None,
+) -> schemas.ForecastOut:
+    ctx = await _context(db, principal, project_ref, board, tag, tz)
+    chosen = await _target(db, ctx, target)
+    when = None
+    if by:
+        try:
+            when = date.fromisoformat(by)
+        except ValueError as exc:
+            raise Invalid(f"by must be a date like 2026-12-01, not {by!r}") from exc
+        if when <= ctx.today:
+            raise Invalid("by must be a date after today")
+    return _forecast(ctx, chosen, rng or _rng(ctx, chosen.name), when)
+
+
+async def milestone_forecasts(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> list[schemas.MilestoneForecastOut]:
+    """The 85 % date of every milestone against its target (REQ-TT-021-06); filters do not apply."""
+    ctx = await _context(db, principal, project_ref, board, tag, tz)
+    rows = []
+    for m in await analytics._milestones(db, ctx):
+        target = await _target(db, ctx, f"milestone:{m.id}")
+        f = _forecast(ctx, target, _rng(ctx, target.name))
+        has_forecast = f.remaining > 0 and f.enough_history
+        rows.append(
+            schemas.MilestoneForecastOut(
+                milestone_id=m.id,
+                name=m.name,
+                target_date=m.target_date,
+                remaining=f.remaining,
+                enough_history=f.enough_history,
+                p85=f.p85,
+                beyond_horizon=f.beyond_horizon,
+                late=(f.p85 is None or f.p85 > m.target_date)
+                if has_forecast
+                else (False if f.remaining == 0 else None),
+            )
+        )
+    return rows
+
+
+async def drill(db: AsyncSession, ctx: Ctx, kpi: str, target: str | None) -> list[Item]:
+    """The tasks behind `remaining` and `history_done` (REQ-TT-021-08)."""
+    chosen = await _target(db, ctx, target)
+    if kpi == "forecast_remaining":
+        return [Item(t, t.created_at) for t in sorted(chosen.open, key=lambda t: t.created_at)]
+    return history(chosen.ctx)[1]

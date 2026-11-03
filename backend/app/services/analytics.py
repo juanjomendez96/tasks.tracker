@@ -23,7 +23,7 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
-    "due_soon", "overdue_age", "no_due", "milestone",
+    "due_soon", "overdue_age", "no_due", "milestone", "forecast_remaining", "forecast_history",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -772,6 +772,7 @@ async def _drill_items(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    target: str | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -826,6 +827,10 @@ async def _drill_items(
         if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
             raise Invalid("milestone must be the id of a milestone of this project")
         return milestone_items(ctx, milestone)
+    if kpi in ("forecast_remaining", "forecast_history"):
+        from app.services import forecast  # imports this module
+
+        return await forecast.drill(db, ctx, kpi, target)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -846,6 +851,7 @@ async def tasks_for(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    target: str | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -856,7 +862,9 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket, milestone)
+    items = await _drill_items(
+        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, target
+    )
     return [
         schemas.DrillRow(
             task_id=i.task.id,

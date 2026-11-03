@@ -208,7 +208,9 @@ async def test_milestone_forecast(client, project, seed, db):
     assert rows["v1"]["p85"] == str(TODAY + timedelta(days=4))
     assert rows["v1"]["late"] is True
     assert rows["v2"]["remaining"] == 2 and rows["v2"]["late"] is False
-    assert rows["v0"]["remaining"] == 0 and rows["v0"]["p85"] is None and rows["v0"]["late"] is False
+    assert (
+        rows["v0"]["remaining"] == 0 and rows["v0"]["p85"] is None and rows["v0"]["late"] is False
+    )
 
     one = await get(client, project, target=f"milestone:{soon.id}", tag="web")
     assert one["remaining"] == 4 and one["p85"] == rows["v1"]["p85"]
