@@ -247,3 +247,24 @@ async def test_csv_rows_match_the_drill_down_for_the_tt018_flow_lists(client, pr
         assert [row["key"] for row in rows_of(r.text)] == [d["key"] for d in listed], case
     reviewed = rows_of((await export(client, project, kind="reviewed", review=picked)).text)
     assert len(reviewed) == 1  # the picked column, not a column named Review (there is none)
+
+
+async def test_csv_rows_match_the_drill_down_for_the_tt020_lists(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01 for the lists TT-020 added (in progress and subtask
+    progress): the CSV holds the drill-down's rows."""
+    await _some_work(seed)
+    parent = await seed.task("2026-10-02T09:00:00", title="Parent")
+    for n in range(2):
+        child = await seed.task("2026-10-03T09:00:00", title=f"Child {n}")
+        child.parent_id = parent.id
+        await seed.done(child, "2026-10-10T09:00:00")
+    await seed.save()
+    sizes = {}
+    for kind in ("in_progress", "parents", "subtasks_done", "ready_to_close"):
+        r = await export(client, project, kind=kind)
+        assert r.status_code == 200, (kind, r.text)
+        listed = await drill(client, project, kpi=kind)
+        keys = [row["key"] for row in rows_of(r.text)]
+        assert keys == [d["key"] for d in listed], kind
+        sizes[kind] = len(keys)
+    assert sizes["parents"] == sizes["ready_to_close"] == 1

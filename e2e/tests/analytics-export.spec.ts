@@ -133,6 +133,19 @@ test("the Blockers tab's Export menu lists its lists", async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/top_blockers/);
 });
 
+test("the Overview's Export menu lists the subtask progress lists", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 for the lists TT-020 added.
+  await page.goto(`/p/${seed.project.slug}/analytics`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  for (const label of ["Tasks in progress", "Tasks with subtasks", "Parents with every subtask done"]) {
+    await expect(menu.getByRole("menuitem", { name: new RegExp(`Download CSV: ${label}`) })).toBeVisible();
+  }
+  const ready = menu.getByRole("menuitem", { name: /Download CSV: Ready to close/ });
+  const [download] = await Promise.all([page.waitForEvent("download"), ready.click()]);
+  expect(download.suggestedFilename()).toMatch(/ready_to_close/);
+});
+
 test("the Dates tab's forecast exports carry the chosen forecast target", async ({ page }) => {
   // TEST-TT-022-06 verifies REQ-TT-022-06 for the forecast lists (TT-021).
   await page.goto(`/p/${seed.project.slug}/analytics?tab=dates&forecast=open`);

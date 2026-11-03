@@ -273,6 +273,12 @@ It has its own tabs:
   - Work in progress per column, with its WIP limit marked
   - Blocked tasks, overdue tasks and the oldest open tasks
   - Claude's share of the work, and the ideas funnel
+  - **Boards** (when no board is picked): one row per board with open tasks, tasks done, tasks in
+    progress against the columns' WIP limits, blocked, overdue, median lead time and rework. Each number
+    opens its tasks; a row (or its filter button) narrows the page to that board
+  - **Subtask progress**: how many parents have every subtask done, and which are **ready to close**
+    (every subtask done, the parent still open). A subtask counts wherever it sits; the period does not
+    apply
 - **Dates**: due dates and milestones.
   - Finished on time or late (against the current due date)
   - Due in the next 7 or 14 days, overdue tasks by how late they are, open tasks without a due date
