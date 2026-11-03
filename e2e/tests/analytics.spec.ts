@@ -147,6 +147,7 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
   await page.goto(`/p/${seed.project.slug}/analytics`);
   const chart = page.getByRole("img", { name: "Throughput per week" });
   await expect(chart).toHaveAttribute("data-ready", "true");
+  await chart.scrollIntoViewIfNeeded(); // the board table (TT-020) can push the charts below the fold
   const box = (await chart.boundingBox())!;
   // the current week is the last of five slots in the plot (left margin 40, right 16, bottom 28)
   await page.mouse.click(box.x + 40 + (box.width - 56) * 0.9, box.y + box.height - 28 - 12);

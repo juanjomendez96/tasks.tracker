@@ -52,6 +52,7 @@ test("the Flow tab shows time in each column, review and rework, and each number
   await expect(picker).toHaveValue(String(seed.columns["Review"]));
   await picker.selectOption({ label: "In Progress" });
   await expect(page).toHaveURL(new RegExp(`review=${seed.columns["In Progress"]}`));
+  await expect(tile(flow, "Reviewed")).toContainText("in In Progress"); // the new numbers, not the kept ones
   await expect(tile(flow, "Reviewed").locator("strong")).toHaveText("2");
   await tile(flow, "Reviewed").click();
   await expect(list(page).getByRole("heading")).toContainText("In Progress");

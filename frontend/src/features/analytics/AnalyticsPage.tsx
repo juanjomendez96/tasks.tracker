@@ -4,6 +4,7 @@ import { useAllBoards, useProjects, useTags } from "@/lib/queries";
 import { useSetSearchParam } from "@/lib/searchParams";
 import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { BoardTable, SubtaskCard } from "./BoardTable";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
 import { KpiTiles } from "./KpiTiles";
@@ -21,6 +22,8 @@ export interface TabProps {
   kpis: Kpis;
   onPick: (pick: Pick) => void;
   drill: ReactNode;
+  /** Narrow the page to one board (TT-020: a row of the board table). */
+  onBoard: (slug: string) => void;
 }
 
 /** The tabs of the page, in order. A new tab is one entry here; its id is the `tab=` value. */
@@ -28,10 +31,12 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   {
     id: "overview",
     label: "Overview",
-    render: ({ kpis, onPick, drill }) => (
+    render: ({ kpis, onPick, drill, onBoard }) => (
       <>
         <KpiTiles kpis={kpis} onPick={onPick} />
         {drill}
+        <BoardTable kpis={kpis} onPick={onPick} onBoard={onBoard} />
+        <SubtaskCard kpis={kpis} onPick={onPick} />
         <Suspense fallback={<p className="text-ink-soft">Loading charts…</p>}>
           <Charts kpis={kpis} onPick={onPick} />
         </Suspense>
@@ -158,6 +163,7 @@ export function AnalyticsPage() {
             kpis,
             onPick: setPick,
             drill: <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />,
+            onBoard: (board) => set("board", board),
           })}
         </div>
       )}
