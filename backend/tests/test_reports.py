@@ -493,3 +493,33 @@ async def test_a_webhook_gets_a_summary_and_a_link_only(
     frozen_clock.advance(seconds=5)
     run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
     assert run["webhook_status"] == "refused" and receiver.requests == []
+
+
+async def test_the_runner_starts_with_the_api_and_stops_quickly(monkeypatch):
+    """TEST-TT-023-03 verifies REQ-TT-023-03: the loop runs in the api, stops within a second,
+    and TRACKER_SCHEDULER=off keeps it from starting."""
+    import asyncio
+    import time
+
+    from app.config import settings
+    from app.services import scheduler
+
+    ticks = []
+
+    async def fake_tick():
+        ticks.append(1)
+        return 0
+
+    monkeypatch.setattr(scheduler, "tick", fake_tick)
+    monkeypatch.setattr(settings, "tracker_scheduler", "on")
+    task = scheduler.start()
+    assert task is not None
+    await asyncio.sleep(0.05)
+    assert ticks  # ticked at once on start
+    began = time.monotonic()
+    await scheduler.stop(task)
+    assert task.done() and time.monotonic() - began < 1.0
+
+    monkeypatch.setattr(settings, "tracker_scheduler", "off")
+    assert scheduler.start() is None
+    await scheduler.stop(None)

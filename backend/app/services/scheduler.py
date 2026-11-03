@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
+from app.config import settings
 from app.db import SessionLocal
 from app.models import ReportSchedule
 from app.services import clock, reports
@@ -69,3 +70,21 @@ async def run_forever() -> None:
         except Exception:  # one bad tick must not stop the reports
             log.exception("report runner tick failed")
         await asyncio.sleep(INTERVAL)
+
+
+def start() -> asyncio.Task | None:
+    """Start the loop in this process, unless TRACKER_SCHEDULER is "off"."""
+    if settings.tracker_scheduler.strip().lower() == "off":
+        return None
+    return asyncio.create_task(run_forever(), name="report-runner")
+
+
+async def stop(task: asyncio.Task | None) -> None:
+    """Cancel the loop and wait briefly, so a reload or shutdown is never held up by it."""
+    if task is None:
+        return
+    task.cancel()
+    try:
+        await asyncio.wait_for(task, timeout=1.0)
+    except (asyncio.CancelledError, TimeoutError):
+        pass
