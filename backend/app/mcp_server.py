@@ -21,6 +21,7 @@ from app.services import (
     links,
     milestones,
     projects,
+    roadmap,
     sessions,
     tags,
     tasks,
@@ -301,6 +302,28 @@ async def get_kpis(
     async with SessionLocal() as db:
         result = await analytics.kpis(
             db, principal, project, period=days, board=board, tag=tag, tz=tz
+        )
+        return result.model_dump(mode="json")
+
+
+@tool
+async def get_roadmap(
+    project: str, board: str | None = None, months: int = 6, tag: str | None = None
+) -> dict:
+    """The project's plan, the same data as its Roadmap page (project admins only).
+
+    `lanes` has one lane per board with a bar for each task that has a due date and falls in
+    the window (start, end, done, overdue, conflict, parent_id, milestone_id); `dependencies`
+    are the blocking links between those tasks (`conflict` when the blocker is due after the
+    blocked task starts); `unscheduled` are open tasks without a due date, urgent first;
+    `later` are open ideas, best impact for least effort first; `milestones` carry done and
+    total task counts and `late`. `months` (1 to 24) is the window length, starting at the
+    first day of last month; `board` (slug or id) and `tag` narrow the tasks.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        result = await roadmap.build_roadmap(
+            db, principal, project, board=board, months=months, tag=tag
         )
         return result.model_dump(mode="json")
 

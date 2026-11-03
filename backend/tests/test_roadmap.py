@@ -418,3 +418,101 @@ async def test_today_overdue_and_creation_bars_use_one_clock(client, project, se
     data = await roadmap(client, project)
     assert data["today"] == "2026-11-04"
     assert {b["task"]["title"]: b for b in bars(data)}["Created late"]["overdue"] is True
+
+
+@pytest.mark.usefixtures("claude_acts_as_the_admin")
+async def test_get_roadmap_returns_what_the_page_gets(client, project, seed):
+    """TEST-TT-010-25 verifies REQ-TT-010-24: the same lanes, bars, arrows, panels and milestones."""
+    from tests.mcp_helpers import call, payload
+
+    second = (
+        await client.post(f"/api/projects/{project['id']}/boards", json={"name": "Ops"})
+    ).json()
+    v1 = await seed.milestone("v1", "2026-12-01")
+    a = await seed.task("A", due="2026-11-10", tags=["web"], milestone=v1)
+    b = await seed.task("B", start="2026-11-05", due="2026-11-20", tags=["web"], priority="high")
+    await seed.task("On ops", board=second["slug"], due="2026-11-15", parent=a)
+    await seed.task("Unscheduled", priority="urgent", tags=["web"])
+    await seed.block(a, b)
+    await seed.idea("Later idea", impact=4, effort=2, tags=["web"])
+    await seed.save()
+
+    for filters in (
+        {},
+        {"board": "ops"},
+        {"months": 12},
+        {"tag": "web"},
+        {"board": "board", "tag": "web", "months": 3},
+    ):
+        rest = await roadmap(client, project, **filters)
+        via_mcp = payload(await call("get_roadmap", project=project["slug"], **filters))
+        assert via_mcp == rest, filters
+    assert len(rest["dependencies"]) == 1 and rest["later"]
+
+
+@pytest.mark.usefixtures("claude_acts_as_the_admin")
+async def test_mcp_errors_are_tool_errors(client, project):
+    """TEST-TT-010-25 verifies REQ-TT-010-24: bad arguments raise a ToolError, not a stack trace."""
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from tests.mcp_helpers import call
+
+    with pytest.raises(ToolError, match="months"):
+        await call("get_roadmap", project=project["slug"], months=99)
+    with pytest.raises(ToolError, match="not found"):
+        await call("get_roadmap", project="nope")
+    with pytest.raises(ToolError, match="not found"):
+        await call("get_roadmap", project=project["slug"], board="nope")
+
+
+async def test_mcp_roadmap_tools_follow_the_role_of_the_token_owner(team):  # noqa: F811
+    """TEST-TT-010-24 verifies REQ-TT-010-23 for get_roadmap and create_milestone."""
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from app.mcp_server import current_principal
+    from app.services.principal import Principal
+    from tests.mcp_helpers import call, payload
+
+    project = team["project"]
+
+    async def as_claude(user, role="user"):
+        return current_principal.set(Principal(user.id, user.username, role, "claude"))
+
+    for who in ("editor", "reviewer", "auditor"):
+        token = await as_claude(team[f"{who}_user"])
+        try:
+            with pytest.raises(ToolError, match="role here is"):
+                await call("get_roadmap", project=project["slug"])
+            with pytest.raises(ToolError, match="role here is"):
+                await call("create_milestone", project=project["slug"], name="x", date="2026-12-01")
+        finally:
+            current_principal.reset(token)
+    token = await as_claude(team["outsider_user"])
+    try:
+        with pytest.raises(ToolError, match="not found"):
+            await call("get_roadmap", project=project["slug"])
+    finally:
+        current_principal.reset(token)
+    token = await as_claude(team["pa_user"])
+    try:
+        made = payload(
+            await call("create_milestone", project=project["slug"], name="ok", date="2026-12-01")
+        )
+        assert made["name"] == "ok"
+        assert (
+            payload(await call("get_roadmap", project=project["slug"]))["milestones"][0]["name"]
+            == "ok"
+        )
+    finally:
+        current_principal.reset(token)
+
+
+def test_routers_and_tools_hold_no_roadmap_query():
+    """TEST-TT-010-26 verifies REQ-TT-010-25: the routes and MCP tools only call the services."""
+    from pathlib import Path
+
+    app = Path(__file__).resolve().parents[1] / "app"
+    for path in [app / "api" / "roadmap.py", app / "api" / "milestones.py", app / "mcp_server.py"]:
+        text = path.read_text()
+        for query in ("select(", ".execute(", ".scalars(", ".scalar("):
+            assert query not in text, f"{path.name} runs a query ({query})"
