@@ -1,10 +1,10 @@
 """Who belongs to a project (admin, editor, reviewer, auditor) and the per-board overrides."""
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Board, BoardMembership, MemberRole, ProjectMembership, User
+from app.models import AppRole, Board, BoardMembership, MemberRole, ProjectMembership, User
 from app.services import audit, events, projects
 from app.services.boards import get_board
 from app.services.errors import Invalid, NotFound
@@ -16,8 +16,11 @@ BOARD_ROLES = (MemberRole.editor.value, MemberRole.reviewer.value, MemberRole.au
 async def list_members(
     db: AsyncSession, principal: Principal, project_id: int
 ) -> list[schemas.MemberOut]:
-    """Anyone who can see the project can see who is in it."""
-    await projects.get_project(db, principal, project_id)
+    """Anyone who can see the project can see who is in it, and application admins (TT-026)."""
+    if principal.app_role == AppRole.admin.value:
+        await projects.get_project_for_access(db, principal, project_id)
+    else:
+        await projects.get_project(db, principal, project_id)
     rows = (
         await db.execute(
             select(ProjectMembership, User.username)
@@ -50,7 +53,7 @@ async def member_candidates(
     db: AsyncSession, principal: Principal, project_id: int
 ) -> list[schemas.CandidateOut]:
     """Active people who are not in the project yet: what a project admin may pick from."""
-    project = await projects.get_project(db, principal, project_id, "administer")
+    project = await projects.get_project_for_access(db, principal, project_id)
     members = select(ProjectMembership.user_id).where(ProjectMembership.project_id == project.id)
     rows = await db.scalars(
         select(User)
@@ -74,18 +77,6 @@ async def _member(db: AsyncSession, project_id: int, user_id: int) -> ProjectMem
     return row
 
 
-async def _admins(db: AsyncSession, project_id: int) -> int:
-    return (
-        await db.scalar(
-            select(func.count()).where(
-                ProjectMembership.project_id == project_id,
-                ProjectMembership.role == MemberRole.admin.value,
-            )
-        )
-        or 0
-    )
-
-
 def _announce(project_id: int) -> None:
     events.publish("member.updated", {"project_id": project_id}, project_id)
 
@@ -93,7 +84,7 @@ def _announce(project_id: int) -> None:
 async def add_member(
     db: AsyncSession, principal: Principal, project_id: int, data: schemas.MemberAdd
 ) -> schemas.MemberOut:
-    project = await projects.get_project(db, principal, project_id, "administer")
+    project = await projects.get_project_for_access(db, principal, project_id)
     user = await db.scalar(
         select(User).where(
             User.username == data.username.strip().lower(), User.disabled_at.is_(None)
@@ -126,11 +117,8 @@ async def add_member(
 async def set_member_role(
     db: AsyncSession, principal: Principal, project_id: int, user_id: int, role: MemberRole
 ) -> None:
-    await projects.get_project(db, principal, project_id, "administer")
+    await projects.get_project_for_access(db, principal, project_id)
     row = await _member(db, project_id, user_id)
-    demoting = row.role == MemberRole.admin.value and role != MemberRole.admin
-    if demoting and await _admins(db, project_id) <= 1:
-        raise Invalid("a project must keep at least one project admin")
     audit.security_event(
         db,
         "membership",
@@ -147,10 +135,8 @@ async def set_member_role(
 async def remove_member(
     db: AsyncSession, principal: Principal, project_id: int, user_id: int
 ) -> None:
-    await projects.get_project(db, principal, project_id, "administer")
+    await projects.get_project_for_access(db, principal, project_id)
     row = await _member(db, project_id, user_id)
-    if row.role == MemberRole.admin.value and await _admins(db, project_id) <= 1:
-        raise Invalid("a project must keep at least one project admin")
     await db.execute(
         delete(BoardMembership).where(
             BoardMembership.user_id == user_id,

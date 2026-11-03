@@ -14,7 +14,6 @@ from app.models import (
     ApiToken,
     AppRole,
     BoardMembership,
-    MemberRole,
     PendingLogin,
     Project,
     ProjectMembership,
@@ -151,14 +150,11 @@ async def _out(db: AsyncSession, principal: Principal, users: list[User]) -> lis
             )
         ).all()
     )
-    visible: dict[int, list[schemas.UserProject]] = {}
+    visible: dict[int, list[schemas.UserProject]] = {}  # only application admins list users
     rows = await db.execute(
         select(ProjectMembership.user_id, Project.id, Project.name, ProjectMembership.role)
         .join(Project, Project.id == ProjectMembership.project_id)
-        .where(
-            ProjectMembership.user_id.in_(ids),
-            permissions.visible_clause(principal, Project.id),
-        )
+        .where(ProjectMembership.user_id.in_(ids))  # every project (TT-026): admins only
         .order_by(Project.name)
     )
     for user_id, project_id, name, role in rows:
@@ -275,7 +271,8 @@ async def remove_user(db: AsyncSession, principal: Principal, user_id: int) -> s
     """Take a disabled user out of every project and board (TT-012, option a).
 
     The account row stays, so the history keeps the name. Refused as a whole, changing nothing,
-    for an enabled account, for yourself, and while the user is the only admin of a project.
+    for an enabled account and for yourself. A project left without an admin is fine (TT-026):
+    application admins manage its access from the Users page.
     """
     permissions.require_app_admin(principal)
     user = await _get(db, user_id)
@@ -287,29 +284,6 @@ async def remove_user(db: AsyncSession, principal: Principal, user_id: int) -> s
         await db.scalars(select(ProjectMembership).where(ProjectMembership.user_id == user.id))
     ).all()
     project_ids = sorted(m.project_id for m in memberships)
-    sole = []
-    for m in memberships:
-        if m.role != MemberRole.admin.value:
-            continue
-        others = await db.scalar(
-            select(func.count()).where(
-                ProjectMembership.project_id == m.project_id,
-                ProjectMembership.role == MemberRole.admin.value,
-                ProjectMembership.user_id != user.id,
-            )
-        )
-        if not others:
-            sole.append(m.project_id)
-    if sole:
-        names = (
-            await db.scalars(
-                select(Project.name).where(Project.id.in_(sole)).order_by(Project.name)
-            )
-        ).all()
-        raise Invalid(
-            f"{user.username} is the only admin of {', '.join(names)}: "
-            "make someone else an admin there first"
-        )
     await db.execute(delete(BoardMembership).where(BoardMembership.user_id == user.id))
     await db.execute(delete(ProjectMembership).where(ProjectMembership.user_id == user.id))
     await _end_credentials(db, user.id, tokens=True)
