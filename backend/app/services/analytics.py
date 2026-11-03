@@ -58,6 +58,7 @@ class TaskRow:
     due_date: date | None
     column_id: int
     idea_id: int | None
+    priority: str = "medium"
 
 
 @dataclass
@@ -178,6 +179,7 @@ async def _context(
             Task.due_date,
             Task.column_id,
             Task.idea_id,
+            Task.priority,
         ).where(Task.project_id == project.id)
     )
     everything = [
@@ -190,6 +192,7 @@ async def _context(
             t.due_date,
             t.column_id,
             t.idea_id,
+            t.priority,
         )
         for t in task_rows.all()
     ]
@@ -569,7 +572,7 @@ async def _drill_items(
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
-async def tasks_for(
+async def drill(
     db: AsyncSession,
     principal: Principal,
     project_ref: int | str,
@@ -582,8 +585,8 @@ async def tasks_for(
     week: str | None = None,
     column: int | None = None,
     actor: str | None = None,
-) -> list[schemas.DrillRow]:
-    """The tasks behind one number (or one weekly point of it)."""
+) -> tuple[Ctx, list[Item]]:
+    """The items behind one number: what the drill-down and the CSV export both list."""
     filters = _filters(period, board, tag, tz)
     try:
         monday = date.fromisoformat(week) if week else None
@@ -592,7 +595,31 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor)
+    return ctx, await _drill_items(db, ctx, kpi, monday, column, actor)
+
+
+def item_days(ctx: Ctx, kpi: str, item: Item) -> float | int | None:
+    """The number a drill-down row stands for, where its KPI has one (days)."""
+    if kpi == "lead_time":
+        return _days((item.at - item.task.created_at).total_seconds())
+    if kpi == "cycle_time" and item.started_at is not None:
+        return _days((item.at - item.started_at).total_seconds())
+    if kpi == "overdue" and item.task.due_date is not None:
+        return (ctx.today - item.task.due_date).days
+    if kpi in ("wip", "blocked", "oldest_open"):
+        return _age(ctx, item.task)
+    return None
+
+
+async def tasks_for(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    kpi: str,
+    **query,
+) -> list[schemas.DrillRow]:
+    """The tasks behind one number (or one weekly point of it)."""
+    ctx, items = await drill(db, principal, project_ref, kpi, **query)
     return [
         schemas.DrillRow(
             task_id=i.task.id,

@@ -7,7 +7,14 @@ as a formula is prefixed with a quote; numbers the system writes itself are left
 
 import csv
 import io
+import re
 from datetime import date, datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.services import analytics, audit, projects
+from app.services.errors import Invalid
+from app.services.principal import Principal
 
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
@@ -32,3 +39,67 @@ def to_csv(header: list[str], rows) -> str:
     for row in rows:
         writer.writerow([_cell(v) for v in row])
     return "﻿" + out.getvalue()
+
+
+HEADER = ["key", "title", "board", "column", "priority", "tags", "due_date", "when", "days"]
+
+
+def _safe(part: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "-", part)
+
+
+def file_name(key: str, kind: str, period: int, board, tag, day: date) -> str:
+    parts = [key, "analytics", kind, f"{period}d"]
+    parts += [str(p) for p in (board, tag) if p]
+    return _safe("-".join(parts) + f"-{day.isoformat()}") + ".csv"
+
+
+async def analytics_csv(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    kind: str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+) -> tuple[str, str]:
+    """(file name, CSV text) of one drill-down list; same access and rows as the page."""
+    if kind not in analytics.DRILL_KPIS:
+        raise Invalid(f"unknown export {kind!r}: use one of {', '.join(analytics.DRILL_KPIS)}")
+    ctx, items = await analytics.drill(
+        db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
+        week=week, column=column, actor=actor,
+    )  # fmt: skip
+    rows = [
+        [
+            i.task.key,
+            i.task.title,
+            ctx.columns[i.task.column_id].board_name,
+            ctx.column_name(i.column_id if i.column_id else i.task.column_id),
+            i.task.priority,
+            ", ".join(i.task.tags),
+            i.task.due_date,
+            i.at,
+            analytics.item_days(ctx, kind, i),
+        ]
+        for i in items
+    ]
+    project = await projects.get_project(db, principal, ctx.project_id)
+    audit.security_event(
+        db,
+        "analytics",
+        "analytics.exported",
+        ctx.project_id,
+        actor=principal,
+        payload={
+            "kind": kind, "period": period, "board": board, "tag": tag,
+            "week": week, "column": column, "actor": actor,
+        },
+    )  # fmt: skip
+    await db.commit()
+    return file_name(project.key, kind, period, board, tag, ctx.today), to_csv(HEADER, rows)

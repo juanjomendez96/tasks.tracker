@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.models import ActivityLog, Column
 from app.services.export import to_csv
-from tests.test_analytics import NOW, Seed, at  # noqa: F401  (fixtures share the frozen clock)
+from tests.test_analytics import NOW, Seed, at
 
 ALL_KINDS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
@@ -56,7 +56,7 @@ async def _some_work(seed):
     a = await seed.task("2026-10-01T09:00:00", tags=["web"], due="2026-10-20")
     await seed.move(a, "In Progress", "2026-10-10T09:00:00")
     await seed.done(a, "2026-10-14T10:00:00")
-    b = await seed.task("2026-10-02T09:00:00", column="Todo", due="2026-10-30", actor="claude")
+    b = await seed.task("2026-10-08T09:00:00", column="Todo", due="2026-10-30", actor="claude")
     await seed.task("2026-10-21T08:00:00", column="Done", tags=["web"])
     await seed.task("2026-09-01T09:00:00", title="Late one", due="2026-10-01")
     await seed.save()
@@ -75,14 +75,22 @@ async def test_csv_rows_match_the_drill_down_for_every_kind(client, project, see
             assert [row["key"] for row in rows] == [d["key"] for d in listed], (kind, params)
     header = rows_of((await export(client, project, kind="lead_time")).text)[0].keys()
     assert list(header) == [
-        "key", "title", "board", "column", "priority", "tags", "due_date", "when", "days",
+        "key",
+        "title",
+        "board",
+        "column",
+        "priority",
+        "tags",
+        "due_date",
+        "when",
+        "days",
     ]
     lead = rows_of((await export(client, project, kind="lead_time")).text)
     assert lead[0]["days"] == "13.0" and lead[0]["tags"] == "web"
     assert lead[0]["due_date"] == "2026-10-20" and lead[0]["when"].startswith("2026-10-14T10:00:00")
     assert lead[0]["priority"] == "medium"
     late = rows_of((await export(client, project, kind="overdue")).text)
-    assert [(r["title"], r["days"]) for r in late] == [("Late one", "34")]
+    assert [(r["title"], r["days"]) for r in late] == [("Late one", "34"), ("task 2", "5")]
     weekly = rows_of((await export(client, project, kind="throughput", week="2026-10-12")).text)
     assert len(weekly) == 1
     by_claude = rows_of((await export(client, project, kind="created", actor="claude")).text)
@@ -148,7 +156,13 @@ def test_csv_is_utf8_with_bom_crlf_and_round_trips():
     tricky = 'Commas, "quotes",\nnew lines and acentos: ñ, é'
     text = to_csv(
         ["title", "due", "when"],
-        [[tricky, date(2026, 11, 4), datetime(2026, 11, 4, 12, 30, tzinfo=at("2026-01-01").tzinfo)]],
+        [
+            [
+                tricky,
+                date(2026, 11, 4),
+                datetime(2026, 11, 4, 12, 30, tzinfo=at("2026-01-01").tzinfo),
+            ]
+        ],
     )
     assert text.startswith("﻿") and "\r\n" in text
     assert text.encode("utf-8").startswith(b"\xef\xbb\xbf")
@@ -163,11 +177,11 @@ async def test_file_name_and_disposition(client, project, seed):
     r = await export(client, project, kind="wip")
     assert r.headers["content-type"].startswith("text/csv")
     assert r.headers["content-disposition"] == (
-        'attachment; filename="ALPHA-analytics-wip-30d-2026-11-04.csv"'
+        'attachment; filename="ALP-analytics-wip-30d-2026-11-04.csv"'
     )
     r = await export(client, project, kind="throughput", period=90, board="board", tag="web/ü x")
     assert r.headers["content-disposition"] == (
-        'attachment; filename="ALPHA-analytics-throughput-90d-board-web---x-2026-11-04.csv"'
+        'attachment; filename="ALP-analytics-throughput-90d-board-web---x-2026-11-04.csv"'
     )
     bad = await export(client, project, kind="nope")
     assert bad.status_code == 422
