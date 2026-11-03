@@ -4,21 +4,14 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
 import { api } from "@/lib/api";
-import { useAllBoards, useBoardView, useProjects } from "@/lib/queries";
-import type { RoadmapBar, RoadmapFilters, RoadmapUnscheduled, TaskRef, Zoom } from "@/lib/types";
+import { useAllBoards, useBoardView, useProjects, useTags } from "@/lib/queries";
+import type { RoadmapBar, RoadmapUnscheduled, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Milestones } from "./Milestones";
 import { Panels } from "./Panels";
 import { Timeline, type Reschedule } from "./Timeline";
-import { useRoadmap } from "./useRoadmap";
+import { DEFAULT_MONTHS, MONTHS, readParams, useRoadmap, ZOOMS } from "./useRoadmap";
 
-const ZOOMS: { value: Zoom; label: string }[] = [
-  { value: "week", label: "Weeks" },
-  { value: "month", label: "Months" },
-  { value: "quarter", label: "Quarters" },
-];
-const MONTHS = [3, 6, 12, 24];
-const DEFAULT_MONTHS = 6;
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
 
 /** The task dialog of a bar, on the board the task lives on. */
@@ -59,17 +52,12 @@ export function RoadmapPage() {
   const project = projects?.find((p) => p.slug === slug);
   const { data: allBoards = [] } = useAllBoards();
   const boards = allBoards.filter((b) => b.project_id === project?.id);
-  const { data: view } = useBoardView(slug, boards[0]?.slug ?? "");
+  // Only the tag names: loading a board here would fetch every task of it.
+  const { data: tags = [] } = useTags(project?.id);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [open, setOpen] = useState<RoadmapBar | null>(null);
 
-  const zoom = ZOOMS.find((z) => z.value === params.get("zoom"))?.value ?? "month";
-  const months = MONTHS.find((m) => String(m) === params.get("months")) ?? DEFAULT_MONTHS;
-  const filters: RoadmapFilters = {
-    board: params.get("board") ?? undefined,
-    tag: params.get("tag") ?? undefined,
-    months: months === DEFAULT_MONTHS ? undefined : months,
-  };
+  const { zoom, months, filters } = readParams(params);
   const allowed = project?.my_role === "admin";
   const { data: roadmap, error } = useRoadmap(slug, filters, allowed);
 
@@ -119,7 +107,7 @@ export function RoadmapPage() {
           Tag
           <select value={filters.tag ?? ""} onChange={(e) => set("tag", e.target.value)} className={field}>
             <option value="">Any tag</option>
-            {(view?.tags ?? []).map((t) => (
+            {tags.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
               </option>

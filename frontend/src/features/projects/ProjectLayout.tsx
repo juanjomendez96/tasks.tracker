@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { readableInk } from "@/lib/color";
 import { useAllBoards, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { usePreloadRoadmap } from "@/features/roadmap/RoadmapRoute";
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -23,6 +24,7 @@ export function ProjectLayout() {
   const [creating, setCreating] = useState(false);
   const project = projects?.find((p) => p.slug === slug);
   const boards = allBoards.filter((b) => b.project_id === project?.id);
+  usePreloadRoadmap(project?.my_role === "admin");
 
   if (!projects) return <p className="p-8 text-ink-soft">Loading…</p>;
   if (!project)

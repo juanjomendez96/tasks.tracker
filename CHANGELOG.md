@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.8](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.7...v0.0.8) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- analytics tab with KPIs for project admins (TT-009) ([`84cae3c`](https://github.com/juanjomendez96/tasks.tracker/commit/84cae3c6c74165e9f1b82c1f2091bb027b429949)) ([#8](https://github.com/juanjomendez96/tasks.tracker/pull/8)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.7](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.6...v0.0.7) - 2026-11-03
 
 3 commits: 1 fix, 2 other changes.

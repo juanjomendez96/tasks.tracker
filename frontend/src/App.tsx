@@ -1,5 +1,5 @@
 import { FolderPlus } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
@@ -14,14 +14,13 @@ import { Ideas } from "@/features/ideas/Ideas";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
 import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
+import { RoadmapRoute } from "@/features/roadmap/RoadmapRoute";
 import { Sessions } from "@/features/sessions/Sessions";
 import { Settings } from "@/features/settings/Settings";
 import { useMe } from "@/lib/auth";
 import { useProjects } from "@/lib/queries";
 import { useLiveUpdates } from "@/lib/sse";
 
-// ECharts is large: the roadmap loads when it is first opened.
-const RoadmapPage = lazy(() => import("@/features/roadmap/RoadmapPage").then((m) => ({ default: m.RoadmapPage })));
 
 function Home() {
   const { data: projects } = useProjects();
@@ -75,14 +74,7 @@ function Workspace() {
             <Route path="ideas" element={<Ideas />} />
             <Route path="canvas" element={<CanvasPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
-            <Route
-              path="roadmap"
-              element={
-                <Suspense fallback={<p className="p-8 text-ink-soft">Loading…</p>}>
-                  <RoadmapPage />
-                </Suspense>
-              }
-            />
+            <Route path="roadmap" element={<RoadmapRoute />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="/ideas" element={<Ideas />} />
