@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
 from app.services import analytics as svc
+from app.services import export
 from app.services.principal import Principal
 
 router = APIRouter(tags=["analytics"])
@@ -69,3 +70,35 @@ async def analytics_tasks(
         column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
         review=review,
     )  # fmt: skip
+
+
+@router.get("/projects/{ref}/analytics/export.csv")
+async def analytics_export(
+    ref: str,
+    kind: str,
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """One drill-down list as CSV (same rows as /analytics/tasks); project admins only."""
+    name, text = await export.analytics_csv(
+        db, who, ref, kind, period=period, board=board, tag=tag, tz=tz, week=week,
+        column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
+        review=review,
+    )  # fmt: skip
+    return Response(
+        text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

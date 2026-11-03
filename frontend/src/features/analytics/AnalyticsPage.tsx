@@ -6,6 +6,8 @@ import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
+import { DATES_EXPORTS, ExportMenu, type ExportItem, FLOW_EXPORTS, OVERVIEW_EXPORTS } from "./ExportMenu";
+import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -24,10 +26,11 @@ export interface TabProps {
 }
 
 /** The tabs of the page, in order. A new tab is one entry here; its id is the `tab=` value. */
-const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] = [
+const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabProps) => ReactNode }[] = [
   {
     id: "overview",
     label: "Overview",
+    exports: OVERVIEW_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <KpiTiles kpis={kpis} onPick={onPick} />
@@ -41,6 +44,7 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   {
     id: "dates",
     label: "Dates",
+    exports: DATES_EXPORTS,
     render: ({ kpis, onPick, drill }) => (
       <>
         <DatesTab kpis={kpis} onPick={onPick} />
@@ -51,6 +55,7 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   {
     id: "flow",
     label: "Flow",
+    exports: FLOW_EXPORTS,
     render: (props) => (
       <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
         <FlowTab {...props} />
@@ -74,6 +79,9 @@ export function AnalyticsPage() {
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
   const [pick, setPick] = useState<Pick | null>(null);
+  // The Flow tab's picked review column (TT-018) goes with its "Reviewed" export.
+  const review = Number(params.get("review")) || undefined;
+  const withReview = (i: ExportItem) => (i.query.kpi === "reviewed" ? { ...i, query: { ...i.query, review } } : i);
   const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
 
   const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
@@ -91,7 +99,8 @@ export function AnalyticsPage() {
 
   return (
     <div className="relative h-full overflow-y-auto px-6 pb-10">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <PrintHeader project={project.name} tab="Analytics" filters={filters} boardName={boards.find((b) => b.slug === filters.board)?.name} />
+      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <h2 className="mr-auto text-xl font-bold">Analytics</h2>
         <div role="group" aria-label="Period" className="flex rounded-chip border border-line bg-surface p-0.5">
           {PERIODS.map((p) => (
@@ -127,6 +136,7 @@ export function AnalyticsPage() {
             ))}
           </select>
         </label>
+        <ExportMenu project={slug} filters={filters} items={tab.exports.map(withReview)} />
       </div>
 
       <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">

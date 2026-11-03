@@ -14,3 +14,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Deviation: the new Overview charts are placed after the TT-009 charts, not before (placing them first moved the Throughput chart below the fold and broke a TT-009 click test); the Dates tab uses tiles and a table only, no charts, to stay fast | Charts.tsx, DatesTab.tsx |
 | 2026-11-03T20:10Z | 5 | claude (claude-opus-5-5) | Verification: pytest 278 passed; ruff, format, alembic check, tsc clean; unit tests OK; Playwright 95/95 twice on the tt-017 stack; trace_check --key TT-017 0 gaps; matrix regenerated. README and CLAUDE.md updated (task 9) | verification.md, README.md, CLAUDE.md |
 | 2026-11-03T20:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-03T20:10Z | 6 | maintainer | G4 approved (docs, PR summary and verification); PR may be created | verification.md |
