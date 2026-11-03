@@ -1,17 +1,17 @@
 # Tasks: TT-018
 
-_Ordered; one red-green-refactor cycle and one commit each. Backend tasks can start before TT-017 is merged; tasks 6–8 build on its tabs. Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Backend tasks can start before TT-017 is merged; tasks 6–8 build on its tabs. Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Visits replay and time in column + waiting now, with drills | REQ-TT-018-01, REQ-TT-018-02, REQ-TT-018-03 | TEST-TT-018-01, TEST-TT-018-02, TEST-TT-018-03 | todo |
-| 2 | Review column default and picker parameter; reviewed | REQ-TT-018-04, REQ-TT-018-05 | TEST-TT-018-04, TEST-TT-018-05 | todo |
-| 3 | Sent back and rework rate | REQ-TT-018-06 | TEST-TT-018-06 | todo |
-| 4 | Cumulative flow, scatter points, age buckets | REQ-TT-018-07, REQ-TT-018-08, REQ-TT-018-09 | TEST-TT-018-07, TEST-TT-018-08, TEST-TT-018-09 | todo |
-| 5 | Flow endpoint, role checks, timing | REQ-TT-018-10, REQ-TT-018-11 | TEST-TT-018-10, TEST-TT-018-11 | todo |
-| 6 | Flow tab: tiles, time-in-column bars, review picker, drills | REQ-TT-018-01 to REQ-TT-018-06 | TEST-TT-018-12 | todo |
-| 7 | Flow tab charts: cumulative flow, scatter (ECharts modules), age | REQ-TT-018-07, REQ-TT-018-08, REQ-TT-018-09 | TEST-TT-018-13 | todo |
-| 8 | Docs: README Analytics, CLAUDE.md analytics line | all (documentation) | none (trace check) | todo |
+| 1 | Visits replay and time in column + waiting now, with drills | REQ-TT-018-01, REQ-TT-018-02, REQ-TT-018-03 | TEST-TT-018-01, TEST-TT-018-02, TEST-TT-018-03 | done |
+| 2 | Review column default and picker parameter; reviewed | REQ-TT-018-04, REQ-TT-018-05 | TEST-TT-018-04, TEST-TT-018-05 | done |
+| 3 | Sent back and rework rate | REQ-TT-018-06 | TEST-TT-018-06 | done |
+| 4 | Cumulative flow, scatter points, age buckets | REQ-TT-018-07, REQ-TT-018-08, REQ-TT-018-09 | TEST-TT-018-07, TEST-TT-018-08, TEST-TT-018-09 | done |
+| 5 | Flow endpoint, role checks, timing | REQ-TT-018-10, REQ-TT-018-11 | TEST-TT-018-10, TEST-TT-018-11 | done |
+| 6 | Flow tab: tiles, time-in-column bars, review picker, drills | REQ-TT-018-01 to REQ-TT-018-06 | TEST-TT-018-12 | done |
+| 7 | Flow tab charts: cumulative flow, scatter (ECharts modules), age | REQ-TT-018-07, REQ-TT-018-08, REQ-TT-018-09 | TEST-TT-018-13 | done |
+| 8 | Docs: README Analytics, CLAUDE.md analytics line | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |
