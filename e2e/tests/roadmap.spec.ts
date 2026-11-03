@@ -422,3 +422,171 @@ test.describe("dependencies", () => {
     await evidence(page, "roadmap-conflict");
   });
 });
+
+// --- dragging, unscheduled work and ideas --------------------------------------------------------
+
+test.describe("moving the plan", () => {
+  let moving: Seed;
+  let ids: Record<string, number>;
+  test.beforeAll(async () => {
+    moving = await seedProject("roadmap drag");
+    ids = {};
+    ids.mover = await moving.task("Move me", "Todo", { start_date: isoIn(3), due_date: isoIn(7) });
+    ids.edger = await moving.task("Stretch me", "Todo", { start_date: isoIn(3), due_date: isoIn(10) });
+    ids.refused = await moving.task("Refuse me", "Todo", { start_date: isoIn(4), due_date: isoIn(8) });
+    ids.pricing = await moving.task("Think about pricing", "Backlog", { priority: "urgent" });
+    ids.chore = await moving.task("Tidy the repo", "Backlog", { priority: "low" });
+    ids.started = await moving.task("Has a start", "Backlog", { priority: "medium", start_date: isoIn(5) });
+    for (const [title, impact, effort] of [["Small win", 2, 1], ["Big and easy", 5, 1], ["Big and hard", 5, 4]] as const) {
+      const made = await moving.api.post("/api/ideas", { data: { project_id: moving.project.id, title, impact, effort } });
+      expect(made.ok()).toBeTruthy();
+    }
+    await moving.api.post("/api/ideas", { data: { project_id: moving.project.id, title: "Unscored" } });
+    const gone = await (await moving.api.post("/api/ideas", { data: { project_id: moving.project.id, title: "Discarded", impact: 5, effort: 1 } })).json();
+    await moving.api.patch(`/api/ideas/${gone.id}`, { data: { status: "discarded" } });
+  });
+  test.afterAll(async () => {
+    await moving.cleanup();
+  });
+
+  const open = async (page: Page) => {
+    await page.goto(`/p/${moving.project.slug}/roadmap`);
+    await expect(page.getByTestId("timeline")).toHaveAttribute("data-bars", /^[1-9]/);
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+  };
+  const scale = async (page: Page) => {
+    const timeline = page.getByTestId("timeline");
+    return {
+      box: (await timeline.boundingBox())!,
+      ppd: Number(await timeline.getAttribute("data-px-per-day")),
+      first: Number(await timeline.getAttribute("data-start-day")),
+    };
+  };
+  const bar = async (page: Page, id: number) => {
+    const rail = page.locator(`button[data-task-id="${id}"]`);
+    const { box, ppd, first } = await scale(page);
+    const x0 = box.x + (dayNumber((await rail.getAttribute("data-start"))!) - first) * ppd;
+    const x1 = box.x + (dayNumber((await rail.getAttribute("data-end"))!) + 1 - first) * ppd;
+    return { x0, x1, y: box.y + Number(await rail.getAttribute("data-row")) * 28 + 14, ppd };
+  };
+  const drag = async (page: Page, from: { x: number; y: number }, dx: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) await page.mouse.move(from.x + (dx * i) / steps, from.y);
+    await page.mouse.up();
+  };
+  /** A native drag from a list item onto the timeline, in small steps so the browser starts it. */
+  const dragOnto = async (page: Page, item: ReturnType<Page["locator"]>, to: { x: number; y: number }) => {
+    const from = (await item.boundingBox())!;
+    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 8, start.y + 8, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await page.mouse.up();
+  };
+  const patches = (page: Page, id: number) => {
+    const bodies: string[] = [];
+    page.on("request", (r) => r.method() === "PATCH" && r.url().endsWith(`/api/tasks/${id}`) && bodies.push(r.postData() ?? ""));
+    return bodies;
+  };
+  const stored = async (id: number) => (await (await moving.api.get(`/api/tasks/${id}`)).json()) as { start_date: string | null; due_date: string | null };
+
+  test("dragging a bar moves both dates in one request, an end moves one", async ({ page }) => {
+    // TEST-TT-010-19 verifies REQ-TT-010-18.
+    await open(page);
+    const moved = patches(page, ids.mover);
+    const at = await bar(page, ids.mover);
+    await drag(page, { x: (at.x0 + at.x1) / 2, y: at.y }, 3 * at.ppd + 1);
+    await expect.poll(async () => (await stored(ids.mover)).due_date).toBe(isoIn(10));
+    expect(await stored(ids.mover)).toMatchObject({ start_date: isoIn(6), due_date: isoIn(10) });
+    expect(moved.map((b) => JSON.parse(b))).toEqual([{ start_date: isoIn(6), due_date: isoIn(10) }]);
+    const history = (await (await moving.api.get(`/api/tasks/${ids.mover}/activity`)).json()) as { summary: string }[];
+    expect(history.filter((h) => h.summary.startsWith("Set the start date"))).toHaveLength(1); // one history entry
+    // the page shows the bar where it now is
+    await expect(page.locator(`button[data-task-id="${ids.mover}"]`)).toHaveAttribute("data-end", isoIn(10));
+
+    const stretched = patches(page, ids.edger);
+    const edge = await bar(page, ids.edger);
+    await drag(page, { x: edge.x1 - 2, y: edge.y }, 2 * edge.ppd);
+    await expect.poll(async () => (await stored(ids.edger)).due_date).toBe(isoIn(12));
+    expect((await stored(ids.edger)).start_date).toBe(isoIn(3));
+    expect(stretched.map((b) => JSON.parse(b))).toEqual([{ due_date: isoIn(12) }]);
+
+    await expect(page.locator(`button[data-task-id="${ids.edger}"]`)).toHaveAttribute("data-end", isoIn(12));
+    const front = await bar(page, ids.edger);
+    const started = patches(page, ids.edger);
+    await drag(page, { x: front.x0 + 2, y: front.y }, -2 * front.ppd);
+    await expect.poll(async () => (await stored(ids.edger)).start_date).toBe(isoIn(1));
+    expect(started.map((b) => JSON.parse(b)).at(-1)).toEqual({ start_date: isoIn(1) });
+    // a bar cannot be dragged past its other end: it stops at one day
+    const squeeze = await bar(page, ids.edger);
+    await drag(page, { x: squeeze.x1 - 2, y: squeeze.y }, -40 * squeeze.ppd);
+    await expect.poll(async () => (await stored(ids.edger)).due_date).toBe(isoIn(1));
+    await evidence(page, "roadmap-after-drag");
+  });
+
+  test("a refused drag snaps the bar back and says why", async ({ page }) => {
+    // TEST-TT-010-19 verifies REQ-TT-010-18 (the refusal).
+    await open(page);
+    await page.route(`**/api/tasks/${ids.refused}`, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "the start date 2027-01-01 is after the due date 2026-12-31" }) })
+        : route.continue(),
+    );
+    const at = await bar(page, ids.refused);
+    await drag(page, { x: (at.x0 + at.x1) / 2, y: at.y }, 5 * at.ppd);
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("That change was not saved");
+    await expect(alert).toContainText("is after the due date");
+    await expect(page.locator(`button[data-task-id="${ids.refused}"]`)).toHaveAttribute("data-end", isoIn(8));
+    expect(await stored(ids.refused)).toMatchObject({ start_date: isoIn(4), due_date: isoIn(8) });
+    await evidence(page, "roadmap-refused-drag");
+  });
+
+  test("dropping an unscheduled task on the timeline sets its due date only", async ({ page }) => {
+    // TEST-TT-010-20 verifies REQ-TT-010-19.
+    await open(page);
+    const list = page.getByRole("region", { name: "Unscheduled" });
+    await expect(list.getByRole("listitem")).toHaveCount(3);
+    await expect(list.getByRole("listitem")).toHaveText([/Think about pricing/, /Has a start/, /Tidy the repo/]); // urgent first
+    await expect(list.getByRole("listitem").nth(1)).toContainText("from "); // a start without a due date is still unscheduled
+    const sent = patches(page, ids.pricing);
+    const { box, ppd, first } = await scale(page);
+    const day = dayNumber(isoIn(15));
+    await dragOnto(page, list.getByRole("listitem").filter({ hasText: "Think about pricing" }), { x: box.x + (day - first) * ppd + ppd / 2, y: box.y + 40 });
+    await expect.poll(async () => (await stored(ids.pricing)).due_date).toBe(isoIn(15));
+    expect(sent.map((b) => JSON.parse(b))).toEqual([{ due_date: isoIn(15) }]);
+    expect((await stored(ids.pricing)).start_date).toBeNull();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await expect(page.locator(`button[data-task-id="${ids.pricing}"]`)).toHaveAttribute("data-end", isoIn(15));
+
+    // a drop before the task's own start date is refused and the task stays unscheduled
+    const early = dayNumber(isoIn(2));
+    await dragOnto(page, list.getByRole("listitem").filter({ hasText: "Has a start" }), { x: box.x + (early - first) * ppd + ppd / 2, y: box.y + 40 });
+    await expect(page.getByRole("alert")).toContainText("is after the due date");
+    expect((await stored(ids.started)).due_date).toBeNull();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+  });
+
+  test("the Unscheduled and Later panels list the right work, and Make tasks opens the promotion", async ({ page }) => {
+    // TEST-TT-010-36 verifies REQ-TT-010-16 and REQ-TT-010-17.
+    await open(page);
+    const unscheduled = page.getByRole("region", { name: "Unscheduled" });
+    await expect(unscheduled.getByRole("listitem")).toHaveText([/Has a start/, /Tidy the repo/]); // the pricing task was dropped onto the timeline
+
+    const later = page.getByRole("region", { name: "Later" });
+    await expect(later.getByRole("listitem")).toHaveText([/Big and easy/, /Big and hard/, /Small win/, /Unscored/]);
+    await expect(later).not.toContainText("Discarded");
+    await evidence(page, "roadmap-panels");
+    await later.getByRole("button", { name: "Make tasks from Big and easy" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Make tasks from “Big and easy”" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Create task" }).click();
+    await expect(dialog.getByText("Created 1 task")).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(unscheduled.getByRole("listitem").filter({ hasText: "Big and easy" })).toHaveCount(1); // the new task has no date
+    await expect(later.getByRole("listitem").filter({ hasText: "Big and easy" })).toHaveCount(0); // and the idea has left the list
+  });
+});

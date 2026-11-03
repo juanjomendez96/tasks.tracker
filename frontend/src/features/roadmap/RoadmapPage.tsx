@@ -5,9 +5,10 @@ import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
 import { api } from "@/lib/api";
 import { useAllBoards, useBoardView, useProjects } from "@/lib/queries";
-import type { RoadmapBar, RoadmapFilters, TaskRef, Zoom } from "@/lib/types";
+import type { RoadmapBar, RoadmapFilters, RoadmapUnscheduled, TaskRef, Zoom } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Milestones } from "./Milestones";
+import { Panels } from "./Panels";
 import { Timeline, type Reschedule } from "./Timeline";
 import { useRoadmap } from "./useRoadmap";
 
@@ -34,6 +35,20 @@ function BarDialog({ project, bar, onClose }: { project: string; bar: RoadmapBar
     </BoardContext.Provider>
   );
 }
+
+/** An unscheduled task opens the same dialog as a bar: only its board and id matter there. */
+const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
+  task: item.task,
+  priority: item.priority,
+  start: "",
+  end: "",
+  row: 0,
+  done: false,
+  overdue: false,
+  conflict: false,
+  parent_id: null,
+  milestone_id: null,
+});
 
 /** /p/:slug/roadmap, for project admins. Zoom, board, tag and window live in the URL. */
 export function RoadmapPage() {
@@ -127,18 +142,21 @@ export function RoadmapPage() {
       {!roadmap && !error && <p className="text-ink-soft">Loading…</p>}
       {roadmap && (
         <div className="flex flex-col gap-4">
-          <Timeline
-            roadmap={roadmap}
-            zoom={zoom}
-            highlight={highlight}
-            onHighlight={setHighlight}
-            onOpen={setOpen}
-            onReschedule={reschedule}
-            onDropTask={async (id, due_date) => {
-              await api.updateTask(id, { due_date });
-              await refresh();
-            }}
-          />
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
+            <Timeline
+              roadmap={roadmap}
+              zoom={zoom}
+              highlight={highlight}
+              onHighlight={setHighlight}
+              onOpen={setOpen}
+              onReschedule={reschedule}
+              onDropTask={async (id, due_date) => {
+                await api.updateTask(id, { due_date });
+                await refresh();
+              }}
+            />
+            <Panels roadmap={roadmap} onOpen={(item: RoadmapUnscheduled) => setOpen(asBar(item))} />
+          </div>
           <Milestones projectId={project.id} />
         </div>
       )}
