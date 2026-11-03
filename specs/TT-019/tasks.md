@@ -1,15 +1,15 @@
 # Tasks: TT-019
 
-_Ordered; one red-green-refactor cycle and one commit each. Backend tasks can start before TT-017 is merged; task 5 builds on its tabs. Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Backend tasks can start before TT-017 is merged; task 5 builds on its tabs. Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Link replay and blocked intervals with every edge case | REQ-TT-019-01, REQ-TT-019-02 | TEST-TT-019-01, TEST-TT-019-02 | todo |
-| 2 | Time spent blocked and its drill | REQ-TT-019-03, REQ-TT-019-06 | TEST-TT-019-03, TEST-TT-019-06 | todo |
-| 3 | Blocked over time and top blockers, with drills | REQ-TT-019-04, REQ-TT-019-05, REQ-TT-019-06 | TEST-TT-019-04, TEST-TT-019-05 | todo |
-| 4 | Blockers endpoint, role checks, timing | REQ-TT-019-07, REQ-TT-019-08 | TEST-TT-019-07, TEST-TT-019-08 | todo |
-| 5 | Blockers tab: tiles, weekly line, top blockers table, drills | REQ-TT-019-03, REQ-TT-019-04, REQ-TT-019-05 | TEST-TT-019-09 | todo |
-| 6 | Docs: README Analytics, CLAUDE.md analytics line | all (documentation) | none (trace check) | todo |
+| 1 | Link replay and blocked intervals with every edge case | REQ-TT-019-01, REQ-TT-019-02 | TEST-TT-019-01, TEST-TT-019-02 | done |
+| 2 | Time spent blocked and its drill | REQ-TT-019-03, REQ-TT-019-06 | TEST-TT-019-03, TEST-TT-019-06 | done |
+| 3 | Blocked over time and top blockers, with drills | REQ-TT-019-04, REQ-TT-019-05, REQ-TT-019-06 | TEST-TT-019-04, TEST-TT-019-05 | done |
+| 4 | Blockers endpoint, role checks, timing | REQ-TT-019-07, REQ-TT-019-08 | TEST-TT-019-07, TEST-TT-019-08 | done |
+| 5 | Blockers tab: tiles, weekly line, top blockers table, drills | REQ-TT-019-03, REQ-TT-019-04, REQ-TT-019-05 | TEST-TT-019-09 | done |
+| 6 | Docs: README Analytics, CLAUDE.md analytics line | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |
