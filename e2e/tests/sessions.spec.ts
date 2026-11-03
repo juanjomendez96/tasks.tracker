@@ -39,7 +39,7 @@ function startSession() {
   const base = { session_id: id, cwd: repo, transcript_path: path.join(repo, `${id}.jsonl`) };
   const out = hook({ ...base, hook_event_name: "SessionStart", source: "startup", model: "claude-opus-5-5" }, repo);
   expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain(id);
-  return { id, end: () => hook({ ...base, hook_event_name: "SessionEnd", reason: "prompt_input_exit" }, repo) };
+  return { id, repo, end: () => hook({ ...base, hook_event_name: "SessionEnd", reason: "prompt_input_exit" }, repo) };
 }
 
 /** Claude creates a task through MCP with the same person's token: it is linked automatically. */
@@ -114,4 +114,34 @@ test("a task lists the sessions that touched it, and each opens the session", as
 
   await page.goto(`/p/${seed.project.slug}/b/${seed.boardSlug}?task=${plain}`);
   await expect(page.getByRole("dialog").getByRole("region", { name: "Claude sessions" })).toHaveCount(0);
+});
+
+test("a background agent is listed under its session, with its worktree and branch", async ({ page }) => {
+  // TEST-TT-027-07 verifies REQ-TT-027-07 (and REQ-TT-027-01/02 through the real hook).
+  const s = startSession();
+  const tree = mkdtempSync(path.join(tmpdir(), "tt-worktree-"));
+  const git = (...args: string[]) =>
+    spawnSync("git", ["-C", tree, "-c", "user.email=t@example.com", "-c", "user.name=T", ...args], { encoding: "utf8" });
+  git("init", "-q", "-b", "fix/agent-work");
+  git("commit", "-q", "--allow-empty", "-m", "x");
+  const agent = `agent-${randomUUID().slice(0, 8)}`;
+  const event = { session_id: s.id, transcript_path: path.join(s.repo, "t.jsonl"), agent_id: agent, agent_type: "general-purpose" };
+  hook({ ...event, cwd: s.repo, hook_event_name: "SubagentStart" }, s.repo);
+  hook({ ...event, cwd: tree, hook_event_name: "SubagentStop", agent_transcript_path: path.join(tree, "a.jsonl"), last_assistant_message: "done" }, s.repo);
+
+  await open(page, `?session=${s.id}`);
+  const parent = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: new RegExp(s.id.slice(0, 8)) }) });
+  const nested = parent.getByRole("list", { name: "Agents" }).getByRole("button", { name: /general-purpose/ });
+  await expect(nested).toContainText("fix/agent-work");
+  await expect(nested).toContainText("Ended");
+  const detail = page.getByRole("article");
+  await expect(detail.getByRole("region", { name: "Agents" })).toContainText("general-purpose");
+  await evidence(page, "session-agents");
+  await nested.click();
+  await expect(detail).toContainText("general-purpose");
+  await expect(detail).toContainText(tree);
+  await expect(detail).toContainText("fix/agent-work");
+  await expect(detail.getByText("claude --resume")).toHaveCount(0); // an agent is not resumed on its own
+  await detail.getByRole("button", { name: /Started by/ }).click();
+  await expect(detail.getByText(s.id, { exact: true })).toBeVisible();
 });

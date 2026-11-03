@@ -258,6 +258,8 @@ export interface ClaudeSession {
   start_source: string | null;
   end_reason: string | null;
   last_active_at: string | null;
+  parent_id: number | null; // the session that started this background agent (TT-027)
+  agent_type: string | null;
   status: SessionStatus;
 }
 

@@ -412,6 +412,11 @@ class ClaudeSession(TimestampMixin, Base):
     )
     # The person whose token recorded it (TT-025); None for sessions recorded before owners existed.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # A background agent's session points at the session that started it (TT-027).
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("claude_sessions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    agent_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     web_session_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     transcript_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # path only
     git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)

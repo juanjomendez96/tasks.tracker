@@ -104,6 +104,21 @@ git branch and commit, model and transcript path (never the transcript's content
 right session. The hook never slows Claude down or stops it: it gives up after 2 seconds and writes why to
 `~/.claude/tasks-tracker-hook.log` (without the token).
 
+**Background agents and worktrees.** A background agent that a session starts (often in a git worktree of
+its own) is recorded as its own session under the one that started it, with its agent type and the
+worktree, branch and commit where it finished; its final message is never sent. In a worktree the project
+is read from the main repository's `.tasks-tracker.json` when the branch has none. A worktree of a branch
+older than these hooks has no `.claude/settings.json` hooks at all, so also run, once:
+
+```sh
+make install-user-hooks
+```
+
+It adds the same hook to `~/.claude/settings.json` (a backup is written first, everything else is kept,
+and running it again changes nothing). That copy does nothing outside a repository with
+`.tasks-tracker.json`, and nothing where the project's own hook runs, so no session is recorded twice.
+`make doctor` says whether it is installed.
+
 Then ask Claude things like "show me the board for inbox", "create a task for the bug we just found",
 or run the `plan_next_steps` prompt.
 
@@ -257,7 +272,9 @@ worked on, completed when moved to a done column); `link_task_to_session` links 
 The **Claude sessions** page lists them with filters for project, branch, status and dates (kept in the
 URL). A session shows its id and the `claude --resume <id>` command, each with a copy button, its status
 (**open**, **ended**, or **not closed** when it has had no activity for 12 hours), start, end or last
-activity, duration, branch and commit, model, the tasks it touched, notes and summary. A task's dialog
+activity, duration, branch and commit, worktree folder, model, the tasks it touched, notes and summary.
+Background agents are listed under the session that started them, with their type, status, branch and
+worktree; an agent shows who started it instead of a resume command. A task's dialog
 lists the sessions that touched it. A session belongs to the person whose token recorded it: only they
 can change it, and a session without a project is visible to them and to application admins only.
 

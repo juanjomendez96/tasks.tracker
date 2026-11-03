@@ -459,6 +459,9 @@ class SessionStart(BaseModel):
     git_commit: str | None = Field(default=None, max_length=64)
     claude_code_version: str | None = Field(default=None, max_length=50)
     start_source: str | None = Field(default=None, max_length=20)  # startup, resume, clear, ...
+    # A background agent (TT-027): the external id of the session that started it, and its type.
+    parent_session_id: str | None = Field(default=None, max_length=100)
+    agent_type: str | None = Field(default=None, max_length=100)
 
 
 class SessionNote(BaseModel):
@@ -468,6 +471,11 @@ class SessionNote(BaseModel):
 class SessionEnd(BaseModel):
     summary: str = ""
     reason: str | None = Field(default=None, max_length=40)  # Claude Code's end reason
+    # Where the work ended, when the hook knows (an agent that worked in a worktree, TT-027).
+    cwd: str | None = Field(default=None, max_length=500)
+    git_branch: str | None = Field(default=None, max_length=200)
+    git_commit: str | None = Field(default=None, max_length=64)
+    transcript_path: str | None = Field(default=None, max_length=1000)  # the path only
 
 
 class SessionLink(BaseModel):
@@ -495,6 +503,8 @@ class SessionOut(ORM):
     start_source: str | None
     end_reason: str | None
     last_active_at: datetime | None
+    parent_id: int | None  # the session that started this background agent (TT-027)
+    agent_type: str | None
     status: Literal["open", "ended", "not_closed"]  # set by services.sessions.annotate
 
 

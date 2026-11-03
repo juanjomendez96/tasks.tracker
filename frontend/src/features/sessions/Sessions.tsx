@@ -1,10 +1,10 @@
-import { Check, Copy, GitBranch, GitCommitHorizontal, Sparkles } from "lucide-react";
+import { Bot, Check, Copy, FolderGit2, GitBranch, GitCommitHorizontal, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useProjects, useSession, useSessions } from "@/lib/queries";
 import { useSetSearchParam } from "@/lib/searchParams";
-import type { SessionDetail, SessionFilters, SessionStatus } from "@/lib/types";
+import type { ClaudeSession as Session, SessionDetail, SessionFilters, SessionStatus } from "@/lib/types";
 import { MarkdownBlock } from "../board/MarkdownBlock";
 
 const fmt = (iso: string) =>
@@ -22,6 +22,11 @@ const RELATIONS = [
   ["worked_on", "Worked on"],
   ["completed", "Completed"],
 ] as const;
+
+/** The last folder of a path: enough to tell worktrees apart in a list. */
+const folder = (p: string | null) => (p ? p.split("/").filter(Boolean).pop() : undefined);
+const nameOf = (s: Session) =>
+  s.agent_type ? `Agent ${s.agent_type}` : s.title || `Session ${s.external_session_id.slice(0, 8)}`;
 
 function duration(from: string, to: string) {
   const minutes = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000));
@@ -68,6 +73,10 @@ export function Sessions() {
   const current = wanted ?? sessions[0]?.external_session_id ?? null;
   const { data: detail } = useSession(current);
   const projectName = (id: number | null) => projects.find((p) => p.id === id)?.name;
+  // Background agents (TT-027) are listed under the session that started them when it is listed too.
+  const listed = new Set(sessions.map((s) => s.id));
+  const top = sessions.filter((s) => s.parent_id === null || !listed.has(s.parent_id));
+  const agentsOf = (id: number) => sessions.filter((s) => s.parent_id === id);
   const filtered = Object.values(filters).some(Boolean);
 
   return (
@@ -130,33 +139,86 @@ export function Sessions() {
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-[19rem_1fr] max-md:grid-cols-1">
           <ul className="overflow-y-auto border-r border-line p-3 max-md:border-r-0">
-            {sessions.map((s) => (
-              <li key={s.id}>
-                <button
-                  onClick={() => set("session", s.external_session_id)}
-                  className={cn(
-                    "w-full rounded-chip px-3 py-2 text-left hover:bg-surface-2",
-                    s.external_session_id === current && "bg-surface",
+            {top.map((s) => {
+              const agents = agentsOf(s.id);
+              return (
+                <li key={s.id}>
+                  <Row session={s} current={current} project={projectName(s.project_id)} onOpen={(id) => set("session", id)} />
+                  {agents.length > 0 && (
+                    <ul aria-label="Agents" className="ml-4 border-l border-line pl-2">
+                      {agents.map((a) => (
+                        <li key={a.id}>
+                          <Row session={a} current={current} onOpen={(id) => set("session", id)} />
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                >
-                  <p className="truncate font-medium">{s.title || `Session ${s.external_session_id.slice(0, 8)}`}</p>
-                  <p className="text-xs text-ink-soft">
-                    {s.external_session_id.slice(0, 8)} · {fmt(s.started_at)}
-                    {projectName(s.project_id) && ` · ${projectName(s.project_id)}`}
-                    <span className={cn("ml-1.5", STATUS_TONE[s.status])}>{STATUS_LABEL[s.status]}</span>
-                  </p>
-                </button>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
-          {detail && <Detail detail={detail} project={projectName(detail.project_id)} />}
+          {detail && (
+            <Detail
+              detail={detail}
+              project={projectName(detail.project_id)}
+              agents={agentsOf(detail.id)}
+              parent={sessions.find((s) => s.id === detail.parent_id)}
+              onOpen={(id) => set("session", id)}
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function Detail({ detail, project }: { detail: SessionDetail; project?: string }) {
+/** One session in the list: name, short id, start, project, status, and where it worked. */
+function Row({ session: s, current, project, onOpen }: { session: Session; current: string | null; project?: string; onOpen: (id: string) => void }) {
+  return (
+    <button
+      onClick={() => onOpen(s.external_session_id)}
+      className={cn("w-full rounded-chip px-3 py-2 text-left hover:bg-surface-2", s.external_session_id === current && "bg-surface")}
+    >
+      <p className="flex items-center gap-1.5 truncate font-medium">
+        {s.agent_type && <Bot size={13} className="shrink-0 text-claude" />}
+        {nameOf(s)}
+      </p>
+      <p className="text-xs text-ink-soft">
+        {s.external_session_id.slice(0, 8)} · {fmt(s.started_at)}
+        {project && ` · ${project}`}
+        <span className={cn("ml-1.5", STATUS_TONE[s.status])}>{STATUS_LABEL[s.status]}</span>
+      </p>
+      {(s.git_branch || s.cwd) && (
+        <p className="flex min-w-0 items-center gap-2 text-xs text-ink-soft">
+          {s.git_branch && (
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              <GitBranch size={11} className="shrink-0" /> {s.git_branch}
+            </span>
+          )}
+          {s.cwd && (
+            <span className="flex min-w-0 items-center gap-1 truncate" title={s.cwd}>
+              <FolderGit2 size={11} className="shrink-0" /> {folder(s.cwd)}
+            </span>
+          )}
+        </p>
+      )}
+    </button>
+  );
+}
+
+function Detail({
+  detail,
+  project,
+  agents,
+  parent,
+  onOpen,
+}: {
+  detail: SessionDetail;
+  project?: string;
+  agents: Session[];
+  parent?: Session;
+  onOpen: (id: string) => void;
+}) {
   const resume = `claude --resume ${detail.external_session_id}`;
   const until = detail.ended_at ?? detail.last_active_at ?? detail.started_at;
   return (
@@ -164,7 +226,8 @@ function Detail({ detail, project }: { detail: SessionDetail; project?: string }
       <header className="flex flex-col gap-2">
         <h2 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
           <Sparkles size={18} className="text-claude" />
-          {detail.title || `Session ${detail.external_session_id.slice(0, 8)}`}
+          {detail.agent_type && <Bot size={18} className="text-claude" />}
+          {nameOf(detail)}
           <span data-testid="session-status" className={cn("text-sm font-semibold", STATUS_TONE[detail.status])}>
             {STATUS_LABEL[detail.status]}
           </span>
@@ -174,10 +237,29 @@ function Detail({ detail, project }: { detail: SessionDetail; project?: string }
           <dd>
             <Copyable value={detail.external_session_id} label="Copy the session id" />
           </dd>
-          <dt className="text-ink-soft">Resume</dt>
-          <dd>
-            <Copyable value={resume} label="Copy the resume command" />
-          </dd>
+          {detail.agent_type ? (
+            <>
+              <dt className="text-ink-soft">Agent</dt>
+              <dd>{detail.agent_type}</dd>
+              {parent && (
+                <>
+                  <dt className="text-ink-soft">Started by</dt>
+                  <dd>
+                    <button type="button" onClick={() => onOpen(parent.external_session_id)} className="text-left hover:underline">
+                      Started by {nameOf(parent)}
+                    </button>
+                  </dd>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <dt className="text-ink-soft">Resume</dt>
+              <dd>
+                <Copyable value={resume} label="Copy the resume command" />
+              </dd>
+            </>
+          )}
           <dt className="text-ink-soft">Started</dt>
           <dd>
             {fmt(detail.started_at)}
@@ -222,8 +304,10 @@ function Detail({ detail, project }: { detail: SessionDetail; project?: string }
           )}
           {detail.cwd && (
             <>
-              <dt className="text-ink-soft">Folder</dt>
-              <dd className="truncate">{detail.cwd}</dd>
+              <dt className="text-ink-soft">Worktree</dt>
+              <dd className="truncate" title={detail.cwd}>
+                {detail.cwd}
+              </dd>
             </>
           )}
         </dl>
@@ -231,6 +315,24 @@ function Detail({ detail, project }: { detail: SessionDetail; project?: string }
       {detail.summary && (
         <section className="rounded-card bg-claude-soft p-4">
           <MarkdownBlock text={detail.summary} empty="" />
+        </section>
+      )}
+      {agents.length > 0 && (
+        <section aria-label="Agents">
+          <h3 className="mb-1 font-bold">Agents</h3>
+          <ul className="flex flex-col gap-1">
+            {agents.map((a) => (
+              <li key={a.id}>
+                <button type="button" onClick={() => onOpen(a.external_session_id)} className="flex flex-wrap items-center gap-2 text-left hover:underline">
+                  <Bot size={13} className="text-claude" /> {a.agent_type}
+                  <span className={cn("text-xs", STATUS_TONE[a.status])}>{STATUS_LABEL[a.status]}</span>
+                  {a.git_branch && <span className="text-xs text-ink-soft">{a.git_branch}</span>}
+                  {a.cwd && <span className="text-xs text-ink-soft">{folder(a.cwd)}</span>}
+                  <span className="text-xs text-ink-soft">{duration(a.started_at, a.ended_at ?? a.last_active_at ?? a.started_at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {RELATIONS.map(([relation, label]) => {

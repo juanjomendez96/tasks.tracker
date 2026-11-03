@@ -69,7 +69,7 @@ class HookTest(unittest.TestCase):
         self.repo = tempfile.mkdtemp()  # not a git repository unless a test makes it one
         self.addCleanup(self.tracker.close)
 
-    def run_hook(self, event, *, token=TOKEN, url=None, stdin=None, **fields):
+    def run_hook(self, event, *, token=TOKEN, url=None, stdin=None, args=(), project_dir=None, **fields):
         data = {
             "session_id": SID,
             "transcript_path": f"{self.home}/.claude/projects/x/{SID}.jsonl",  # never exists
@@ -80,14 +80,14 @@ class HookTest(unittest.TestCase):
         env = {
             "PATH": os.environ.get("PATH", ""),
             "HOME": self.home,
-            "CLAUDE_PROJECT_DIR": self.repo,
+            "CLAUDE_PROJECT_DIR": project_dir or self.repo,
             "TRACKER_API_URL": url or self.tracker.url,
         }
         if token is not None:
             env["TRACKER_API_TOKEN"] = token
         started = time.monotonic()
         done = subprocess.run(
-            [sys.executable, str(HOOK)],
+            [sys.executable, str(HOOK), *args],
             input=stdin if stdin is not None else json.dumps(data),
             capture_output=True,
             text=True,
@@ -208,6 +208,85 @@ class HookTest(unittest.TestCase):
         body = self.tracker.posts()[-1][1]
         self.assertEqual(body["transcript_path"], str(transcript))
         self.assertNotIn("secret conversation", json.dumps(self.tracker.requests))
+
+
+    # --- TT-027: background agents, worktrees and the user-level hook --------------------------
+
+    def git(self, cwd, *args):
+        base = ["git", "-C", cwd, "-c", "user.email=t@example.com", "-c", "user.name=T"]
+        subprocess.run([*base, *args], check=True, capture_output=True)
+
+    def worktree(self):
+        """A main repository (self.repo, with the marker) and a worktree of an older branch
+        that has neither the marker nor the project hook."""
+        self.git(self.repo, "init", "-q", "-b", "main")
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "old")
+        self.git(self.repo, "branch", "old-branch")
+        Path(self.repo, ".tasks-tracker.json").write_text(json.dumps({"project": "tasks-tracker"}))
+        tree = Path(tempfile.mkdtemp()) / "wt"
+        self.git(self.repo, "worktree", "add", "-q", str(tree), "old-branch")
+        return str(tree)
+
+    def test_a_background_agent_is_recorded_under_its_session(self):
+        """TEST-TT-027-01 verifies REQ-TT-027-01 and TEST-TT-027-02 verifies REQ-TT-027-02."""
+        tree = self.worktree()
+        done, _ = self.run_hook(
+            "SubagentStart", agent_id="agent-77", agent_type="general-purpose"
+        )
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        (path, body), = [p for p in self.tracker.posts() if p[0] == "/api/sessions"]
+        self.assertEqual(body["external_session_id"], "agent-77")
+        self.assertEqual(body["parent_session_id"], SID)
+        self.assertEqual(body["agent_type"], "general-purpose")
+        self.assertEqual(body["start_source"], "subagent")
+        self.assertEqual(body["git_branch"], "main")
+        self.tracker.status = 200
+        self.run_hook(
+            "SubagentStop",
+            cwd=tree,
+            agent_id="agent-77",
+            agent_type="general-purpose",
+            agent_transcript_path=f"{self.home}/subagents/agent-77.jsonl",
+            last_assistant_message="SECRET final answer",
+            stop_hook_active=False,
+        )
+        path, body = self.tracker.posts()[-1]
+        self.assertEqual(path, "/api/sessions/agent-77/end")
+        self.assertEqual(body["reason"], "subagent_stop")
+        self.assertEqual(body["cwd"], tree)
+        self.assertEqual(body["git_branch"], "old-branch")
+        self.assertRegex(body["git_commit"], r"^[0-9a-f]{7,40}$")
+        self.assertTrue(body["transcript_path"].endswith("agent-77.jsonl"))
+        self.assertNotIn("SECRET", json.dumps(self.tracker.requests))
+
+    def test_a_worktree_finds_the_main_repository_marker(self):
+        """TEST-TT-027-03 verifies REQ-TT-027-03."""
+        tree = self.worktree()
+        self.run_hook("SessionStart", source="startup", cwd=tree, project_dir=tree)
+        body = self.tracker.posts()[-1][1]
+        self.assertEqual(body["project_id"], 7)
+        self.assertEqual(body["git_branch"], "old-branch")
+
+    def test_the_user_level_hook_records_only_where_no_project_hook_runs(self):
+        """TEST-TT-027-04 verifies REQ-TT-027-04."""
+        user = ("--user",)
+        # Another repository (no marker here or in a main repository): nothing at all.
+        done, _ = self.run_hook("SessionStart", source="startup", args=user)
+        self.assertEqual((done.returncode, done.stdout, self.tracker.requests), (0, "", []))
+        self.assertEqual(self.log(), "")
+        tree = self.worktree()
+        # This repository with its own project hook: the project hook records, not this copy.
+        settings = Path(self.repo, ".claude", "settings.json")
+        settings.parent.mkdir()
+        settings.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command",
+            "command": 'python3 "$CLAUDE_PROJECT_DIR"/scripts/claude_session_hook.py'}]}]}}))
+        self.run_hook("SessionStart", source="startup", args=user)
+        self.assertEqual(self.tracker.requests, [])
+        # A worktree of an old branch (no project hook there): the user-level copy records it.
+        done, _ = self.run_hook("SessionStart", source="startup", cwd=tree, project_dir=tree, args=user)
+        body = self.tracker.posts()[-1][1]
+        self.assertEqual((body["project_id"], body["git_branch"]), (7, "old-branch"))
+        self.assertIn(SID, json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"])
 
 
 if __name__ == "__main__":

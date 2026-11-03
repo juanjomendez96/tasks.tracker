@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Record Claude Code sessions in the Tasks Tracker (TT-025, ADR-0009).
 
-Claude Code runs this on SessionStart, SessionEnd and Stop (see .claude/settings.json) with the
-event as JSON on stdin. It calls the tracker's REST API with the personal token in
+Claude Code runs this on SessionStart, SessionEnd, Stop, SubagentStart and SubagentStop (see
+.claude/settings.json) with the event as JSON on stdin. A background agent (subagent) is recorded as
+its own session under the session that started it (TT-027). With `--user` it runs from the user's
+~/.claude/settings.json (`make install-user-hooks`): it then does nothing outside a repository that has
+.tasks-tracker.json, and nothing where the project's own hook runs, so no session is recorded twice. It calls the tracker's REST API with the personal token in
 TRACKER_API_TOKEN (base URL TRACKER_API_URL, default http://localhost:8000).
 
 It must never get in Claude's way: it finishes within about 2 seconds, always exits 0, prints
@@ -75,11 +78,37 @@ def git(cwd: str, *args: str):
     return value if done.returncode == 0 and value and value != "HEAD" else None
 
 
-def project_id():
-    """The project named in .tasks-tracker.json at the repository root, if the tracker knows it."""
+def marker(event: dict):
+    """The .tasks-tracker.json that applies: in the project directory or the event's cwd, else in
+    the main repository of a git worktree (an older branch may not have the file, TT-027)."""
+    places = [os.environ.get("CLAUDE_PROJECT_DIR"), event.get("cwd")]
+    places = [p for p in places if p] or [os.getcwd()]
+    for place in [p for p in places if p]:
+        if Path(place, ".tasks-tracker.json").is_file():
+            return Path(place, ".tasks-tracker.json")
+    for place in [p for p in places if p]:
+        common = git(place, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if common and Path(common).parent.joinpath(".tasks-tracker.json").is_file():
+            return Path(common).parent / ".tasks-tracker.json"
+    return None
+
+
+def project_hook_runs() -> bool:
+    """Does the project's own .claude/settings.json already run this hook?"""
     root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     try:
-        slug = json.loads(Path(root, ".tasks-tracker.json").read_text()).get("project")
+        return "claude_session_hook.py" in Path(root, ".claude", "settings.json").read_text()
+    except OSError:
+        return False
+
+
+def project_id(event: dict):
+    """The project named in .tasks-tracker.json, if the tracker knows it."""
+    path = marker(event)
+    if path is None:
+        return None
+    try:
+        slug = json.loads(path.read_text()).get("project")
     except (OSError, ValueError, AttributeError):
         return None
     if not slug:
@@ -103,7 +132,7 @@ def start(event: dict) -> None:
         "git_commit": git(cwd, "rev-parse", "--short", "HEAD"),
         "claude_code_version": os.environ.get("CLAUDE_CODE_VERSION") or None,
     }
-    project = project_id()
+    project = project_id(event)
     if project is not None:
         try:
             call("POST", "/api/sessions", {**body, "project_id": project})
@@ -120,6 +149,38 @@ def start(event: dict) -> None:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
 
 
+def where(cwd: str) -> dict:
+    return {
+        "cwd": cwd,
+        "git_branch": git(cwd, "rev-parse", "--abbrev-ref", "HEAD"),
+        "git_commit": git(cwd, "rev-parse", "--short", "HEAD"),
+    }
+
+
+def agent_start(event: dict) -> None:
+    """A background agent: its own session, under the session that started it (TT-027)."""
+    cwd = event.get("cwd") or os.getcwd()
+    call(
+        "POST",
+        "/api/sessions",
+        {
+            "external_session_id": event["agent_id"],
+            "parent_session_id": event["session_id"],
+            "agent_type": event.get("agent_type") or None,
+            "start_source": "subagent",
+            "claude_code_version": os.environ.get("CLAUDE_CODE_VERSION") or None,
+            **where(cwd),
+        },
+    )
+
+
+def agent_stop(event: dict) -> None:
+    """Where the agent finished; its final message is never read or sent (paths only)."""
+    body = {"reason": "subagent_stop", "transcript_path": event.get("agent_transcript_path")}
+    body.update(where(event.get("cwd") or os.getcwd()))
+    call("POST", f"/api/sessions/{event['agent_id']}/end", body)
+
+
 def main() -> None:
     try:
         event = json.loads(sys.stdin.read())
@@ -127,6 +188,8 @@ def main() -> None:
     except (ValueError, KeyError, TypeError):
         log("?", "-", "could not read the hook event from stdin")
         return
+    if "--user" in sys.argv[1:] and (project_hook_runs() or marker(event) is None):
+        return  # the project's hook records it, or this is not a tracked repository
     if not os.environ.get("TRACKER_API_TOKEN"):
         log(name, session, "TRACKER_API_TOKEN is not set: run `make doctor`")
         return
@@ -137,6 +200,10 @@ def main() -> None:
             call("POST", f"/api/sessions/{session}/end", {"reason": event.get("reason")})
         elif name == "Stop":
             call("POST", f"/api/sessions/{session}/activity")
+        elif name == "SubagentStart" and event.get("agent_id"):
+            agent_start(event)
+        elif name == "SubagentStop" and event.get("agent_id"):
+            agent_stop(event)
     except Failed as e:
         log(name, session, str(e))
 
