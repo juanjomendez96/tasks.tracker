@@ -128,6 +128,26 @@ Make task is not an MCP tool (YAGNI; the ticket lists four tools).
 - Text: rendered with the existing markdown component, raw HTML off, links limited to http and https (REQ-TT-011-30).
 - Conversion: "Make idea" opens the existing new-idea form pre-filled and calls `to-idea` with the edited values. "Make task" opens a small board picker and calls `to-task`.
 
+## How the canvas is built (decided during the build)
+- One `div[role=region]` ("Canvas") holds one transform layer (`translate` then `scale`). Pan is a pointer drag on the
+  background, zoom is the wheel (around the pointer) and the buttons (x1.25), clamped to 25 % to 200 %. Fit all computes
+  the bounding box of notes and groups. Nothing of this is sent to the server.
+- Notes and groups are absolutely positioned (`left`, `top`, `width`, `height`). Groups are drawn first and are
+  `pointer-events: none` except their header and resize handle, so a double-click or a drag on an empty part of a group
+  still reaches the background.
+- A drag sets `transform: translate()` on the element (and on the notes of a dragged group) and, on drop, sends one patch
+  and updates the query cache at once. A layout effect clears the transform when the new `x`, `y` arrive.
+  Items are `memo`ised and read their actions from one stable context object, so a drag or a selection renders two cards
+  and not 300 (a context value that changed on every render made a drag start take 126 ms instead of 25 ms).
+- A move made by someone else glides: `.glide` in `theme.css` transitions `left` and `top` with the `--glide` token. The
+  page remembers its own moves for 600 ms and leaves the class off for them, so the pointer never lags. The existing
+  reduce block in `theme.css` turns transitions off, which makes a remote move jump (REQ-TT-011-29).
+- Note text is `react-markdown` with `urlTransform` that keeps only `http(s)` links; raw HTML is shown as text.
+- Group membership on a drop: the smallest group whose rectangle holds the note's centre; the client sends `group_id`.
+- `sse.ts` maps `note` and `note_group` events to the `canvas` query; `comment` events also refresh `note-comments` and
+  the canvas (comment count). After the event source reconnects, the canvas is fetched again once.
+- Measured on the dev stack (Vite dev server): 300 notes visible after about 0.7 s; a drag starts about 25 ms after the press.
+
 ## Architecture view
 
 ```dot

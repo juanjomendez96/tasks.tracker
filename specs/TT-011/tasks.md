@@ -1,24 +1,24 @@
 # Tasks: TT-011
 
 _Ordered. Each task is one red-green-refactor cycle and one commit (`<type>(TT-011): <what>`). Only what is
-listed here gets built. Status: all `todo` (G3 pending). Slices follow the ticket; each slice is its own PR,
+listed here gets built. Status: tasks 1 to 12 `done` (built overnight, gates G1 to G3 still pending); task 13 (docs) left to the documentation change. Slices follow the ticket; each slice is its own PR,
 `feat:` type. No slice is merged before TT-007 is merged (see scope.md, dependencies)._
 
 | # | Slice | Task | Requirements | Tests | Status |
 |---|---|---|---|---|---|
-| 1 | 1 notes | Migration and models: `note_groups`, `notes`, comments generalised, check constraint, hand-written revision with downgrade guard | REQ-TT-011-19, REQ-TT-011-20, REQ-TT-011-32 | TEST-TT-011-14, TEST-TT-011-15, TEST-TT-011-22 | todo |
-| 2 | 1 notes | Canvas service and routes for notes: create, read, patch fields with validation, move, resize, delete; SSE events; activity rows | REQ-TT-011-01, REQ-TT-011-02, REQ-TT-011-03, REQ-TT-011-04, REQ-TT-011-05, REQ-TT-011-12, REQ-TT-011-24, REQ-TT-011-27 | TEST-TT-011-01, TEST-TT-011-02, TEST-TT-011-03, TEST-TT-011-04, TEST-TT-011-05, TEST-TT-011-20 | todo |
-| 3 | 1 notes | Frontend: `features/canvas` viewport with pan, zoom and fit; note cards with click-to-edit text and colour; delete with confirmation; Canvas tab | REQ-TT-011-03, REQ-TT-011-04, REQ-TT-011-05, REQ-TT-011-10, REQ-TT-011-30 | TEST-TT-011-23, TEST-TT-011-33 | todo |
-| 4 | 1 notes | Frontend: double-click and "New note"; live refresh on SSE and reconnect; glide on remote moves; reduced motion; 300-note timing | REQ-TT-011-11, REQ-TT-011-12, REQ-TT-011-13, REQ-TT-011-28, REQ-TT-011-29 | TEST-TT-011-24, TEST-TT-011-26, TEST-TT-011-31, TEST-TT-011-32 | todo |
-| 5 | 2 groups | Service and routes for groups: create, patch (move members by delta in one transaction), delete (ungroup); membership on note patch | REQ-TT-011-06, REQ-TT-011-07, REQ-TT-011-08, REQ-TT-011-09, REQ-TT-011-31 | TEST-TT-011-06, TEST-TT-011-07, TEST-TT-011-08 | todo |
-| 6 | 2 groups | Frontend: group areas, drag group with its notes, drag a note in or out, group title and colour | REQ-TT-011-06, REQ-TT-011-07, REQ-TT-011-08 | TEST-TT-011-25 | todo |
-| 7 | 3 convert | Service and routes: `to-idea` and `to-task` with defaults, board check, link rules | REQ-TT-011-14, REQ-TT-011-15, REQ-TT-011-16, REQ-TT-011-31 | TEST-TT-011-09, TEST-TT-011-10, TEST-TT-011-11 | todo |
-| 8 | 3 convert | Frontend: "Make idea" (pre-filled form), "Make task" (board picker), links shown on the note | REQ-TT-011-14, REQ-TT-011-15, REQ-TT-011-16 | TEST-TT-011-27 | todo |
-| 9 | 4 comments | Note comments: service variant, routes, thread UI, count on note, author badge and "Claude" marking | REQ-TT-011-17, REQ-TT-011-18 | TEST-TT-011-12, TEST-TT-011-13, TEST-TT-011-28, TEST-TT-011-29 | todo |
-| 10 | 5 MCP | `list_notes`, `add_note`, `update_note`, `note_to_idea` over the service; ToolError on failure; author `claude` | REQ-TT-011-26, REQ-TT-011-17 | TEST-TT-011-21, TEST-TT-011-12 | todo |
-| 11 | 6 roles | Role checks in the service for every write, 404 for non-members, 403 for wrong role, comment rule for auditors, Canvas tab hidden for non-members | REQ-TT-011-21, REQ-TT-011-22, REQ-TT-011-23, REQ-TT-011-24, REQ-TT-011-25 | TEST-TT-011-16, TEST-TT-011-17, TEST-TT-011-18, TEST-TT-011-19, TEST-TT-011-30 | todo |
-| 12 | 6 roles | Sanitised markdown check and the `prefers-reduced-motion` check covered by the UI tests; screenshots for the PR | REQ-TT-011-29, REQ-TT-011-30 | TEST-TT-011-32, TEST-TT-011-33 | todo |
-| 13 | docs | Phase 6: update `docs/data-model.md`, `docs/mcp-tools.md`, README and CLAUDE.md data-model paragraph; write `docs/adr/0003-comments-attach-to-a-task-or-a-note.md` (Proposed, then Accepted at G3) | all (documentation) | none (trace check) | todo |
+| 1 | 1 notes | Migration and models: `note_groups`, `notes`, comments generalised, check constraint, hand-written revision with downgrade guard | REQ-TT-011-19, REQ-TT-011-20, REQ-TT-011-32 | TEST-TT-011-14, TEST-TT-011-15, TEST-TT-011-22 | done |
+| 2 | 1 notes | Canvas service and routes for notes: create, read, patch fields with validation, move, resize, delete; SSE events; activity rows | REQ-TT-011-01, REQ-TT-011-02, REQ-TT-011-03, REQ-TT-011-04, REQ-TT-011-05, REQ-TT-011-12, REQ-TT-011-24, REQ-TT-011-27 | TEST-TT-011-01, TEST-TT-011-02, TEST-TT-011-03, TEST-TT-011-04, TEST-TT-011-05, TEST-TT-011-20 | done |
+| 3 | 1 notes | Frontend: `features/canvas` viewport with pan, zoom and fit; note cards with click-to-edit text and colour; delete with confirmation; Canvas tab | REQ-TT-011-03, REQ-TT-011-04, REQ-TT-011-05, REQ-TT-011-10, REQ-TT-011-30 | TEST-TT-011-23, TEST-TT-011-33 | done |
+| 4 | 1 notes | Frontend: double-click and "New note"; live refresh on SSE and reconnect; glide on remote moves; reduced motion; 300-note timing | REQ-TT-011-11, REQ-TT-011-12, REQ-TT-011-13, REQ-TT-011-28, REQ-TT-011-29 | TEST-TT-011-24, TEST-TT-011-26, TEST-TT-011-31, TEST-TT-011-32 | done |
+| 5 | 2 groups | Service and routes for groups: create, patch (move members by delta in one transaction), delete (ungroup); membership on note patch | REQ-TT-011-06, REQ-TT-011-07, REQ-TT-011-08, REQ-TT-011-09, REQ-TT-011-31 | TEST-TT-011-06, TEST-TT-011-07, TEST-TT-011-08 | done |
+| 6 | 2 groups | Frontend: group areas, drag group with its notes, drag a note in or out, group title and colour | REQ-TT-011-06, REQ-TT-011-07, REQ-TT-011-08 | TEST-TT-011-25 | done |
+| 7 | 3 convert | Service and routes: `to-idea` and `to-task` with defaults, board check, link rules | REQ-TT-011-14, REQ-TT-011-15, REQ-TT-011-16, REQ-TT-011-31 | TEST-TT-011-09, TEST-TT-011-10, TEST-TT-011-11 | done |
+| 8 | 3 convert | Frontend: "Make idea" (pre-filled form), "Make task" (board picker), links shown on the note | REQ-TT-011-14, REQ-TT-011-15, REQ-TT-011-16 | TEST-TT-011-27 | done |
+| 9 | 4 comments | Note comments: service variant, routes, thread UI, count on note, author badge and "Claude" marking | REQ-TT-011-17, REQ-TT-011-18 | TEST-TT-011-12, TEST-TT-011-13, TEST-TT-011-28, TEST-TT-011-29 | done |
+| 10 | 5 MCP | `list_notes`, `add_note`, `update_note`, `note_to_idea` over the service; ToolError on failure; author `claude` | REQ-TT-011-26, REQ-TT-011-17 | TEST-TT-011-21, TEST-TT-011-12 | done |
+| 11 | 6 roles | Role checks in the service for every write, 404 for non-members, 403 for wrong role, comment rule for auditors, Canvas tab hidden for non-members | REQ-TT-011-21, REQ-TT-011-22, REQ-TT-011-23, REQ-TT-011-24, REQ-TT-011-25 | TEST-TT-011-16, TEST-TT-011-17, TEST-TT-011-18, TEST-TT-011-19, TEST-TT-011-30 | done |
+| 12 | 6 roles | Sanitised markdown check and the `prefers-reduced-motion` check covered by the UI tests; screenshots for the PR | REQ-TT-011-29, REQ-TT-011-30 | TEST-TT-011-32, TEST-TT-011-33 | done |
+| 13 | docs | Phase 6: update `docs/data-model.md`, `docs/mcp-tools.md`, README and CLAUDE.md data-model paragraph; write `docs/adr/0003-comments-attach-to-a-task-or-a-note.md` (Proposed, then Accepted at G3) | all (documentation) | none (trace check) | todo (left to the documentation change) |
 
 Note on the table: slice 6 (roles, tasks 11 and 12) is built last because it needs TT-007. Tasks 1 to 10 may be built
 on a branch before TT-007 is merged, but none is merged to `main` before it. Each PR's screenshots come from the UI

@@ -73,6 +73,29 @@ identity the editor role on each project. Without this the MCP tools cannot writ
 | Frontend (`frontend/`) | A | New `features/canvas/` folder, Canvas tab, SSE invalidation for note events. |
 | Database (PostgreSQL 17, `backend/alembic`) | A | Two new tables. `comments.task_id` becomes nullable, `comments.note_id` added, one check constraint. Hand-written migration. |
 
+## Decisions taken for the build (decided, pending maintainer confirmation)
+The build ran overnight without the maintainer. D1 to D5 above were built as adopted. Smaller choices the
+requirements left open, all open to change at G1:
+1. **Dragging uses plain pointer events, not dnd-kit.** Notes, groups and resize handles follow the pointer with a
+   CSS transform and send one `PATCH` on drop. It was simpler and more reliable than dnd-kit for a layer that is zoomed
+   (deltas divide by the zoom) and needs a threshold, a resize handle and a group that carries its members. Still no new
+   dependency (D1 asked for "dnd-kit or plain pointer events, whichever is simpler").
+2. **MCP identity (A-1) is the owner of the personal token.** TT-007 gave every MCP call that person's principal with
+   channel `claude`, so the four tools follow the same role rules as REST: a reviewer's token cannot `add_note`.
+3. **New notes start with the text "New note"** (the server refuses empty text, REQ-02), selected and open for editing.
+4. **`group` in `update_note` is a group id; 0 takes the note out of its group.** An omitted argument leaves it as it is.
+5. **`add_note` puts the note at x 0 and just below the lowest note** (20 units gap), or at 0, 0 on an empty canvas.
+6. **Notes show "User" or "Claude", not a person's name.** `notes.author` stores `user` or `claude` only (design.md).
+7. **`NoteOut` has `became_task_key` and `became_task_board`** (the board slug) so the note can show the task key and
+   link to the task without another request. Not in the original field list.
+8. **A group move that would push a member note beyond 100000 units is refused with 422 and nothing moves.**
+9. **A 422 response no longer carries each error's `input`** (`main.py` handler): a `NaN` in a request body made the
+   default handler fail with a 500 because JSON cannot carry it. This changes the body of every 422, not only the canvas.
+10. **Project activity** lists note and group rows (`note`, `note_group` in `PROJECT_ENTITIES`).
+11. **Make idea and Make task commit twice** (the idea or task, then the link on the note): they reuse the idea and task
+    services as they are. A failure between the two leaves an idea without a link, which is harmless.
+12. **Note activity rows** carry `project_id` in the payload, so deleted notes still show in the project's feed.
+
 ## Regulatory impact screen
 Not a medical device. Class A. Answers below follow the screen in the template.
 
