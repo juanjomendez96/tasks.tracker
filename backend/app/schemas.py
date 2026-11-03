@@ -867,7 +867,8 @@ class NoteOut(ORM):
     y: float
     width: int
     height: int
-    author: str  # "user" or "claude"
+    author: str  # "user" or "claude" (the way it was made)
+    author_name: str | None  # username of the person who made it (for Claude: whose token)
     comment_count: int
     became_idea_id: int | None
     became_task_id: int | None

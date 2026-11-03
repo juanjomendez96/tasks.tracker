@@ -67,15 +67,16 @@ export const NoteCard = memo(function NoteCard({
       </div>
 
       <footer className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-soft">
-        {note.author === "claude" ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-claude-soft px-1.5 py-px font-semibold text-claude">
-            <Sparkles size={10} /> Claude
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1" title="Written by a person">
-            <User size={10} /> User
-          </span>
-        )}
+        <span className="inline-flex min-w-0 items-center gap-1" title="Who made this note">
+          <User size={10} className="shrink-0" />
+          <span className="truncate">{note.author_name ?? "Unknown"}</span>
+          {note.author === "claude" && <span aria-hidden>·</span>}
+          {note.author === "claude" && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-claude-soft px-1.5 py-px font-semibold text-claude">
+              <Sparkles size={10} /> Claude
+            </span>
+          )}
+        </span>
         {note.comment_count > 0 && (
           <button
             type="button"

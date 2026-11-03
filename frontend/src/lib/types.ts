@@ -438,6 +438,7 @@ export interface Note {
   width: number;
   height: number;
   author: string; // "user" or "claude"
+  author_name: string | null; // username of the person who made it
   comment_count: number;
   became_idea_id: number | null;
   became_task_id: number | null;

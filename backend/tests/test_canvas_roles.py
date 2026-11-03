@@ -166,6 +166,10 @@ async def test_the_four_tools_work_and_write_as_claude(client, claude_acts_as_th
     assert mine["author"] == "user"
     added = payload(await call("add_note", project="alpha", text="Idea from Claude", color="blue"))
     assert added["author"] == "claude" and added["color"] == "blue" and added["x"] == 0
+    assert (
+        added["author_name"] == client.username
+    )  # Claude acts for the token's owner (REQ-TT-011-17)
+    assert mine["author_name"] == client.username
     assert added["y"] == NOTE["y"] + NOTE["height"] + 20  # the next free slot, below the others
     g = (await client.post(f"/api/projects/{project['id']}/note-groups", json=GROUP)).json()
     updated = payload(

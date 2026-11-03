@@ -39,6 +39,8 @@ async def test_create_and_read_a_note_in_its_own_project(client):
     assert (made["text"], made["color"], made["x"], made["y"]) == (NOTE["text"], "blue", 40.5, -20)
     assert (made["width"], made["height"], made["group_id"]) == (200, 140, None)
     assert (made["author"], made["comment_count"]) == ("user", 0)
+    assert made["author_name"] == client.username  # REQ-TT-011-17: the person who made it
+    assert (await canvas(client, alpha))["notes"][0]["author_name"] == client.username
     assert (made["became_idea_id"], made["became_task_id"]) == (None, None)
     assert [n["id"] for n in (await canvas(client, alpha))["notes"]] == [made["id"]]
     assert (await canvas(client, beta)) == {"notes": [], "groups": []}

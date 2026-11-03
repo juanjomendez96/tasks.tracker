@@ -346,6 +346,7 @@ class Note(TimestampMixin, Base):
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     author: Mapped[str] = mapped_column(String(10))  # "user" or "claude"
+    author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     became_idea_id: Mapped[int | None] = mapped_column(
         ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True
     )
@@ -357,6 +358,7 @@ class Note(TimestampMixin, Base):
     # Not columns: filled in by services.canvas so the canvas can show them.
     comment_count = 0
     became_task_board = None
+    author_name = None
 
     @property
     def became_task_key(self) -> str | None:

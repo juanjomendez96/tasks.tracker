@@ -69,9 +69,11 @@ async def annotate(db: AsyncSession, found: list[Note]) -> None:
             .where(Task.id.in_(task_ids))
         )
         board_of = dict(rows.all())
+    names = await tasks.user_names(db, {n.author_user_id for n in found if n.author_user_id})
     for n in found:
         n.comment_count = counts.get(n.id, 0)
         n.became_task_board = board_of.get(n.became_task_id)
+        n.author_name = names.get(n.author_user_id)
 
 
 async def list_canvas(
@@ -118,13 +120,18 @@ async def create_note(
 ) -> Note:
     project = await _project(db, principal, project_ref, "write")
     await _check_group(db, project.id, data.group_id)
-    made = Note(project_id=project.id, author=principal.actor, **data.model_dump())
+    made = Note(
+        project_id=project.id,
+        author=principal.actor,
+        author_user_id=principal.user_id,
+        **data.model_dump(),
+    )
     db.add(made)
     await db.flush()
     events.record(db, "note", made.id, "created", principal, {"project_id": project.id})
     await db.commit()
     _publish("note.created", project.id, note_id=made.id)
-    made.comment_count = 0
+    await annotate(db, [made])
     return made
 
 

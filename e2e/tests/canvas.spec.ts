@@ -444,9 +444,12 @@ test.describe("converting notes, authors and comments", () => {
     await addNote(seed, "From a person", 100, 100);
     await claudeAddsNote(seed, "From Claude");
     await openCanvas(page);
+    // REQ-TT-011-17: each note shows who made it; Claude's also carries the Claude marker
+    const who = runAccount().username;
+    await expect(note(page, "From Claude").getByText(who, { exact: true })).toBeVisible();
     await expect(note(page, "From Claude").getByText("Claude", { exact: true })).toBeVisible();
+    await expect(note(page, "From a person").getByText(who, { exact: true })).toBeVisible();
     await expect(note(page, "From a person").getByText("Claude", { exact: true })).toHaveCount(0);
-    await expect(note(page, "From a person").getByText("User", { exact: true })).toBeVisible();
     expect((await (await seed.api.get(`/api/projects/${seed.project.id}/canvas`)).json()).notes.map((n: { author: string }) => n.author).sort()).toEqual(["claude", "user"]);
     await evidence(page, "canvas-claude-note");
   });
