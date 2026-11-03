@@ -2,16 +2,19 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Check, ChevronsLeft, ChevronsRight, Plus, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { api } from "@/lib/api";
+import { useInvalidating } from "@/lib/queries";
 import type { Column, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useBoardContext } from "./context";
+import { ColumnOptions } from "./ColumnOptions";
+import { InlineText } from "./Inline";
 import { TaskCard } from "./TaskCard";
 
 export function Lane({
   column,
   total,
-  boardSlug,
+  siblings,
+  canEdit = false,
   collapsed = false,
   onToggle,
   onOpen,
@@ -21,14 +24,18 @@ export function Lane({
   column: Column;
   /** Task count before filtering. */
   total: number;
-  boardSlug: string;
+  /** Every column of the board, in order (for moving and deleting). */
+  siblings: Column[];
+  /** Project admins edit the column on the board (TT-014); the server checks it again. */
+  canEdit?: boolean;
   /** Folded to a narrow strip: this person's view preference (TT-013). */
   collapsed?: boolean;
   onToggle?: () => void;
   onOpen: (task: Task) => void;
   onAdd: (columnId: number, title: string) => void;
 }) {
-  const { projectSlug } = useBoardContext();
+  const [options, setOptions] = useState(false);
+  const rename = useInvalidating((name: string) => api.updateColumn(column.id, { name }), ["board", "roadmap"]);
   const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`, data: { type: "column", column, collapsed } });
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -106,7 +113,13 @@ export function Lane({
     >
       <header className="group flex items-center gap-2 px-1.5 pt-1 pb-2">
         {toggleButton}
-        <h2 className="min-w-0 truncate text-[15px] font-bold">{column.name}</h2>
+        <h2 className="min-w-0 truncate text-[15px] font-bold">
+          {canEdit ? (
+            <InlineText label={`Name of ${column.name}`} value={column.name} onSave={(name) => rename.mutateAsync(name)} />
+          ) : (
+            column.name
+          )}
+        </h2>
         {done}
         {count}
         {column.wip_limit !== null && (
@@ -114,17 +127,20 @@ export function Lane({
             (limit {column.wip_limit})
           </span>
         )}
-        <Link
-          to={`/p/${projectSlug}/settings?board=${boardSlug}#columns`}
-          aria-label={`Column settings for ${column.name}`}
-          className="ml-auto rounded-chip p-1 text-ink-soft opacity-0 group-hover:opacity-100 hover:bg-surface focus-visible:opacity-100"
-        >
-          <SlidersHorizontal size={14} />
-        </Link>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label={`Column options for ${column.name}`}
+            onClick={() => setOptions(true)}
+            className="ml-auto rounded-chip p-1 text-ink-soft opacity-0 group-hover:opacity-100 hover:bg-surface focus-visible:opacity-100"
+          >
+            <SlidersHorizontal size={14} />
+          </button>
+        )}
         <button
           aria-label={`Add task to ${column.name}`}
           onClick={() => setAdding(true)}
-          className="rounded-chip p-1 text-ink-soft hover:bg-surface hover:text-ink"
+          className="ml-auto rounded-chip p-1 text-ink-soft hover:bg-surface hover:text-ink"
         >
           <Plus size={15} />
         </button>
@@ -154,6 +170,9 @@ export function Lane({
           />
         )}
       </div>
+      {canEdit && (
+        <ColumnOptions column={column} siblings={siblings} total={total} open={options} onClose={() => setOptions(false)} />
+      )}
     </section>
   );
 }

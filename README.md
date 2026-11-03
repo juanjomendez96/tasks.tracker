@@ -157,7 +157,11 @@ gear icon (**Project settings**) to change it:
 - **Boards**: add, rename, recolour, reorder. Deleting a board moves its tasks to another board, or
   deletes them with it if you choose. A project always keeps at least one board.
 - **Delete project** (bottom of the page): removes everything in it. You type the project name to confirm.
-- **Columns** of each board: rename, recolour, reorder by dragging, WIP limits, "counts as done".
+- **Columns** of each board: rename, recolour, reorder by dragging, WIP limits, "counts as done". Project
+  admins can also do this on the board itself: click a column's name to rename it, use its options button
+  (colour, WIP limit, counts as done, move left or right, delete) and **Add column** after the last one.
+  Deleting a column asks where its tasks go; no task is ever deleted. Others see the board without these
+  controls.
 - **Custom fields** shared by all boards of the project: text, number, choice, date, checkbox, link.
 - **Tag colours** and **priority colours**, and the project's **accent colour**.
 - **Key**: the prefix of the project's task keys (see below).
