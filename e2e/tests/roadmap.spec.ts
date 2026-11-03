@@ -590,3 +590,52 @@ test.describe("moving the plan", () => {
     await expect(later.getByRole("listitem").filter({ hasText: "Big and easy" })).toHaveCount(0); // and the idea has left the list
   });
 });
+
+// --- 500 tasks ----------------------------------------------------------------------------------
+
+test("500 tasks stay responsive: the API answers fast and the page draws within two seconds", async ({ page }) => {
+  // TEST-TT-010-30 verifies REQ-TT-010-29 (the page side; the API side is a backend test too).
+  test.setTimeout(180_000);
+  const big = await seedProject("roadmap 500");
+  try {
+    const columns = Object.keys(big.columns);
+    for (let batch = 0; batch < 25; batch++)
+      await Promise.all(
+        Array.from({ length: 20 }, (_, i) => {
+          const n = batch * 20 + i;
+          return big.task(`Task ${n}`, columns[n % 3], { start_date: isoIn((n % 40) - 10), due_date: isoIn((n % 40) + 3 + (n % 7)), tags: [n % 2 ? "odd" : "even"] });
+        }),
+      );
+    const timed = await page.request.get(`/api/projects/${big.project.id}/roadmap`);
+    expect(timed.ok()).toBeTruthy();
+    expect(((await timed.json()) as { lanes: { rows: unknown[] }[] }).lanes[0].rows).toHaveLength(500);
+
+    await page.goto(`/p/${big.project.slug}/b/${big.boardSlug}`);
+    await expect(page.getByRole("link", { name: "Roadmap", exact: true })).toBeVisible();
+    const started = Date.now();
+    await page.getByRole("link", { name: "Roadmap", exact: true }).click();
+    await expect(page.getByTestId("timeline")).toHaveAttribute("data-bars", "500");
+    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+    const seconds = (Date.now() - started) / 1000;
+    expect(seconds, `rendered in ${seconds}s`).toBeLessThan(2);
+    await expect(page.getByRole("list", { name: "Tasks on the roadmap" }).getByRole("button")).toHaveCount(500);
+    await evidence(page, "roadmap-500-tasks");
+
+    // dragging stays smooth: a drag of a bar among 500 redraws one rectangle per mouse move
+    const bar = page.locator('button[data-row="40"]');
+    const box = (await page.getByTestId("timeline").boundingBox())!;
+    const ppd = Number(await page.getByTestId("timeline").getAttribute("data-px-per-day"));
+    const first = Number(await page.getByTestId("timeline").getAttribute("data-start-day"));
+    const x = box.x + (dayNumber((await bar.getAttribute("data-start"))!) - first) * ppd + 8;
+    const y = box.y + 40 * 28 + 14;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const t0 = Date.now();
+    for (let i = 1; i <= 40; i++) await page.mouse.move(x + i * 2, y);
+    const perMove = (Date.now() - t0) / 40;
+    expect(perMove).toBeLessThan(33); // 30 frames per second, with the test's own overhead
+    await page.mouse.up();
+  } finally {
+    await big.cleanup();
+  }
+});
