@@ -264,3 +264,40 @@ async def test_drill_downs_match_the_counts(client, project, seed, db):
         hist = await client.get(base + urlencode({"kpi": "forecast_history", "target": target}))
         assert len(hist.json()) == data["history_done"] == 12
     assert date.fromisoformat(hist.json()[0]["at"][:10]) >= TODAY - timedelta(days=42)
+
+
+# --- Task 6: timing ----------------------------------------------------------------------------
+
+
+async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, seed, db):
+    """TEST-TT-021-10 verifies REQ-TT-021-10: open-task and milestone forecasts within 1 s on
+    1,000 tasks with 9 moves each (about 10,000 activity rows)."""
+    import time
+
+    m = Milestone(project_id=project["id"], name="v1", target_date=TODAY + timedelta(days=30))
+    db.add(m)
+    await db.flush()
+    for n in range(1000):
+        t = await seed.task(day(60))
+        for k in range(8):  # back and forth between Todo and Done, then left where it ends up
+            await seed.move(
+                t, "Todo" if k % 2 else "Done", day(40 - (n % 40) + 0) if k == 0 else day(1)
+            )
+        if n % 10:  # nine in ten end up open again
+            await seed.move(t, "Todo", day(1))
+            t.milestone_id = m.id if n % 3 == 0 else None
+        else:
+            await seed.done(t, day(1))
+    await seed.save()
+    for path, params in (
+        (FORECAST, {}),
+        (FORECAST, {"by": str(TODAY + timedelta(days=60))}),
+        (MILESTONES, {}),
+    ):
+        started = time.perf_counter()
+        await get(client, project, path, **params)
+        took = time.perf_counter() - started
+        print(f"forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s")
+        assert took < 1.0, (path, params, took)
+    rows = await get(client, project)
+    assert rows["enough_history"] and rows["remaining"] == 900
