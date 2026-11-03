@@ -13,18 +13,27 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Task, TaskLink
+from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Milestone, Task, TaskLink
 from app.services import boards, clock, permissions, projects
 from app.services.errors import Invalid
 from app.services.principal import Principal
 
-PERIODS = (7, 30, 90)
+PERIODS = (7, 30, 90, 180, 365)
 LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
-    "oldest_open", "activity", "ideas",
+    "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
+    "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
+    "reviewed", "sent_back", "age",
 )  # fmt: skip
+AT_RISK_DAYS = 7
+SOON_DAYS = (7, 14)
+OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
+PRIORITIES = ("low", "medium", "high", "urgent")
+NO_TAG = "No tag"
 DELETED_COLUMN = "deleted column"
+AGE_BUCKETS = (("0-7", 0, 7), ("8-30", 8, 30), ("31-90", 31, 90), ("90+", 91, None))
+DAILY_UP_TO = 90  # longer periods get one cumulative-flow point per week
 
 
 @dataclass
@@ -58,6 +67,9 @@ class TaskRow:
     due_date: date | None
     column_id: int
     idea_id: int | None
+    priority: str = "medium"
+    start_date: date | None = None
+    milestone_id: int | None = None
 
 
 @dataclass
@@ -76,6 +88,8 @@ class Item:
     column_id: int | None = None
     actor: str | None = None
     started_at: datetime | None = None  # cycle time: when the work left the first column
+    days: float | None = None  # days late / overdue, actual minus planned, days in a column
+    from_column: int | None = None  # sent back: the column it left (TT-018)
 
 
 @dataclass
@@ -178,6 +192,9 @@ async def _context(
             Task.due_date,
             Task.column_id,
             Task.idea_id,
+            Task.priority,
+            Task.start_date,
+            Task.milestone_id,
         ).where(Task.project_id == project.id)
     )
     everything = [
@@ -190,6 +207,9 @@ async def _context(
             t.due_date,
             t.column_id,
             t.idea_id,
+            t.priority,
+            t.start_date,
+            t.milestone_id,
         )
         for t in task_rows.all()
     ]
@@ -450,6 +470,447 @@ async def ideas_funnel(db: AsyncSession, ctx: Ctx) -> schemas.IdeasFunnelOut:
     return schemas.IdeasFunnelOut(**counts, tasks_from_ideas=len(produced))
 
 
+def completion(ctx: Ctx) -> schemas.CompletionOut:
+    """Done entries in the period against tasks created in it (REQ-TT-017-03)."""
+    done, created = len(throughput_items(ctx)), len(created_items(ctx))
+    rate = round(100 * done / created, 1) if created else None
+    return schemas.CompletionOut(rate=rate, done=done, created=created)
+
+
+def _group_keys(ctx: Ctx, item: Item, kind: str) -> list[str]:
+    """The groups one done entry belongs to (a task with several tags is in each)."""
+    if kind == "board":
+        return [f"board:{ctx.columns[item.task.column_id].board_slug}"]
+    if kind == "tag":
+        return [f"tag:{t}" for t in item.task.tags] or ["tag:"]
+    return [f"priority:{item.task.priority}"]
+
+
+def done_by_items(ctx: Ctx, group: str) -> list[Item]:
+    kind = group.split(":", 1)[0]
+    if kind not in ("board", "tag", "priority"):
+        raise Invalid(f"group must start with board:, tag: or priority:, not {group!r}")
+    return [i for i in throughput_items(ctx) if group in _group_keys(ctx, i, kind)]
+
+
+def done_by(ctx: Ctx) -> schemas.DoneByOut:
+    """The period's done entries per board (current board), tag and priority (REQ-TT-017-05)."""
+    items = throughput_items(ctx)
+
+    def count(kind: str) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for item in items:
+            for key in _group_keys(ctx, item, kind):
+                out[key] = out.get(key, 0) + 1
+        return out
+
+    boards_seen: dict[str, tuple[float, str]] = {}
+    for col in ctx.columns.values():
+        if ctx.board_id is None or col.board_id == ctx.board_id:
+            boards_seen[f"board:{col.board_slug}"] = (col.board_position, col.board_name)
+    by_board, by_tag, by_priority = count("board"), count("tag"), count("priority")
+    return schemas.DoneByOut(
+        board=[
+            schemas.GroupCount(key=k, label=name, count=by_board.get(k, 0))
+            for k, (_, name) in sorted(boards_seen.items(), key=lambda kv: kv[1])
+        ],
+        tag=[
+            schemas.GroupCount(key=k, label=k[4:] or NO_TAG, count=n)
+            for k, n in sorted(by_tag.items(), key=lambda kv: (kv[0] == "tag:", kv[0]))
+        ],
+        priority=[
+            schemas.GroupCount(
+                key=f"priority:{p}", label=p.capitalize(), count=by_priority.get(f"priority:{p}", 0)
+            )
+            for p in PRIORITIES
+        ],
+    )
+
+
+def lead_week_items(ctx: Ctx, week: date | None) -> list[Item]:
+    return [i for i in lead_items(ctx) if week is None or ctx.week_of(i.at) == week]
+
+
+def lead_trend(ctx: Ctx) -> list[schemas.LeadWeek]:
+    """Weekly median and p85 lead time of the tasks first done that week (REQ-TT-017-06)."""
+    out = []
+    for week in ctx.weeks:
+        d = _duration(lead_week_items(ctx, week), lambda i: i.task.created_at)
+        out.append(
+            schemas.LeadWeek(
+                week=week.isoformat(), median_days=d.median_days, p85_days=d.p85_days, count=d.count
+            )
+        )
+    return out
+
+
+def _local_day(ctx: Ctx, when: datetime) -> date:
+    return when.astimezone(ctx.tz).date()
+
+
+def on_time_items(ctx: Ctx) -> list[Item]:
+    """First done in the period, with a due date, on or before it (REQ-TT-017-04)."""
+    return [
+        i for i in lead_items(ctx) if i.task.due_date and _local_day(ctx, i.at) <= i.task.due_date
+    ]
+
+
+def late_items(ctx: Ctx) -> list[Item]:
+    out = []
+    for i in lead_items(ctx):
+        if i.task.due_date and _local_day(ctx, i.at) > i.task.due_date:
+            late = (_local_day(ctx, i.at) - i.task.due_date).days
+            out.append(Item(i.task, i.at, i.column_id, days=late))
+    return out
+
+
+def on_time(ctx: Ctx) -> schemas.OnTimeOut:
+    sample = lead_items(ctx)
+    return schemas.OnTimeOut(
+        on_time=len(on_time_items(ctx)),
+        late=len(late_items(ctx)),
+        no_due_date=sum(1 for i in sample if not i.task.due_date),
+    )
+
+
+def planned_items(ctx: Ctx) -> list[Item]:
+    """First done in the period with a start and a due date; days = actual − planned."""
+    out = []
+    for i in lead_items(ctx):
+        t = i.task
+        if t.start_date and t.due_date:
+            actual = (_local_day(ctx, i.at) - t.start_date).days
+            out.append(Item(t, i.at, i.column_id, days=actual - (t.due_date - t.start_date).days))
+    return out
+
+
+def planned(ctx: Ctx) -> schemas.PlannedOut:
+    items = planned_items(ctx)
+    plan = [float((i.task.due_date - i.task.start_date).days) for i in items]
+    actual = [p + i.days for p, i in zip(plan, items, strict=True)]
+    return schemas.PlannedOut(
+        count=len(items),
+        median_planned_days=percentile(plan, 0.5),
+        median_actual_days=percentile(actual, 0.5),
+        longer=sum(1 for i in items if i.days > 0),
+    )
+
+
+def due_soon_items(ctx: Ctx, days: int) -> list[Item]:
+    """Open tasks due from today to today + days − 1 (REQ-TT-017-07); the period does not apply."""
+    last = ctx.today + timedelta(days=days - 1)
+    soon = [t for t in open_tasks(ctx) if t.due_date and ctx.today <= t.due_date <= last]
+    soon.sort(key=lambda t: (t.due_date, t.created_at))
+    return [Item(t, ctx.local_midnight(t.due_date)) for t in soon]
+
+
+def overdue_age_items(ctx: Ctx, bucket: str) -> list[Item]:
+    """Overdue tasks whose days late fall in the bucket (REQ-TT-017-08)."""
+    found = next((b for b in OVERDUE_BUCKETS if b[0] == bucket), None)
+    if found is None:
+        raise Invalid(f"bucket must be one of {', '.join(b[0] for b in OVERDUE_BUCKETS)}")
+    _, low, high = found
+    out = []
+    for t in overdue_tasks(ctx):
+        late = (ctx.today - t.due_date).days
+        if late >= low and (high is None or late <= high):
+            out.append(Item(t, ctx.local_midnight(t.due_date), days=late))
+    return out
+
+
+def no_due_items(ctx: Ctx) -> list[Item]:
+    return [Item(t, t.created_at) for t in oldest_open_tasks(ctx) if not t.due_date]
+
+
+def dates(ctx: Ctx) -> schemas.DatesOut:
+    open_total = len(open_tasks(ctx))
+    no_due = len(no_due_items(ctx))
+    return schemas.DatesOut(
+        due_soon_7=len(due_soon_items(ctx, 7)),
+        due_soon_14=len(due_soon_items(ctx, 14)),
+        overdue_age=[
+            schemas.GroupCount(key=key, label=f"{key} days", count=len(overdue_age_items(ctx, key)))
+            for key, _, _ in OVERDUE_BUCKETS
+        ],
+        no_due=no_due,
+        open_total=open_total,
+        no_due_share=round(100 * no_due / open_total, 1) if open_total else None,
+        planned=planned(ctx),
+    )
+
+
+async def _milestones(db: AsyncSession, ctx: Ctx) -> list[Milestone]:
+    rows = await db.scalars(
+        select(Milestone)
+        .where(Milestone.project_id == ctx.project_id)
+        .order_by(Milestone.target_date, Milestone.id)
+    )
+    return list(rows.all())
+
+
+def milestone_items(ctx: Ctx, milestone_id: int) -> list[Item]:
+    """Every task of the milestone the filters let through; the period does not apply."""
+    tasks = [t for t in ctx.tasks if t.milestone_id == milestone_id]
+    return [Item(t, t.created_at) for t in sorted(tasks, key=lambda t: t.created_at)]
+
+
+async def milestone_progress(db: AsyncSession, ctx: Ctx) -> list[schemas.MilestoneProgressOut]:
+    """Each milestone with its done and total tasks, and whether it is at risk (REQ-TT-017-11)."""
+    out = []
+    for m in await _milestones(db, ctx):
+        tasks = [i.task for i in milestone_items(ctx, m.id)]
+        done = sum(1 for t in tasks if not ctx.is_open(t))
+        still_open = len(tasks) - done
+        soon = (m.target_date - ctx.today).days <= AT_RISK_DAYS
+        out.append(
+            schemas.MilestoneProgressOut(
+                milestone_id=m.id,
+                name=m.name,
+                target_date=m.target_date,
+                done=done,
+                total=len(tasks),
+                at_risk=bool(still_open and soon),
+            )
+        )
+    return out
+
+
+# --- Flow (TT-018): every number below comes from one replay of each task's moves ----------
+@dataclass
+class Visit:
+    """A stay of a task in one column: from the move (or creation) that put it there to the next
+    move out, or `None` while it is still there."""
+
+    task: TaskRow
+    column_id: int | None
+    entered: datetime
+    left: datetime | None
+
+
+def visits(ctx: Ctx, task: TaskRow) -> list[Visit]:
+    moves = ctx.moves.get(task.id, [])
+    column, entered, out = (moves[0].src if moves else task.column_id), task.created_at, []
+    for m in moves:
+        out.append(Visit(task, column, entered, m.at))
+        column, entered = m.dst, m.at
+    out.append(Visit(task, column, entered, None))
+    return out
+
+
+def _flow_sample(ctx: Ctx) -> dict[int, tuple[TaskRow, datetime]]:
+    """Tasks first done in the period, with that first done entry (the lead-time sample)."""
+    return {i.task.id: (i.task, i.at) for i in lead_items(ctx)}
+
+
+def column_seconds(ctx: Ctx) -> dict[int | None, list[tuple[TaskRow, float]]]:
+    """Per column, each sample task's total seconds there before its first done entry (B1)."""
+    out: dict[int | None, dict[int, tuple[TaskRow, float]]] = {}
+    for task, done_at in _flow_sample(ctx).values():
+        for v in visits(ctx, task):
+            if v.entered >= done_at:
+                break
+            seconds = (min(v.left or ctx.now, done_at) - v.entered).total_seconds()
+            per_task = out.setdefault(v.column_id, {})
+            previous = per_task.get(task.id, (task, 0.0))[1]
+            per_task[task.id] = (task, previous + seconds)
+    return {c: list(per_task.values()) for c, per_task in out.items()}
+
+
+def time_in_column_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    rows = column_seconds(ctx).get(column_id, [])
+    return [Item(t, t.created_at, column_id, days=_days(s)) for t, s in rows]
+
+
+def waiting_now_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    """Open tasks in the column now, with the days of their current visit (REQ-TT-018-02)."""
+    out = []
+    for task in open_tasks(ctx):
+        current = visits(ctx, task)[-1]
+        if column_id is None or current.column_id == column_id:
+            days = _days((ctx.now - current.entered).total_seconds())
+            out.append(Item(task, current.entered, current.column_id, days=days))
+    return sorted(out, key=lambda i: i.at)
+
+
+def _flow_columns(ctx: Ctx, extra_ids: set[int | None]) -> list[tuple[int, ColumnRow | None]]:
+    """Columns of the boards in view in board order, then deleted columns seen in the history."""
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    gone = sorted(i for i in extra_ids if i is not None and i not in ctx.columns)
+    return [(c.id, c) for c in shown] + [(i, None) for i in gone]
+
+
+def column_times(ctx: Ctx) -> list[schemas.ColumnTime]:
+    seconds = column_seconds(ctx)
+    waiting: dict[int, int] = {}
+    for item in waiting_now_items(ctx, None):
+        waiting[item.column_id] = waiting.get(item.column_id, 0) + 1
+    out = []
+    for column_id, col in _flow_columns(ctx, set(seconds)):
+        values = [s for _, s in seconds.get(column_id, [])]
+        out.append(
+            schemas.ColumnTime(
+                column_id=column_id,
+                name=col.name if col else DELETED_COLUMN,
+                board_id=col.board_id if col else None,
+                board_name=col.board_name if col else None,
+                is_done=bool(col and col.is_done),
+                median_days=_days(percentile(values, 0.5)),
+                p85_days=_days(percentile(values, 0.85)),
+                count=len(values),
+                waiting=waiting.get(column_id, 0),
+            )
+        )
+    return out
+
+
+def review_column(ctx: Ctx, review: int | None) -> ColumnRow | None:
+    """The picked column, else the first column named "Review" of the board in view (or of the
+    first board that has one), else none (REQ-TT-018-04)."""
+    if review is not None:
+        if review not in ctx.columns:
+            raise Invalid("review must be the id of a column of this project")
+        return ctx.columns[review]
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    return next((c for c in shown if c.name.strip().lower() == "review"), None)
+
+
+def reviewed(ctx: Ctx, col: ColumnRow | None) -> schemas.DurationOut | None:
+    if col is None:
+        return None
+    seconds = [s for _, s in column_seconds(ctx).get(col.id, [])]
+    return schemas.DurationOut(
+        median_days=_days(percentile(seconds, 0.5)),
+        p85_days=_days(percentile(seconds, 0.85)),
+        count=len(seconds),
+    )
+
+
+def sent_back_items(ctx: Ctx) -> list[Item]:
+    """Every move in the period to a column of the same board with a lower position (REQ-TT-018-06).
+    Positions are today's; a move across boards or with a deleted column is not backward."""
+    out = []
+    for task in ctx.tasks:
+        for m in ctx.moves.get(task.id, []):
+            src, dst = ctx.columns.get(m.src), ctx.columns.get(m.dst)
+            if not (src and dst and ctx.in_window(m.at)):
+                continue
+            if src.board_id == dst.board_id and dst.position < src.position:
+                out.append(Item(task, m.at, dst.id, from_column=src.id))
+    return sorted(out, key=lambda i: i.at)
+
+
+def sent_back(ctx: Ctx) -> schemas.SentBackOut:
+    moves = sent_back_items(ctx)
+    tasks = len({i.task.id for i in moves})
+    done = len({i.task.id for i in throughput_items(ctx)})
+    rate = round(100 * tasks / done, 1) if done else None
+    return schemas.SentBackOut(tasks=tasks, moves=len(moves), done=done, rate=rate)
+
+
+def cumulative_flow(ctx: Ctx) -> schemas.CumulativeFlowOut:
+    """Tasks in each column at the end of each day, or week (REQ-TT-018-07)."""
+    shown = [col for _, col in _flow_columns(ctx, set())]
+    shown.sort(key=lambda c: not c.is_done)  # stable: done columns first, board order kept
+    index = {c.id: n for n, c in enumerate(shown)}
+    first_day = ctx.today - timedelta(days=ctx.filters.period - 1)
+    if ctx.filters.period <= DAILY_UP_TO:
+        days = [first_day + timedelta(days=n) for n in range(ctx.filters.period)]
+    else:
+        days = [min(w + timedelta(days=6), ctx.today) for w in ctx.weeks]
+    stays = [v for t in ctx.tasks for v in visits(ctx, t) if v.column_id in index]
+    points = []
+    for day in days:
+        moment = min(ctx.local_midnight(day + timedelta(days=1)), ctx.now)
+        counts = [0] * len(shown)
+        for v in stays:
+            if v.entered <= moment and (v.left is None or v.left > moment):
+                counts[index[v.column_id]] += 1
+        points.append(schemas.FlowPoint(day=day, counts=counts))
+    return schemas.CumulativeFlowOut(
+        columns=[
+            schemas.FlowColumn(
+                column_id=c.id, name=c.name, board_name=c.board_name, is_done=c.is_done
+            )
+            for c in shown
+        ],
+        points=points,
+    )
+
+
+def cycle_scatter(ctx: Ctx) -> schemas.ScatterOut:
+    """One dot per task of the cycle-time sample, with the tile's median and p85 (REQ-TT-018-08)."""
+    items = cycle_items(ctx)
+    tile = _duration(items, lambda i: i.started_at)
+    return schemas.ScatterOut(
+        points=[
+            schemas.ScatterPoint(
+                task_id=i.task.id,
+                key=i.task.key,
+                title=i.task.title,
+                board_slug=ctx.columns[i.task.column_id].board_slug,
+                done_at=i.at,
+                days=_days((i.at - i.started_at).total_seconds()),
+            )
+            for i in items
+        ],
+        median_days=tile.median_days,
+        p85_days=tile.p85_days,
+    )
+
+
+def age_items(ctx: Ctx, bucket: str) -> list[Item]:
+    """Open tasks whose whole days since creation fall in the bucket (REQ-TT-018-09)."""
+    found = next((b for b in AGE_BUCKETS if b[0] == bucket), None)
+    if found is None:
+        raise Invalid(f"bucket must be one of {', '.join(b[0] for b in AGE_BUCKETS)}")
+    _, low, high = found
+    out = []
+    for t in oldest_open_tasks(ctx):
+        age = (ctx.today - _local_day(ctx, t.created_at)).days
+        if age >= low and (high is None or age <= high):
+            out.append(Item(t, t.created_at, days=float(age)))
+    return out
+
+
+async def flow(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+) -> schemas.FlowOut:
+    """The Flow tab: where the work spends its time (project admins only, like every KPI)."""
+    ctx = await _context(db, principal, project_ref, _filters(period, board, tag, tz))
+    col = review_column(ctx, review)
+    return schemas.FlowOut(
+        project_id=ctx.project_id,
+        period=ctx.filters.period,
+        board=str(ctx.filters.board) if ctx.filters.board is not None else None,
+        tag=ctx.filters.tag,
+        tz=ctx.filters.tz,
+        window_start=ctx.start,
+        window_end=ctx.now,
+        columns=column_times(ctx),
+        review_column_id=col.id if col else None,
+        review_column_name=col.name if col else None,
+        reviewed=reviewed(ctx, col),
+        sent_back=sent_back(ctx),
+        cumulative_flow=cumulative_flow(ctx),
+        cycle_scatter=cycle_scatter(ctx),
+        age=[
+            schemas.GroupCount(key=key, label=f"{key} days", count=len(age_items(ctx, key)))
+            for key, _, _ in AGE_BUCKETS
+        ],
+        open_total=len(open_tasks(ctx)),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -517,6 +978,12 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
                 for w in ctx.weeks
             ]
         ),
+        completion=completion(ctx),
+        done_by=done_by(ctx),
+        lead_trend=lead_trend(ctx),
+        on_time=on_time(ctx),
+        dates=dates(ctx),
+        milestones=await milestone_progress(db, ctx),
     )
 
 
@@ -535,7 +1002,17 @@ async def kpis(
 
 
 async def _drill_items(
-    db: AsyncSession, ctx: Ctx, kpi: str, week: date | None, column: int | None, actor: str | None
+    db: AsyncSession,
+    ctx: Ctx,
+    kpi: str,
+    week: date | None,
+    column: int | None,
+    actor: str | None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -566,6 +1043,41 @@ async def _drill_items(
         return plain(oldest_open_tasks(ctx))
     if kpi == "ideas":
         return plain(tasks_from_ideas(ctx, {i for i, _ in await _ideas(db, ctx)}))
+    if kpi == "done_by":
+        if not group:
+            raise Invalid("done_by needs a group, e.g. board:<slug>, tag:<name> or priority:high")
+        return done_by_items(ctx, group)
+    if kpi == "lead_week":
+        return lead_week_items(ctx, week)
+    if kpi == "on_time":
+        return on_time_items(ctx)
+    if kpi == "late":
+        return late_items(ctx)
+    if kpi == "planned":
+        return planned_items(ctx)
+    if kpi == "due_soon":
+        if (days or 7) not in SOON_DAYS:
+            raise Invalid("days must be 7 or 14")
+        return due_soon_items(ctx, days or 7)
+    if kpi == "overdue_age":
+        return overdue_age_items(ctx, bucket or "")
+    if kpi == "no_due":
+        return no_due_items(ctx)
+    if kpi == "time_in_column":
+        return time_in_column_items(ctx, column)
+    if kpi == "waiting_now":
+        return waiting_now_items(ctx, column)
+    if kpi == "age":
+        return age_items(ctx, bucket or "")
+    if kpi == "sent_back":
+        return sent_back_items(ctx)
+    if kpi == "reviewed":
+        col = review_column(ctx, review)
+        return time_in_column_items(ctx, col.id) if col else []
+    if kpi == "milestone":
+        if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
+            raise Invalid("milestone must be the id of a milestone of this project")
+        return milestone_items(ctx, milestone)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -582,6 +1094,11 @@ async def tasks_for(
     week: str | None = None,
     column: int | None = None,
     actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -592,7 +1109,9 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor)
+    items = await _drill_items(
+        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review
+    )
     return [
         schemas.DrillRow(
             task_id=i.task.id,
@@ -602,6 +1121,9 @@ async def tasks_for(
             board_slug=ctx.columns[i.task.column_id].board_slug,
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
+            days=i.days,
+            from_column=ctx.column_name(i.from_column) if i.from_column else None,
+            to_column=ctx.column_name(i.column_id) if i.from_column else None,
         )
         for i in items
     ]
