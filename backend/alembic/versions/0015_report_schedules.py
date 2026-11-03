@@ -5,7 +5,7 @@ as a JSON snapshot plus its CSV files). New tables only; nothing existing change
 downgrade simply drops them.
 
 Revision ID: 0015
-Revises: 0013 (switch to 0014 when TT-025's migration is on main)
+Revises: 0014
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "0015"
-down_revision = "0013"
+down_revision = "0014"
 branch_labels = None
 depends_on = None
 

@@ -71,6 +71,8 @@ async def build_csv(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
+    target: str | None = None,
 ) -> tuple[str, str, int]:
     """(file name, CSV text, project id) of one drill-down list, without recording anything.
 
@@ -80,7 +82,7 @@ async def build_csv(
     ctx, items = await analytics.drill(
         db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
         week=week, column=column, actor=actor, group=group, days=days, bucket=bucket,
-        milestone=milestone,
+        milestone=milestone, review=review, target=target,
     )  # fmt: skip
     rows = [
         [
@@ -97,7 +99,7 @@ async def build_csv(
         for i in items
     ]
     project = await projects.get_project(db, principal, ctx.project_id)
-    extra = (group, days, bucket, milestone)
+    extra = (group, days, bucket, milestone, review, target)
     name = file_name(project.key, kind, period, board, tag, ctx.today, extra)
     return name, to_csv(HEADER, rows), ctx.project_id
 
@@ -119,12 +121,14 @@ async def analytics_csv(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
+    target: str | None = None,
 ) -> tuple[str, str]:
     """(file name, CSV text) of one drill-down list; same access and rows as the page."""
     name, text, project_id = await build_csv(
         db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
         week=week, column=column, actor=actor, group=group, days=days, bucket=bucket,
-        milestone=milestone,
+        milestone=milestone, review=review, target=target,
     )  # fmt: skip
     audit.security_event(
         db,

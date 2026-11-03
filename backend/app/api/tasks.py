@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
+from app.services import sessions as session_svc
 from app.services import tasks as svc
 from app.services.principal import Principal
 
@@ -64,6 +65,12 @@ async def task_subtasks(task_id: int, db: AsyncSession = DB, who: Principal = WH
 @router.get("/{task_id}/parent", response_model=schemas.TaskRef | None)
 async def task_parent(task_id: int, db: AsyncSession = DB, who: Principal = WHO):
     return await svc.get_parent(db, who, task_id)
+
+
+@router.get("/{task_id}/sessions", response_model=list[schemas.TaskSessionOut])
+async def task_sessions(task_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    """The Claude sessions that touched this task (TT-025)."""
+    return await session_svc.sessions_for_task(db, who, task_id)
 
 
 @router.get("/{task_id}/activity", response_model=list[schemas.ActivityOut])

@@ -50,6 +50,15 @@ class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
 
 
+class ProjectAccessOut(BaseModel):
+    """A project as the Users page manages its access (TT-026): application admins only."""
+
+    id: int
+    name: str
+    slug: str
+    admins: int  # project admins; 0 means nobody but application admins manage it
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str | None = None
@@ -57,7 +66,7 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
-    # Required when an application admin creates a project; becomes its first project admin.
+    # Optional (TT-026): becomes its first project admin; without one the project has no members.
     first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
@@ -435,12 +444,19 @@ class IdeaPromote(BaseModel):
 
 # --- Claude sessions ---------------------------------------------------------
 class SessionStart(BaseModel):
-    external_session_id: str
+    external_session_id: str = Field(min_length=1, max_length=100)  # Claude Code's session id
     project_id: int | None = None
     title: str = ""
-    cwd: str | None = None
-    git_branch: str | None = None
-    model: str | None = None
+    cwd: str | None = Field(default=None, max_length=500)
+    git_branch: str | None = Field(default=None, max_length=200)
+    model: str | None = Field(default=None, max_length=100)
+    web_session_id: str | None = Field(default=None, max_length=100)  # claude.ai session, if any
+    transcript_path: str | None = Field(
+        default=None, max_length=1000
+    )  # the path, never the content
+    git_commit: str | None = Field(default=None, max_length=64)
+    claude_code_version: str | None = Field(default=None, max_length=50)
+    start_source: str | None = Field(default=None, max_length=20)  # startup, resume, clear, ...
 
 
 class SessionNote(BaseModel):
@@ -449,6 +465,7 @@ class SessionNote(BaseModel):
 
 class SessionEnd(BaseModel):
     summary: str = ""
+    reason: str | None = Field(default=None, max_length=40)  # Claude Code's end reason
 
 
 class SessionLink(BaseModel):
@@ -468,6 +485,26 @@ class SessionOut(ORM):
     model: str | None
     started_at: datetime
     ended_at: datetime | None
+    user_id: int | None
+    web_session_id: str | None
+    transcript_path: str | None
+    git_commit: str | None
+    claude_code_version: str | None
+    start_source: str | None
+    end_reason: str | None
+    last_active_at: datetime | None
+    status: Literal["open", "ended", "not_closed"]  # set by services.sessions.annotate
+
+
+class TaskSessionOut(BaseModel):
+    """A session that touched a task, as the task dialog lists it."""
+
+    id: int
+    external_session_id: str
+    title: str
+    relation: SessionRelation
+    status: Literal["open", "ended", "not_closed"]
+    started_at: datetime
 
 
 class SessionDetail(SessionOut):
@@ -551,7 +588,7 @@ class UserOut(BaseModel):
     mfa_enrolled: bool
     created_at: datetime
     removed: bool  # disabled and a member of no project (TT-012: disable, then remove)
-    projects: list[UserProject]  # only projects the caller can see
+    projects: list[UserProject]  # every project the person is in (TT-026)
 
 
 # --- Members ------------------------------------------------------------------------------
@@ -787,6 +824,65 @@ class MilestoneProgressOut(BaseModel):
     at_risk: bool  # tasks still open and the target is within 7 days or past
 
 
+class BoardRowOut(BaseModel):
+    """One board in the board comparison (TT-020); every count is the length of a drill-down."""
+
+    board_id: int
+    name: str
+    slug: str
+    open: int
+    done: int  # done entries in the period
+    in_progress: int  # open tasks outside the board's first and done columns
+    wip_limit: int | None  # sum of those columns' limits; None when none has one
+    columns_over_limit: int
+    blocked: int
+    overdue: int
+    lead_median_days: float | None
+    lead_count: int
+    sent_back: int  # backward moves in the period (TT-018)
+    rework_rate: float | None  # tasks sent back ÷ tasks done, %
+
+
+class SubtasksOut(BaseModel):
+    """Parents and their subtasks now (TT-020); the period does not apply."""
+
+    parents: int  # tasks passing the filters that have subtasks
+    fully_done: int  # of those, all subtasks in done columns
+    share: float | None  # fully_done ÷ parents, %; None without parents
+    ready_to_close: int  # fully done, but the parent itself is still open
+
+
+class ForecastOut(BaseModel):
+    """When the open tasks of a target are likely done (TT-021). Dates are null when there is too
+    little history, nothing left, or the percentile lies beyond the two-year horizon."""
+
+    target: str  # "open" (under the board and tag filters) or "milestone:<id>"
+    remaining: int
+    enough_history: bool
+    history_start: date
+    history_end: date
+    history: list[int]  # tasks first done on each day, oldest first (42 days)
+    history_done: int
+    p50: date | None = None
+    p85: date | None = None
+    p95: date | None = None
+    beyond_horizon: bool = False
+    by: date | None = None
+    by_count: int | None = None  # done by the end of `by` in at least 85 % of runs
+    runs: int = 0
+
+
+class MilestoneForecastOut(BaseModel):
+    milestone_id: int
+    name: str
+    target_date: date
+    remaining: int  # open tasks of the milestone on any board
+    enough_history: bool
+    p85: date | None = None
+    beyond_horizon: bool = False
+    late: bool | None = None  # the 85 % date is after the target; null without a forecast
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -811,6 +907,8 @@ class KpisOut(BaseModel):
     on_time: OnTimeOut
     dates: DatesOut
     milestones: list[MilestoneProgressOut]  # by target date
+    boards: list[BoardRowOut] = []  # board comparison; empty when a board filter is set (TT-020)
+    subtasks: SubtasksOut | None = None  # subtask progress (TT-020)
 
 
 class DrillRow(BaseModel):
@@ -823,7 +921,107 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
-    days: int | None = None  # days late, days overdue, or actual minus planned days
+    days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
+    from_column: str | None = None  # sent back: the column it left (TT-018)
+    to_column: str | None = None  # sent back: the column it went to
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
+
+
+# --- Flow (TT-018) -------------------------------------------------------------
+class ColumnTime(BaseModel):
+    """Days the tasks done in the period spent in one column, and who waits there now."""
+
+    column_id: int
+    name: str  # "deleted column" for a column that no longer exists
+    board_id: int | None
+    board_name: str | None
+    is_done: bool
+    median_days: float | None
+    p85_days: float | None
+    count: int  # tasks of the sample that spent time here
+    waiting: int  # open tasks in this column now
+
+
+class SentBackOut(BaseModel):
+    tasks: int  # tasks moved back at least once in the period
+    moves: int  # every backward move (the drill lists these)
+    done: int  # tasks with a done entry in the period
+    rate: float | None  # tasks ÷ done, in %; None without done tasks
+
+
+class FlowColumn(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
+    is_done: bool
+
+
+class FlowPoint(BaseModel):
+    day: date  # tasks per column at the end of this local day (or now, for today)
+    counts: list[int]  # in the order of CumulativeFlowOut.columns
+
+
+class CumulativeFlowOut(BaseModel):
+    columns: list[FlowColumn]  # done columns first, so they stack at the bottom
+    points: list[FlowPoint]  # daily up to 90 days, weekly (Sundays, then today) for 180 and 365
+
+
+class ScatterPoint(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    board_slug: str  # where the dot's task dialog opens
+    done_at: datetime
+    days: float
+
+
+class ScatterOut(BaseModel):
+    points: list[ScatterPoint]  # exactly the cycle_time drill
+    median_days: float | None
+    p85_days: float | None
+
+
+class FlowOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    columns: list[ColumnTime]
+    review_column_id: int | None  # picked on the page, else the column named Review
+    review_column_name: str | None
+    reviewed: DurationOut | None  # None when there is no review column
+    sent_back: SentBackOut
+    cumulative_flow: CumulativeFlowOut
+    cycle_scatter: ScatterOut
+    age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
+    open_total: int
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Scheduled reports (TT-023) ---------------------------------------------------

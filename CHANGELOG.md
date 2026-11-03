@@ -3,6 +3,70 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.24](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.23...v0.0.24) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- compare boards and show subtask progress in Analytics (TT-020) ([`1aeb68f`](https://github.com/juanjomendez96/tasks.tracker/commit/1aeb68f6add8cc8541a86090815fa3f99bd6a7ac)) ([#24](https://github.com/juanjomendez96/tasks.tracker/pull/24)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.23](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.22...v0.0.23) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- forecast when work is likely done, with confidence levels (TT-021) ([`e45d0e0`](https://github.com/juanjomendez96/tasks.tracker/commit/e45d0e0a70adc1a1ccfe147183f81c43d49dc9d2)) ([#21](https://github.com/juanjomendez96/tasks.tracker/pull/21)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.22](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.21...v0.0.22) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- record Claude Code sessions reliably with hooks (TT-025) ([`90752c8`](https://github.com/juanjomendez96/tasks.tracker/commit/90752c83651b5a70aa1f9f339be1765b41487e49)) ([#23](https://github.com/juanjomendez96/tasks.tracker/pull/23)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.21](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.20...v0.0.21) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- application admins manage access to every project; projects may have no admin (TT-026) ([`498a3d4`](https://github.com/juanjomendez96/tasks.tracker/commit/498a3d4d44850ff4bae619d81efbb4e1f7c47461)) ([#22](https://github.com/juanjomendez96/tasks.tracker/pull/22)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.20](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.19...v0.0.20) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- Blockers analytics: time blocked, blocked per week and top blockers (TT-019) ([`ba66306`](https://github.com/juanjomendez96/tasks.tracker/commit/ba663069c5213f97cf4da36efcb2c5467673fdb2)) ([#20](https://github.com/juanjomendez96/tasks.tracker/pull/20)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.19](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.18...v0.0.19) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- Flow analytics: time in columns, review, rework and age (TT-018) ([`1c1d50a`](https://github.com/juanjomendez96/tasks.tracker/commit/1c1d50a52d5887e36137751207b879c81777d613)) ([#19](https://github.com/juanjomendez96/tasks.tracker/pull/19)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.18](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.17...v0.0.18) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- export analytics as CSV and print to PDF (TT-022) ([`5413441`](https://github.com/juanjomendez96/tasks.tracker/commit/5413441609f636d24598ba51b898631cc1a54831)) ([#18](https://github.com/juanjomendez96/tasks.tracker/pull/18)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.17](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.16...v0.0.17) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- analytics tabs, completed work, dates and milestones (TT-017) ([`859f94d`](https://github.com/juanjomendez96/tasks.tracker/commit/859f94d4c584605cba22804641aee34aa876031a)) ([#17](https://github.com/juanjomendez96/tasks.tracker/pull/17)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.16](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.15...v0.0.16) - 2026-11-03
 
 1 commit: 1 fix.

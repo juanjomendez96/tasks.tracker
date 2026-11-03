@@ -1,6 +1,9 @@
+import { useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import type { DrillQuery, Kpis } from "@/lib/types";
+import { forecastDate } from "./Forecast";
 import { Tile, days, percent } from "./KpiTiles";
+import { useMilestoneForecasts } from "./useAnalytics";
 
 type Pick = DrillQuery & { label: string };
 
@@ -10,6 +13,8 @@ const bucketName = (key: string) => `Overdue ${key.replace("-", "–")} days`;
 
 /** Due dates and milestones (TT-017): every number opens the tasks behind it. No charts, so it is quick. */
 export function DatesTab({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) => void }) {
+  const { slug = "" } = useParams();
+  const { data: forecasts = [] } = useMilestoneForecasts(kpis.milestones.length ? slug : "");
   const d = kpis.dates;
   const t = kpis.on_time;
   const last = `last ${kpis.period} days`;
@@ -80,12 +85,14 @@ export function DatesTab({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) =>
                 <th className="py-1.5 pr-3">Milestone</th>
                 <th className="py-1.5 pr-3">Target</th>
                 <th className="py-1.5 pr-3">Progress</th>
+                <th className="py-1.5 pr-3">Likely by (85 %)</th>
                 <th className="py-1.5">Status</th>
               </tr>
             </thead>
             <tbody>
               {kpis.milestones.map((m) => {
                 const share = m.total ? Math.round((100 * m.done) / m.total) : 0;
+                const f = forecasts.find((x) => x.milestone_id === m.milestone_id);
                 return (
                   <tr key={m.milestone_id} className="border-t border-line/60">
                     <td className="py-1.5 pr-3">
@@ -107,6 +114,20 @@ export function DatesTab({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) =>
                           {m.done} / {m.total}
                         </span>
                       </div>
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {!f ? (
+                        <span className="text-xs text-ink-soft">…</span>
+                      ) : f.remaining === 0 ? (
+                        <span className="text-xs text-ink-soft">Nothing left</span>
+                      ) : !f.enough_history ? (
+                        <span className="text-xs text-ink-soft">Too little history</span>
+                      ) : (
+                        <span className="flex items-center gap-2">
+                          {f.p85 ? forecastDate(f.p85) : "not within two years"}
+                          {f.late && <Badge tone="danger">Late</Badge>}
+                        </span>
+                      )}
                     </td>
                     <td className="py-1.5">{m.at_risk ? <Badge tone="danger">At risk</Badge> : <span className="text-xs text-ink-soft">On track</span>}</td>
                   </tr>

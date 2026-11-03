@@ -21,7 +21,7 @@ migrations disagree.
 | **Milestone** (`milestones`) | A named target in a project, such as a release: name (1 to 120 characters), target date and an optional description. | belongs to a Project; has many Tasks through `Task.milestone_id` |
 | **SavedView** (`saved_views`) | A named set of board filters, shown as a tab. | belongs to a Board |
 | **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. | belongs to a Project; a promoted idea's tasks point back with `Task.idea_id` |
-| **ClaudeSession** (`claude_sessions`) | A Claude Code session: its external id, title, summary, notes, working directory, branch and model. | optional Project; linked to Tasks through SessionTask |
+| **ClaudeSession** (`claude_sessions`) | A Claude Code session: its Claude Code session id (`external_session_id`), title, summary, notes, working directory, git branch and commit, model, Claude Code version, transcript path (never content), how it started and ended, `last_active_at`, and an optional claude.ai `web_session_id`. Its status (open, ended, not closed after 12 h without activity) is computed. | optional Project; owned by a User (`user_id`, null for sessions recorded before TT-025); linked to Tasks through SessionTask |
 | **SessionTask** (`session_tasks`) | How a session relates to a task: `created`, `worked_on` or `completed`. | links one ClaudeSession and one Task; unique per pair and relation |
 | **User** (`users`) | An account: username, display name, password hash, application role, lock and disable state. There is no email address. | has TotpCredential, RecoveryCodes, Sessions, PendingLogins, ApiTokens and memberships |
 | **TotpCredential** (`totp_credentials`) | The authenticator secret of a user, encrypted, and whether enrolment is confirmed. | at most one per User |
@@ -158,7 +158,11 @@ The rules that follow from the tables:
 - A project the person has no role on does not exist for them. The API and MCP answer "not found", the same
   answer as for a project that does not exist (404). A role that is too low gets "forbidden" (403).
 - Application auditors get no membership rows. Removing the application role ends their access at once.
-- Only application admins create projects. The person who creates a project names its first project admin.
+- Only application admins create projects. Naming a first project admin is optional; without one the
+  project starts with no members (TT-026).
+- Application admins manage the members of every project (list, add, change, remove: `get_project_for_access`
+  in `services/projects.py`), even without a role in it; that does not let them read its content. A project
+  may have no project admin.
 - Claude sessions that belong to no project can be used by anyone except application auditors, who only read them.
 - A subscriber receives a project's live events only while it may see the project (see
   [architecture.md](architecture.md)).

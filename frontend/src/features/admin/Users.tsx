@@ -1,14 +1,14 @@
 import { Plus, Search } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { useInvalidating, useProjects, useUsers } from "@/lib/queries";
-import type { AppRole, MemberRole, User } from "@/lib/types";
-import { ONLY_ADMIN, PROJECT_ROLES, adminCounts, field, roleIn, roleLabel, useProjectAccess } from "./access";
+import { useAccessProjects, useInvalidating, useUsers } from "@/lib/queries";
+import type { AppRole, MemberRole, ProjectAccess, User } from "@/lib/types";
+import { PROJECT_ROLES, adminCounts, field, roleIn, roleLabel, useProjectAccess } from "./access";
 import { APP_ROLES, Status, UserPanel } from "./UserPanel";
 
 /** A readable temporary password (about 100 bits), for the admin to pass on in person. */
@@ -23,8 +23,8 @@ function temporaryPassword() {
 export function Users() {
   const me = useMe();
   const { data: users = [] } = useUsers();
-  const { data: allProjects = [] } = useProjects();
-  const projects = useMemo(() => allProjects.filter((p) => p.my_role === "admin"), [allProjects]);
+  // Every project, member or not (TT-026): application admins manage access to all of them.
+  const { data: projects = [] } = useAccessProjects();
   const [query, setQuery] = useState("");
   const [showRemoved, setShowRemoved] = useState(false);
   const [view, setView] = useState<"people" | "access">("people");
@@ -162,11 +162,10 @@ function People({ users, onOpen }: { users: User[]; onOpen: (u: User) => void })
   );
 }
 
-/** People by projects: one role picker per cell. Only active people and projects you administer. */
-function Access({ users, all, projects }: { users: User[]; all: User[]; projects: { id: number; name: string }[] }) {
-  const access = useProjectAccess();
-  const admins = adminCounts(all);
-  if (projects.length === 0) return <p className="text-ink-soft">You do not administer any project yet.</p>;
+/** People by projects: one role picker per cell. Active people, every project; "No admin" marks a project nobody runs. */
+function Access({ users, all, projects }: { users: User[]; all: User[]; projects: ProjectAccess[] }) {
+  const access = useProjectAccess(adminCounts(all));
+  if (projects.length === 0) return <p className="text-ink-soft">There are no projects yet.</p>;
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full text-left">
@@ -176,6 +175,11 @@ function Access({ users, all, projects }: { users: User[]; all: User[]; projects
             {projects.map((p) => (
               <th key={p.id} className="px-3 py-2.5 whitespace-nowrap normal-case">
                 {p.name}
+                {p.admins === 0 && (
+                  <Badge tone="danger" className="ml-1.5">
+                    No admin
+                  </Badge>
+                )}
               </th>
             ))}
           </tr>
@@ -186,14 +190,12 @@ function Access({ users, all, projects }: { users: User[]; all: User[]; projects
               <td className="sticky left-0 bg-surface px-4 py-2 font-medium">{u.username}</td>
               {projects.map((p) => {
                 const role = roleIn(u, p.id);
-                const onlyAdmin = role === "admin" && (admins.get(p.id) ?? 0) <= 1;
                 return (
                   <td key={p.id} className="px-3 py-2">
                     <select
                       aria-label={`Role of ${u.username} in ${p.name}`}
-                      title={onlyAdmin ? ONLY_ADMIN : undefined}
                       value={role}
-                      disabled={onlyAdmin || access.pending}
+                      disabled={access.pending}
                       onChange={(e) => access.change(u, p, e.target.value as MemberRole | "")}
                       className={`${field} ${role ? "" : "text-ink-soft"}`}
                     >
@@ -204,7 +206,6 @@ function Access({ users, all, projects }: { users: User[]; all: User[]; projects
                         </option>
                       ))}
                     </select>
-                    {onlyAdmin && <span className="sr-only">{ONLY_ADMIN}</span>}
                   </td>
                 );
               })}

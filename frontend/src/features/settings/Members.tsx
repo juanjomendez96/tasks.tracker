@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api } from "@/lib/api";
 import { useCandidates, useInvalidating, useMembers } from "@/lib/queries";
-import { ONLY_ADMIN } from "../admin/access";
+import { NoAdminWarning } from "../admin/access";
 import type { Board, Member, MemberRole, Project } from "@/lib/types";
 
 const input = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -24,8 +24,10 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
   const [role, setRole] = useState<MemberRole>("editor");
   const { data: candidates = [] } = useCandidates(project.id, canEdit);
   const admins = members.filter((m) => m.role === "admin").length;
-  const [removing, setRemoving] = useState<Member | null>(null);
-  const keys = ["members", "projects", "boards", "board", "candidates", "users"];
+  // A removal, or a change that leaves the project with no admin (TT-026: allowed after a warning).
+  const [asking, setAsking] = useState<{ member: Member; to: MemberRole | "" } | null>(null);
+  const leavesNoAdmin = (m: Member, to: MemberRole | "") => m.role === "admin" && to !== "admin" && admins <= 1;
+  const keys = ["members", "projects", "access-projects", "boards", "board", "candidates", "users"];
   const add = useInvalidating(() => api.addMember(project.id, { username: username.trim(), role }), keys);
   const change = useInvalidating((d: { userId: number; role: MemberRole }) => api.setMemberRole(project.id, d.userId, d.role), keys);
   const remove = useInvalidating((userId: number) => api.removeMember(project.id, userId), keys);
@@ -45,18 +47,19 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
       </p>
       <div className="flex flex-col gap-3">
         {members.map((m: Member) => {
-          const onlyAdmin = m.role === "admin" && admins <= 1;
           return (
           <div key={m.user_id} className="rounded-chip border border-line/70 p-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-32 flex-1 font-medium">{m.username}</span>
-              {canEdit && onlyAdmin && <span className="text-xs text-ink-soft">{ONLY_ADMIN}</span>}
               {canEdit ? (
                 <select
                   aria-label={`Project role of ${m.username}`}
-                  disabled={onlyAdmin}
                   value={m.role}
-                  onChange={(e) => change.mutate({ userId: m.user_id, role: e.target.value as MemberRole })}
+                  onChange={(e) => {
+                    const to = e.target.value as MemberRole;
+                    if (leavesNoAdmin(m, to)) setAsking({ member: m, to });
+                    else change.mutate({ userId: m.user_id, role: to });
+                  }}
                   className={input}
                 >
                   {ROLES.map((r) => (
@@ -69,7 +72,7 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
                 <span className="capitalize">{m.role}</span>
               )}
               {canEdit && (
-                <Button variant="danger" size="sm" aria-label={`Remove ${m.username}`} disabled={onlyAdmin} onClick={() => setRemoving(m)}>
+                <Button variant="danger" size="sm" aria-label={`Remove ${m.username}`} onClick={() => setAsking({ member: m, to: "" })}>
                   <UserMinus size={13} /> Remove
                 </Button>
               )}
@@ -150,22 +153,35 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
         {error && <p className="text-prio-urgent">{error.message}</p>}
       </div>
       <ConfirmDialog
-        open={removing !== null}
+        open={asking !== null}
         onClose={() => {
-          setRemoving(null);
+          setAsking(null);
           remove.reset();
+          change.reset();
         }}
-        title={`Remove ${removing?.username ?? ""} from ${project.name}?`}
-        confirmLabel="Remove from project"
-        pendingLabel="Removing…"
-        pending={remove.isPending}
-        error={remove.error}
-        onConfirm={() => removing && remove.mutate(removing.user_id, { onSuccess: () => setRemoving(null) })}
+        title={
+          asking?.to
+            ? `Make ${asking.member.username} ${ROLES.find((r) => r.id === asking.to)?.label} in ${project.name}?`
+            : `Remove ${asking?.member.username ?? ""} from ${project.name}?`
+        }
+        confirmLabel={asking?.to ? "Change role" : "Remove from project"}
+        pendingLabel={asking?.to ? "Saving…" : "Removing…"}
+        pending={remove.isPending || change.isPending}
+        error={remove.error ?? change.error}
+        onConfirm={() => {
+          if (!asking) return;
+          const done = { onSuccess: () => setAsking(null) };
+          if (asking.to) change.mutate({ userId: asking.member.user_id, role: asking.to }, done);
+          else remove.mutate(asking.member.user_id, done);
+        }}
       >
-        <p>
-          They lose access to this project and any role of their own on its boards. Their tasks, comments and history
-          stay.
-        </p>
+        {!asking?.to && (
+          <p>
+            They lose access to this project and any role of their own on its boards. Their tasks, comments and
+            history stay.
+          </p>
+        )}
+        {asking && leavesNoAdmin(asking.member, asking.to) && <NoAdminWarning project={project.name} />}
       </ConfirmDialog>
     </section>
   );

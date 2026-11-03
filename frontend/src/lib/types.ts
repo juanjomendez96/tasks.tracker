@@ -7,6 +7,14 @@ export interface ProjectSettings {
   priority_colors: Partial<Record<Priority, string>>;
 }
 
+/** A project as the Users page manages its access (TT-026): every project, for application admins. */
+export interface ProjectAccess {
+  id: number;
+  name: string;
+  slug: string;
+  admins: number; // project admins; 0: only application admins manage it
+}
+
 export interface Project {
   id: number;
   slug: string;
@@ -241,6 +249,28 @@ export interface ClaudeSession {
   model: string | null;
   started_at: string;
   ended_at: string | null;
+  user_id: number | null; // the person whose session it is
+  web_session_id: string | null;
+  transcript_path: string | null; // the path only
+  git_commit: string | null;
+  claude_code_version: string | null;
+  start_source: string | null;
+  end_reason: string | null;
+  last_active_at: string | null;
+  status: SessionStatus;
+}
+
+export type SessionStatus = "open" | "ended" | "not_closed";
+export type SessionFilters = { project?: string; branch?: string; status?: string; since?: string; until?: string };
+
+/** A session that touched a task (the task dialog's list). */
+export interface TaskSession {
+  id: number;
+  external_session_id: string;
+  title: string;
+  relation: "created" | "worked_on" | "completed";
+  status: SessionStatus;
+  started_at: string;
 }
 
 export interface SessionDetail extends ClaudeSession {
@@ -362,6 +392,8 @@ export interface Kpis {
     planned: { count: number; median_planned_days: number | null; median_actual_days: number | null; longer: number };
   };
   milestones: { milestone_id: number; name: string; target_date: string; done: number; total: number; at_risk: boolean }[];
+  boards: BoardRow[]; // board comparison, empty with a board filter (TT-020)
+  subtasks: { parents: number; fully_done: number; share: number | null; ready_to_close: number } | null;
 }
 /** A group of done tasks or overdue tasks; `key` is what the drill-down takes. */
 export interface GroupCount {
@@ -369,14 +401,59 @@ export interface GroupCount {
   label: string;
   count: number;
 }
+/** When the open tasks of a target are likely done (TT-021); dates are null without a forecast. */
+export interface Forecast {
+  target: string;
+  remaining: number;
+  enough_history: boolean;
+  history_start: string;
+  history_end: string;
+  history: number[];
+  history_done: number;
+  p50: string | null;
+  p85: string | null;
+  p95: string | null;
+  beyond_horizon: boolean;
+  by: string | null;
+  by_count: number | null;
+  runs: number;
+}
+export interface MilestoneForecast {
+  milestone_id: number;
+  name: string;
+  target_date: string;
+  remaining: number;
+  enough_history: boolean;
+  p85: string | null;
+  beyond_horizon: boolean;
+  late: boolean | null;
+}
 export interface KpiFilters {
   period: number;
   board?: string;
   tag?: string;
 }
 /** Which number (or chart point) a task list explains. */
+/** One board in the board comparison (TT-020). */
+export interface BoardRow {
+  board_id: number;
+  name: string;
+  slug: string;
+  open: number;
+  done: number;
+  in_progress: number;
+  wip_limit: number | null;
+  columns_over_limit: number;
+  blocked: number;
+  overdue: number;
+  lead_median_days: number | null;
+  lead_count: number;
+  sent_back: number;
+  rework_rate: number | null;
+}
 export interface DrillQuery {
   kpi: string;
+  board?: string; // a board slug: overrides the page's board filter for this list (TT-020)
   week?: string;
   column?: number;
   actor?: "claude" | "user";
@@ -384,6 +461,8 @@ export interface DrillQuery {
   days?: 7 | 14; // due_soon
   bucket?: string; // overdue_age: 1-7, 8-30, 31+
   milestone?: number; // milestone
+  review?: number; // reviewed: the review column (TT-018)
+  target?: string; // forecast_remaining, forecast_history: open or milestone:<id>
 }
 export interface DrillRow {
   task_id: number;
@@ -393,7 +472,63 @@ export interface DrillRow {
   board_slug: string;
   column_name: string;
   at: string;
-  days: number | null; // days late or overdue, or actual minus planned days
+  days: number | null; // days late or overdue, actual minus planned, or days in a column
+  from_column?: string | null; // sent_back: the column it left
+  to_column?: string | null; // sent_back: the column it went to
+  blocked_days?: number | null; // TT-019: days blocked, or the longest current block
+}
+
+// --- Flow tab (TT-018) ----------------------------------------------------------
+export interface ColumnTime {
+  column_id: number;
+  name: string;
+  board_id: number | null;
+  board_name: string | null;
+  is_done: boolean;
+  median_days: number | null;
+  p85_days: number | null;
+  count: number;
+  waiting: number;
+}
+export interface Flow {
+  period: number;
+  window_start: string;
+  window_end: string;
+  columns: ColumnTime[];
+  review_column_id: number | null;
+  review_column_name: string | null;
+  reviewed: Duration | null;
+  sent_back: { tasks: number; moves: number; done: number; rate: number | null };
+  cumulative_flow: {
+    columns: { column_id: number; name: string; board_name: string; is_done: boolean }[];
+    points: { day: string; counts: number[] }[];
+  };
+  cycle_scatter: {
+    points: { task_id: number; key: string; title: string; board_slug: string; done_at: string; days: number }[];
+    median_days: number | null;
+    p85_days: number | null;
+  };
+  age: GroupCount[];
+  open_total: number;
+}
+/** The Blockers tab (TT-019). */
+export interface TopBlocker {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  blocks: number;
+  longest_days: number;
+}
+export interface Blockers {
+  sample: number;
+  blocked_count: number;
+  median_blocked_days: number | null;
+  share_blocked: number | null;
+  weeks: { week: string; count: number }[];
+  top: TopBlocker[];
+  top_total: number;
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------

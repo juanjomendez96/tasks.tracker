@@ -54,12 +54,13 @@ async def a_task(team, title="work", who="editor"):
 
 
 async def test_only_admins_create_projects_and_name_the_first_admin(team, client):
-    """TEST-TT-007-28 verifies REQ-TT-007-28: 403 for others; 422 without a first admin."""
+    """TEST-TT-007-28 verifies REQ-TT-007-28: 403 for others; an unknown first admin is 422, and
+    no first admin is allowed (TT-026, REQ-TT-026-05)."""
     refused = await team["editor"].post("/api/projects", json={"name": "Nope"})
     assert refused.status_code == 403
     assert (await team["outsider"].post("/api/projects", json={"name": "Nope"})).status_code == 403
-    bare = await client.post("/api/projects", json={"name": "Beta", "first_admin_username": ""})
-    assert bare.status_code == 422
+    bare = await client.post("/api/projects", json={"name": "Gamma", "first_admin_username": ""})
+    assert bare.status_code == 201  # no members (TT-026)
     ghost = await client.post(
         "/api/projects", json={"name": "Beta", "first_admin_username": "nobody"}
     )
@@ -228,18 +229,13 @@ async def test_board_roles_override_on_one_board_only(team):
 
 
 async def test_a_project_keeps_one_admin(team):
-    """TEST-TT-007-38 verifies REQ-TT-007-38: the last project admin stays."""
+    """TEST-TT-007-38 verifies REQ-TT-007-38, superseded by REQ-TT-026-03: the last project admin
+    may now be demoted or leave."""
     pid, pa_id = team["project"]["id"], (await team["pa"].get("/api/auth/me")).json()["id"]
-    assert (await team["pa"].delete(f"/api/projects/{pid}/members/{pa_id}")).status_code == 422
-    assert (
-        await team["pa"].patch(f"/api/projects/{pid}/members/{pa_id}", json={"role": "editor"})
-    ).status_code == 422
-    await team["pa"].patch(
-        f"/api/projects/{pid}/members/{team['editor_user'].id}", json={"role": "admin"}
-    )
     assert (
         await team["pa"].patch(f"/api/projects/{pid}/members/{pa_id}", json={"role": "editor"})
     ).status_code == 204
+    assert (await team["editor"].get(f"/api/projects/{pid}")).json()["my_role"] == "editor"
 
 
 async def test_invisible_projects_do_not_exist_even_for_app_admins(team, client):
@@ -338,6 +334,7 @@ def test_every_service_that_touches_project_data_takes_a_principal():
             "seed_first_project",
             "annotate_roles",
         },
+        "sessions": {"status_of", "annotate"},  # status of rows the caller already read
         "tags": {"list_tags"},
         "tasks": {"key_condition", "user_names"},
     }

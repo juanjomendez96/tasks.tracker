@@ -21,6 +21,8 @@ export function exportUrl(project: string, filters: KpiFilters, query: DrillQuer
   if (query.days !== undefined) params.set("days", String(query.days));
   if (query.bucket) params.set("bucket", query.bucket);
   if (query.milestone !== undefined) params.set("milestone", String(query.milestone));
+  if (query.review !== undefined) params.set("review", String(query.review));
+  if (query.target) params.set("target", query.target);
   return `/api/projects/${encodeURIComponent(project)}/analytics/export.csv?${params}`;
 }
 
@@ -89,6 +91,10 @@ export const OVERVIEW_EXPORTS: ExportItem[] = [
   { label: "Oldest open tasks", query: { kpi: "oldest_open" } },
   { label: "Activity", query: { kpi: "activity" } },
   { label: "Tasks from ideas", query: { kpi: "ideas" } },
+  { label: "Tasks in progress", query: { kpi: "in_progress" } },
+  { label: "Tasks with subtasks", query: { kpi: "parents" } },
+  { label: "Parents with every subtask done", query: { kpi: "subtasks_done" } },
+  { label: "Ready to close", query: { kpi: "ready_to_close" } },
 ];
 
 /** The Dates tab's lists (TT-017). */
@@ -102,4 +108,22 @@ export const DATES_EXPORTS: ExportItem[] = [
   { label: "Overdue 31+ days", query: { kpi: "overdue_age", bucket: "31+" } },
   { label: "Open tasks without a due date", query: { kpi: "no_due" } },
   { label: "Planned against actual days", query: { kpi: "planned" } },
+  { label: "Forecast: open tasks left", query: { kpi: "forecast_remaining" } },
+  { label: "Forecast: done in the last 42 days", query: { kpi: "forecast_history" } },
+];
+
+/** The Flow tab's lists (TT-018). "Reviewed" uses the review column picked on the page. */
+export const FLOW_EXPORTS: ExportItem[] = [
+  { label: "Reviewed", query: { kpi: "reviewed" } },
+  { label: "Moves back to an earlier column", query: { kpi: "sent_back" } },
+  { label: "Open tasks 0–7 days old", query: { kpi: "age", bucket: "0-7" } },
+  { label: "Open tasks 8–30 days old", query: { kpi: "age", bucket: "8-30" } },
+  { label: "Open tasks 31–90 days old", query: { kpi: "age", bucket: "31-90" } },
+  { label: "Open tasks over 90 days old", query: { kpi: "age", bucket: "90+" } },
+];
+
+/** The Blockers tab's lists (TT-019); a CSV's days column is the days blocked. */
+export const BLOCKERS_EXPORTS: ExportItem[] = [
+  { label: "Finished tasks that were blocked", query: { kpi: "blocked_time" } },
+  { label: "Open tasks that block others", query: { kpi: "top_blockers" } },
 ];

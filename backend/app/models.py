@@ -406,10 +406,19 @@ class ClaudeSession(TimestampMixin, Base):
     __tablename__ = "claude_sessions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    external_session_id: Mapped[str] = mapped_column(String(100), unique=True)
+    external_session_id: Mapped[str] = mapped_column(String(100), unique=True)  # Claude Code's id
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
     )
+    # The person whose token recorded it (TT-025); None for sessions recorded before owners existed.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    web_session_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    transcript_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # path only
+    git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    claude_code_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    start_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    end_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     title: Mapped[str] = mapped_column(String(300), default="")
     summary: Mapped[str] = mapped_column(Text, default="")
     notes: Mapped[list[dict]] = mapped_column(JSONB, default=list)
