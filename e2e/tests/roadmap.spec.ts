@@ -648,3 +648,19 @@ test("500 tasks stay responsive: the API answers fast and the page draws within 
     await big.cleanup();
   }
 });
+
+test("a project opens in a browser without requestIdleCallback (Safari)", async ({ page }) => {
+  // Safari has no requestIdleCallback; the roadmap preload must not crash the project page.
+  await page.addInitScript(() => {
+    // @ts-expect-error simulate Safari
+    delete window.requestIdleCallback;
+    // @ts-expect-error simulate Safari
+    delete window.cancelIdleCallback;
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await seed.task("Visible in Safari", "Todo");
+  await board(page);
+  await expect(page.getByText("Visible in Safari", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

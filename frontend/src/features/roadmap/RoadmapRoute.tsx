@@ -12,6 +12,11 @@ const RoadmapPage = lazy(() => loadPage().then((m) => ({ default: m.RoadmapPage 
 export function usePreloadRoadmap(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
+    // Safari has no requestIdleCallback: fall back to a short delay after the first paint.
+    if (!("requestIdleCallback" in window)) {
+      const timer = setTimeout(() => void loadPage(), 1500);
+      return () => clearTimeout(timer);
+    }
     const id = requestIdleCallback(() => void loadPage(), { timeout: 3000 });
     return () => cancelIdleCallback(id);
   }, [enabled]);
