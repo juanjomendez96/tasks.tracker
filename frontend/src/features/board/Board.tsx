@@ -10,13 +10,13 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Bookmark, Pencil, Trash2 } from "lucide-react";
+import { Bookmark, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
-import { useBoardView, useInvalidating, useMoveTask } from "@/lib/queries";
+import { useBoardView, useInvalidating, useMoveTask, useProjects } from "@/lib/queries";
 import type { Filters, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BoardContext } from "./context";
@@ -55,6 +55,8 @@ export function Board() {
   // A small drag distance keeps clicks (open dialog) distinct from drags.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const collapsed = useCollapsedColumns(view?.board.id ?? 0);
+  const { data: projects } = useProjects();
+  const canEdit = projects?.find((p) => p.slug === slug)?.my_role === "admin";
 
   const visible = useMemo(
     () =>
@@ -171,7 +173,8 @@ export function Board() {
                 key={column.id}
                 column={column}
                 total={view.columns[i].tasks.length}
-                boardSlug={view.board.slug}
+                siblings={view.columns}
+                canEdit={canEdit}
                 collapsed={collapsed.isCollapsed(column.id)}
                 onToggle={() => collapsed.toggle(column.id)}
                 onOpen={setOpen}
@@ -180,11 +183,50 @@ export function Board() {
                 }
               />
             ))}
+            {canEdit && <AddColumn boardId={view.board.id} />}
           </div>
           <DragOverlay>{active && <CardBody task={active} dragging />}</DragOverlay>
         </DndContext>
         <TaskDialog task={dialogTask} view={view} onClose={() => setOpen(null)} onOpenTask={openLinked} />
       </div>
     </BoardContext.Provider>
+  );
+}
+
+/** After the last column, for project admins: name a new column and press Enter (TT-014). */
+function AddColumn({ boardId }: { boardId: number }) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const add = useInvalidating((n: string) => api.addColumn(boardId, { name: n }), ["board", "roadmap"]);
+  const finish = (save: boolean) => {
+    const value = name.trim();
+    if (save && value) add.mutate(value);
+    setName("");
+    setAdding(false);
+  };
+  if (!adding)
+    return (
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="flex w-[var(--lane-width)] shrink-0 items-center gap-2 rounded-card border border-dashed border-line px-3 py-2.5 text-sm text-ink-soft hover:border-accent hover:text-ink"
+      >
+        <Plus size={15} /> Add column
+      </button>
+    );
+  return (
+    <input
+      autoFocus
+      aria-label="New column name"
+      value={name}
+      onChange={(e) => setName(e.target.value)}
+      onBlur={() => finish(true)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(true);
+        if (e.key === "Escape") finish(false);
+      }}
+      placeholder="Column name, then Enter"
+      className="w-[var(--lane-width)] shrink-0 animate-fade-in rounded-card border border-accent bg-surface px-3 py-2.5 outline-none"
+    />
   );
 }
