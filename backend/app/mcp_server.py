@@ -143,7 +143,8 @@ async def get_board(project: str, board: str | None = None) -> dict:
 async def create_project(name: str, description: str = "", first_admin: str | None = None) -> dict:
     """Create a project with one board ("Board") and the default columns (application admins only).
 
-    `first_admin` is the username of its first project admin; it defaults to you.
+    `first_admin` is the username of its first project admin; without it the project has no
+    members, and an application admin adds them from the Users page.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -153,7 +154,7 @@ async def create_project(name: str, description: str = "", first_admin: str | No
             schemas.ProjectCreate(
                 name=name,
                 description=description,
-                first_admin_username=first_admin or principal.username,
+                first_admin_username=first_admin,
             ),
         )
         return _dump(schemas.ProjectOut, proj)

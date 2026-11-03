@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.21](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.20...v0.0.21) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- application admins manage access to every project; projects may have no admin (TT-026) ([`498a3d4`](https://github.com/juanjomendez96/tasks.tracker/commit/498a3d4d44850ff4bae619d81efbb4e1f7c47461)) ([#22](https://github.com/juanjomendez96/tasks.tracker/pull/22)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.20](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.19...v0.0.20) - 2026-11-03
 
 1 commit: 1 fix.

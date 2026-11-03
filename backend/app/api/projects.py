@@ -23,6 +23,12 @@ async def create_project(data: schemas.ProjectCreate, db: AsyncSession = DB, who
     return await svc.create_project(db, who, data)
 
 
+@router.get("/projects/access", response_model=list[schemas.ProjectAccessOut])
+async def access_list(db: AsyncSession = DB, who: Principal = WHO):
+    """Every project and its number of project admins; application admins only (TT-026)."""
+    return await svc.access_list(db, who)
+
+
 @router.get("/projects/{ref}", response_model=schemas.ProjectOut)
 async def get_project(ref: str, db: AsyncSession = DB, who: Principal = WHO):
     return await svc.get_project(db, who, ref)

@@ -309,6 +309,7 @@ Source key: `scope:` a decision or item in the ticket; `RISK-TT-007-NN` a contro
   - A board membership with role `admin` is refused.
 
 ### REQ-TT-007-38: Every project keeps at least one project admin (proposal)
+- **Superseded (2026-11-03):** by REQ-TT-026-03, approved by the maintainer at TT-026 G2 (D2): a project may have no admin. Its test now checks the new rule.
 - **Statement:** IF a membership change would leave a project with no project admin, THEN the api shall refuse the change with 422.
 - **Type:** security
 - **Source:** open question O4; RISK-TT-007-12

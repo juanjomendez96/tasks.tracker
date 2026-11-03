@@ -163,8 +163,8 @@ test("project settings add a member by picking a person", async ({ page }) => {
   await evidence(page, "members-picker");
 });
 
-test("controls that would leave no admin are disabled and say why", async ({ page }) => {
-  // TEST-TT-012-14 verifies REQ-TT-012-14.
+test("controls that would leave no admin ask first and warn; your own account stays locked", async ({ page }) => {
+  // TEST-TT-012-14 verifies REQ-TT-012-14 (application rules) and TEST-TT-026-07 verifies REQ-TT-026-07.
   const me = runAccount();
   await page.goto("/admin/users");
   await page.getByLabel("Search people").fill(me.username);
@@ -172,15 +172,96 @@ test("controls that would leave no admin are disabled and say why", async ({ pag
   const panel = page.getByRole("dialog", { name: me.username });
   await expect(panel.getByRole("button", { name: "Disable" })).toBeDisabled();
   await expect(panel.getByText("You cannot disable your own account")).toBeVisible();
-  // The run account is the only admin of the seeded projects.
-  await expect(panel.getByLabel(`Role of ${me.username} in ${alpha.project.name}`)).toBeDisabled();
-  await expect(panel.getByRole("button", { name: `Remove ${me.username} from ${alpha.project.name}` })).toBeDisabled();
-  await expect(panel.getByText("Only admin of this project").first()).toBeVisible();
-  await evidence(page, "user-panel-last-admin");
+  await expect(panel.getByText("Only admin of this project")).toHaveCount(0);
+  // The run account is the only admin of the seeded projects: demoting asks first and warns.
+  const role = panel.getByLabel(`Role of ${me.username} in ${alpha.project.name}`);
+  await expect(role).toBeEnabled();
+  await role.selectOption("editor");
+  const ask = page.getByRole("dialog", { name: `Make ${me.username} Editor in ${alpha.project.name}?` });
+  await expect(ask).toContainText(`${alpha.project.name} will have no project admin`);
+  await evidence(page, "last-admin-warning");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(await roleIn(alpha, { id: me.id } as Person)).toBe("admin");
+  await panel.getByRole("button", { name: `Remove ${me.username} from ${alpha.project.name}` }).click();
+  const leave = page.getByRole("dialog", { name: `Remove ${me.username} from ${alpha.project.name}?` });
+  await expect(leave).toContainText("will have no project admin");
+  await leave.getByRole("button", { name: "Cancel" }).click();
   await page.keyboard.press("Escape");
 
   await page.goto(`/p/${alpha.project.slug}/settings#members`);
-  await expect(page.getByLabel(`Project role of ${me.username}`)).toBeDisabled();
-  await expect(page.getByRole("button", { name: `Remove ${me.username}` })).toBeDisabled();
-  await expect(page.getByText("Only admin of this project")).toBeVisible();
+  await expect(page.getByLabel(`Project role of ${me.username}`)).toBeEnabled();
+  await page.getByRole("button", { name: `Remove ${me.username}` }).click();
+  const fromSettings = page.getByRole("dialog", { name: `Remove ${me.username} from ${alpha.project.name}?` });
+  await expect(fromSettings).toContainText("will have no project admin");
+  await fromSettings.getByRole("button", { name: "Cancel" }).click();
+  expect(await roleIn(alpha, { id: me.id } as Person)).toBe("admin");
+});
+
+/** A project with no members at all, made through the API (TT-026); removed by adding yourself first. */
+async function orphan(label: string) {
+  const name = `E2E ${label} ${Date.now().toString(36)}`;
+  const made = await alpha.api.post("/api/projects", { data: { name, first_admin_username: null } });
+  expect(made.ok()).toBeTruthy();
+  const project = (await made.json()) as { id: number; name: string };
+  return {
+    project,
+    async cleanup() {
+      await alpha.api.post(`/api/projects/${project.id}/members`, { data: { username: runAccount().username, role: "admin" } });
+      await alpha.api.delete(`/api/projects/${project.id}`);
+    },
+  };
+}
+
+test("an application admin manages access to a project they are not in, and sees which have no admin", async ({ page }) => {
+  // TEST-TT-026-06 verifies REQ-TT-026-06 (and REQ-TT-026-01 through the UI).
+  const lone = await orphan("access-lone");
+  try {
+    const p = await person();
+    await page.goto("/admin/users");
+    await page.getByRole("button", { name: "Access", exact: true }).click();
+    await page.getByLabel("Search people").fill(p.username);
+    const header = page.getByRole("columnheader", { name: new RegExp(lone.project.name) });
+    await expect(header).toContainText("No admin");
+    await evidence(page, "access-every-project");
+    const cell = page.getByLabel(`Role of ${p.username} in ${lone.project.name}`);
+    await cell.selectOption("admin");
+    await expect
+      .poll(async () => {
+        const rows = (await (await alpha.api.get(`/api/projects/${lone.project.id}/members`)).json()) as { user_id: number; role: string }[];
+        return rows.find((m) => m.user_id === p.id)?.role ?? null;
+      })
+      .toBe("admin");
+    await expect(header).not.toContainText("No admin");
+
+    const panel = await openPanel(page, p);
+    await expect(panel.getByLabel(`Role of ${p.username} in ${lone.project.name}`)).toHaveValue("admin");
+  } finally {
+    await lone.cleanup();
+  }
+});
+
+test("a new project can be created without a first admin", async ({ page }) => {
+  // TEST-TT-026-05 verifies REQ-TT-026-05 in the browser.
+  const name = `E2E no-admin ${Date.now().toString(36)}`;
+  await page.goto("/");
+  await page.getByRole("button", { name: /new project|create a project/i }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await dialog.getByPlaceholder(/Portfolio site/).fill(name);
+  const first = dialog.getByLabel(/First project admin/);
+  await expect(first).toHaveValue(runAccount().username); // you, unless cleared
+  await first.fill("");
+  await evidence(page, "new-project-no-admin");
+  await dialog.getByRole("button", { name: /create/i }).click();
+  await expect(page).toHaveURL(/\/admin\/users/); // not a member of it: managed from the Users page
+  let id: number | undefined;
+  await expect
+    .poll(async () => {
+      const all = (await (await alpha.api.get("/api/projects/access")).json()) as { id: number; name: string; admins: number }[];
+      const made = all.find((x) => x.name === name);
+      id = made?.id;
+      return made?.admins ?? null;
+    })
+    .toBe(0);
+  await alpha.api.post(`/api/projects/${id}/members`, { data: { username: runAccount().username, role: "admin" } });
+  await alpha.api.delete(`/api/projects/${id}`);
 });
