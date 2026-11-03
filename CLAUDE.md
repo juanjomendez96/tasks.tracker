@@ -36,10 +36,11 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 ## Accounts, roles and auth
 - Every caller is a principal (user, application role, channel `ui`/`api`/`claude`). Browsers use the `tt_session` cookie with `X-CSRF-Token` on writes; scripts and Claude use a personal token as bearer. There is no shared token.
 - Access is decided only in services, via `permissions.authorize` and `permissions.visible_clause`; routers, MCP tools and the UI never decide. A project the person cannot see is a 404, not a 403.
-- Project access is granted from two places with the same members API: a project's Settings → Members, and the Users page (Projects per user, `features/admin/ProjectAccess.tsx`, listing only projects the admin administers). There is no separate grant endpoint.
+- Project access is changed from three places, all with the same members API (no separate grant endpoint): a project's Settings → Members (picks people from `GET /projects/{id}/member-candidates`), the user panel on the Users page (`features/admin/UserPanel.tsx`), and the Users page's Access view (people × projects the admin administers). Shared helpers live in `features/admin/access.tsx`; removing access always asks first.
+- Leaving the application is two steps: **disable** (signs out, revokes tokens, keeps memberships; enable undoes it), then **remove** (`POST /users/{id}/remove`, only on a disabled account: deletes every project and board membership, one `user.removed` security event). `UserOut.removed` is derived (disabled and in no project), there is no column. Nobody disables or removes themselves, and removal is refused while the person is a project's only admin. The one-admin rules are shown in the UI but decided in `services/users.py` and `memberships.py`.
 - Every `/api` route depends on `Depends(current_principal)` except the sign-in steps; a test lists the routes. New events: `events.record(db, ..., principal, payload)` and `events.publish(event, data, project_id)`, so the stream can filter per subscriber.
 - Security events go through `audit.security_event` with ids and action names only: never a password, code, token or secret.
-- `activity_log` is append-only, enforced by a trigger. Users are disabled, never deleted.
+- `activity_log` is append-only, enforced by a trigger. Users are disabled or removed (memberships dropped), never deleted, so the history keeps their names.
 - Backend test fixtures: `client` (signed-in admin), `make_user`, `as_user`, `give_totp`, `frozen_clock`. MCP tests call tools through `mcp_helpers.call`.
 - e2e global setup signs in as an admin from `E2E_ADMIN_*` (or `TRACKER_ADMIN_*` in `.env`), creates a per-run account and personal token, and teardown disables the account.
 

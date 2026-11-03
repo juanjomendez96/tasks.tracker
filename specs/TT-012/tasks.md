@@ -1,6 +1,6 @@
 # Tasks: TT-012
 
-_Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012): <what>`). Only what is listed here gets built. Status: waiting for G1 and G2+G3._
+_Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012): <what>`). Only what is listed here gets built. Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
@@ -12,7 +12,7 @@ _Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012)
 | 6 | User panel: projects, add to several, remove from project and from the application with confirmations, restore, last-admin hints | REQ-TT-012-08, REQ-TT-012-11, REQ-TT-012-14, REQ-TT-012-05 | TEST-TT-012-08, TEST-TT-012-11, TEST-TT-012-14 | done |
 | 7 | Access view | REQ-TT-012-12, REQ-TT-012-14 | TEST-TT-012-12 | done |
 | 8 | Members: picker, confirm removal, last-admin hint | REQ-TT-012-13, REQ-TT-012-08, REQ-TT-012-14 | TEST-TT-012-13 | done |
-| 9 | Docs: CLAUDE.md, README, docs/architecture.md (auth section); traceability matrix | all (documentation) | none (trace check) | todo |
+| 9 | Docs: CLAUDE.md, README, docs/architecture.md (auth section); traceability matrix | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |

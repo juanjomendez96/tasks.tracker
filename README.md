@@ -121,7 +121,8 @@ Application roles, set by an application admin on the **Users** page:
 - **User**: works in the projects it is a member of.
 - **Auditor**: reads every project and the security events, and changes nothing. No membership is needed.
 
-Project roles, set by a project admin under the project's **Members** settings:
+Project roles, set by a project admin under the project's **Members** settings (pick a person from the
+list), or by an application admin from the **Users** page:
 
 - **Admin**: everything in the project, including members, boards, columns, custom fields and tag colours.
 - **Editor**: creates and changes tasks, ideas and links, and works with Claude sessions.
@@ -136,7 +137,17 @@ Rules that follow from these:
 - Only application admins create projects. The person who creates one names the project's first admin.
 - An application admin sees only the projects it is a member of.
 - A project you cannot see does not exist for you: the app answers "not found".
-- A disabled account cannot sign in, and its sessions end at once.
+- A disabled account cannot sign in, and its sessions end at once. Enabling it gives everything back.
+- Removing someone from the application is a second step, after disabling: **Remove** (in the person's
+  panel on the Users page) takes them out of every project and board. The account itself stays, so tasks,
+  comments and history keep the name; enabling it later gives no project back.
+- Nobody can disable or remove their own account, and a project's only admin cannot be removed or
+  demoted until someone else is made admin there. The screens grey these actions out and say why.
+
+The **Users** page lists everyone with their role, status and projects. Search by name, and turn on **Show
+removed** to see removed accounts. Click a person to open their panel: application role, password and
+authenticator resets, disable or enable, their role in each project, **Add to projects** (several at once),
+and remove. The **Access** view shows people by projects with a role picker in each cell.
 
 ### Projects and boards
 

@@ -121,7 +121,9 @@ Signing in has two steps, with a short pending state in between:
 
 Five failed steps lock the account for 15 minutes. An unknown username gets the same answer as a wrong
 password, and a locked account gets the same answer too, so the responses do not reveal which accounts
-exist. Disabled accounts cannot sign in.
+exist. Disabled accounts cannot sign in. Disabling ends every session and pending sign-in and revokes
+the personal tokens; removing a disabled account (`POST /api/users/{id}/remove`) also deletes its project
+and board memberships, in the same transaction, and records one `user.removed` security event.
 
 ```dot
 digraph sign_in_flow {
