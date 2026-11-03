@@ -296,7 +296,7 @@ async def get_kpis(
     Throughput and created vs completed per week, lead and cycle time (median and 85th
     percentile, in days), work in progress against column limits, blocked and overdue tasks,
     the oldest open tasks, Claude's share of the work, and the ideas funnel.
-    `days` is 7, 30 or 90; `board` (slug or id) and `tag` narrow the tasks; `tz` is an IANA
+    `days` is 7, 30, 90, 180 or 365; `board` (slug or id) and `tag` narrow the tasks; `tz` is an IANA
     name such as "Europe/Madrid" and decides local days and the Monday-based weeks.
     """
     principal = _principal()

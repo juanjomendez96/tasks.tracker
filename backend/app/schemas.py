@@ -730,6 +730,63 @@ class IdeasFunnelOut(BaseModel):
     tasks_from_ideas: int
 
 
+class CompletionOut(BaseModel):
+    rate: float | None  # done entries ÷ tasks created × 100; None when none were created
+    done: int
+    created: int
+
+
+class GroupCount(BaseModel):
+    key: str  # what the drill-down takes as `group`: board:<slug>, tag:<name> (tag: = none), priority:<p>
+    label: str
+    count: int
+
+
+class DoneByOut(BaseModel):
+    board: list[GroupCount]
+    tag: list[GroupCount]
+    priority: list[GroupCount]
+
+
+class LeadWeek(BaseModel):
+    week: str
+    median_days: float | None
+    p85_days: float | None
+    count: int
+
+
+class OnTimeOut(BaseModel):
+    on_time: int  # first done in the period on or before the due date (local date)
+    late: int
+    no_due_date: int
+
+
+class PlannedOut(BaseModel):
+    count: int  # tasks first done in the period with a start and a due date
+    median_planned_days: float | None
+    median_actual_days: float | None
+    longer: int  # took longer than planned
+
+
+class DatesOut(BaseModel):
+    due_soon_7: int  # open, due today .. today + 6
+    due_soon_14: int  # open, due today .. today + 13
+    overdue_age: list[GroupCount]  # keys 1-7, 8-30, 31+ (days late)
+    no_due: int  # open tasks without a due date
+    open_total: int
+    no_due_share: float | None  # percent of open tasks; None when nothing is open
+    planned: PlannedOut
+
+
+class MilestoneProgressOut(BaseModel):
+    milestone_id: int
+    name: str
+    target_date: date
+    done: int  # its tasks in a done column now (board and tag filters apply, the period does not)
+    total: int
+    at_risk: bool  # tasks still open and the target is within 7 days or past
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -748,6 +805,12 @@ class KpisOut(BaseModel):
     created_vs_completed: CreatedCompletedOut
     claude_share: ClaudeShareOut
     ideas_funnel: IdeasFunnelOut
+    completion: CompletionOut
+    done_by: DoneByOut
+    lead_trend: list[LeadWeek]
+    on_time: OnTimeOut
+    dates: DatesOut
+    milestones: list[MilestoneProgressOut]  # by target date
 
 
 class DrillRow(BaseModel):
@@ -760,6 +823,7 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
+    days: int | None = None  # days late, days overdue, or actual minus planned days
 
 
 # --- Roadmap -----------------------------------------------------------------
