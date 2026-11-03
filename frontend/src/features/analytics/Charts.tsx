@@ -135,6 +135,7 @@ export default function Charts({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pi
         {
           name: "Done",
           type: "bar",
+          barMaxWidth: 28,
           data: groups.map((g) => (groupBy === "priority" ? { value: g.count, itemStyle: { color: p.prio[g.key.slice(9)] } } : g.count)),
           itemStyle: { color: p.accent, borderRadius: [0, 4, 4, 0] },
         },
