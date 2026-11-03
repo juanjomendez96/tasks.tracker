@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Check, Plus, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronsLeft, ChevronsRight, Plus, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Column, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ export function Lane({
   column,
   total,
   boardSlug,
+  collapsed = false,
+  onToggle,
   onOpen,
   onAdd,
 }: {
@@ -20,15 +22,71 @@ export function Lane({
   /** Task count before filtering. */
   total: number;
   boardSlug: string;
+  /** Folded to a narrow strip: this person's view preference (TT-013). */
+  collapsed?: boolean;
+  onToggle?: () => void;
   onOpen: (task: Task) => void;
   onAdd: (columnId: number, title: string) => void;
 }) {
   const { projectSlug } = useBoardContext();
-  const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`, data: { type: "column", column } });
+  const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`, data: { type: "column", column, collapsed } });
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const overLimit = column.wip_limit !== null && total > column.wip_limit;
   const filtered = column.tasks.length !== total;
+  // The toggle button is a different element in each state: keep keyboard focus on it across the switch.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  useEffect(() => {
+    if (toggled.current) toggleRef.current?.focus();
+    toggled.current = false;
+  }, [collapsed]);
+  const toggle = () => {
+    toggled.current = document.activeElement === toggleRef.current;
+    onToggle?.();
+  };
+  const count = (
+    <span
+      data-testid="lane-count"
+      data-over-limit={overLimit || undefined}
+      className={cn("shrink-0 text-xs text-ink-soft", overLimit && "font-semibold text-prio-urgent")}
+    >
+      {filtered ? `${column.tasks.length} / ${total}` : total}
+    </span>
+  );
+  const done = column.is_done && <Check size={14} className="shrink-0 text-ok" aria-label="Done column" />;
+  const toggleButton = (
+    <button
+      ref={toggleRef}
+      type="button"
+      aria-label={`${collapsed ? "Expand" : "Collapse"} ${column.name}`}
+      aria-expanded={!collapsed}
+      onClick={toggle}
+      className="rounded-chip p-1 text-ink-soft hover:bg-surface hover:text-ink"
+    >
+      {collapsed ? <ChevronsRight size={14} /> : <ChevronsLeft size={14} />}
+    </button>
+  );
+
+  if (collapsed)
+    return (
+      <section
+        ref={setNodeRef}
+        aria-label={column.name}
+        data-collapsed="true"
+        className={cn(
+          "flex max-h-full w-11 shrink-0 animate-fade-in flex-col items-center gap-2 rounded-card bg-surface-2/70 px-1 py-2 transition-colors",
+          isOver && "bg-surface-2 ring-2 ring-accent/50",
+        )}
+        style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
+        title={column.wip_limit !== null ? `${column.name} (limit ${column.wip_limit})` : column.name}
+      >
+        {toggleButton}
+        {count}
+        {done}
+        <h2 className="min-h-0 truncate text-[15px] font-bold [writing-mode:vertical-rl]">{column.name}</h2>
+      </section>
+    );
 
   const submit = () => {
     const value = title.trim();
@@ -39,6 +97,7 @@ export function Lane({
 
   return (
     <section
+      aria-label={column.name}
       className={cn(
         "flex max-h-full w-[var(--lane-width)] shrink-0 flex-col rounded-card bg-surface-2/70 p-2 transition-colors",
         isOver && "bg-surface-2 ring-2 ring-accent/50",
@@ -46,12 +105,15 @@ export function Lane({
       style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
     >
       <header className="group flex items-center gap-2 px-1.5 pt-1 pb-2">
+        {toggleButton}
         <h2 className="min-w-0 truncate text-[15px] font-bold">{column.name}</h2>
-        {column.is_done && <Check size={14} className="shrink-0 text-ok" aria-label="Done column" />}
-        <span className={cn("shrink-0 text-xs text-ink-soft", overLimit && "font-semibold text-prio-urgent")}>
-          {filtered ? `${column.tasks.length} / ${total}` : total}
-          {column.wip_limit !== null && ` (limit ${column.wip_limit})`}
-        </span>
+        {done}
+        {count}
+        {column.wip_limit !== null && (
+          <span className={cn("-ml-1 shrink-0 text-xs text-ink-soft", overLimit && "text-prio-urgent")}>
+            (limit {column.wip_limit})
+          </span>
+        )}
         <Link
           to={`/p/${projectSlug}/settings?board=${boardSlug}#columns`}
           aria-label={`Column settings for ${column.name}`}
