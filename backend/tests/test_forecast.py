@@ -331,47 +331,21 @@ async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, s
         else:
             await seed.done(t, day(1))
     await seed.save()
-    # TEMPORARY diagnostics for CI (TT-021): where the time goes, before asserting.
-    from app.services import analytics as an
+    # The api process never holds the test's 10,000 seeded objects: let them go, so a garbage
+    # collection over them does not land inside the timed requests (it did on CI's runners).
+    import gc
 
-    spent = {"context": 0.0, "simulate": 0.0}
-    real_ctx, real_sim = an._context, forecast.simulate
-
-    async def timed_ctx(*a, **k):
-        t = time.perf_counter()
-        try:
-            return await real_ctx(*a, **k)
-        finally:
-            spent["context"] += time.perf_counter() - t
-
-    def timed_sim(*a, **k):
-        t = time.perf_counter()
-        try:
-            return real_sim(*a, **k)
-        finally:
-            spent["simulate"] += time.perf_counter() - t
-
-    an._context, forecast.simulate = timed_ctx, timed_sim
-    results = []
-    try:
-        for path, params in (
-            (FORECAST, {}),
-            (FORECAST, {}),
-            (FORECAST, {"by": str(TODAY + timedelta(days=60))}),
-            (MILESTONES, {}),
-        ):
-            spent.update(context=0.0, simulate=0.0)
-            started = time.perf_counter()
-            await get(client, project, path, **params)
-            took = time.perf_counter() - started
-            results.append((path, params, took))
-            print(
-                f"DIAG forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s: "
-                f"context {spent['context']:.3f} s, simulate {spent['simulate']:.3f} s"
-            )
-    finally:
-        an._context, forecast.simulate = real_ctx, real_sim
-    for path, params, took in results:
+    db.expunge_all()
+    gc.collect()
+    for path, params in (
+        (FORECAST, {}),
+        (FORECAST, {"by": str(TODAY + timedelta(days=60))}),
+        (MILESTONES, {}),
+    ):
+        started = time.perf_counter()
+        await get(client, project, path, **params)
+        took = time.perf_counter() - started
+        print(f"forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s")
         assert took < 1.0, (path, params, took)
     rows = await get(client, project)
     assert rows["enough_history"] and rows["remaining"] == 900
