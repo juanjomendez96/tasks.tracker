@@ -249,6 +249,16 @@ async def test_csv_rows_match_the_drill_down_for_the_tt018_flow_lists(client, pr
     assert len(reviewed) == 1  # the picked column, not a column named Review (there is none)
 
 
+async def test_per_person_lists_are_not_exported(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01's list of kinds: the People tab's per-person lists
+    (TT-024) are personal data and have no CSV; the export refuses them."""
+    await _some_work(seed)
+    for kind in ("person_done", "person_created", "person_commented", "person_reviews",
+                 "person_open_created"):  # fmt: skip
+        r = await export(client, project, kind=kind, person="claude")
+        assert r.status_code == 422, (kind, r.status_code)
+
+
 async def test_csv_rows_match_the_drill_down_for_the_tt020_lists(client, project, seed):
     """TEST-TT-022-01 verifies REQ-TT-022-01 for the lists TT-020 added (in progress and subtask
     progress): the CSV holds the drill-down's rows."""

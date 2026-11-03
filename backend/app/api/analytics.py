@@ -7,6 +7,7 @@ from app.db import get_session
 from app.services import analytics as svc
 from app.services import export
 from app.services import forecast as forecast_svc
+from app.services import people as people_svc
 from app.services.principal import Principal
 
 router = APIRouter(tags=["analytics"])
@@ -70,6 +71,7 @@ async def analytics_tasks(
     milestone: int | None = None,
     review: int | None = None,
     target: str | None = None,
+    person: str | None = None,
     period: int = 30,
     board: str | None = None,
     tag: str | None = None,
@@ -86,7 +88,7 @@ async def analytics_tasks(
         db, who, ref, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
         column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
         review=review,
-        target=target,
+        target=target, person=person,
     )  # fmt: skip
 
 
@@ -154,4 +156,21 @@ async def analytics_export(
         text,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.get("/projects/{ref}/analytics/people", response_model=schemas.PeopleOut)
+async def analytics_people(
+    ref: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """The People tab: project admins see everyone, other members only themselves (TT-024)."""
+    return await people_svc.people(
+        db, who, ref, period=period, board=board, tag=tag, tz=tz, review=review
     )

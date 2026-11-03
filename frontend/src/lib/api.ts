@@ -39,6 +39,7 @@ import type {
   TaskRef,
   LinkKind,
   Kpis,
+  People,
   KpiFilters,
   Milestone,
   Roadmap,
@@ -123,6 +124,8 @@ export const api = {
     request<ReportRun>(`/projects/${project}/reports/schedules/${id}/run`, send("POST")),
   reportRuns: (project: string) => request<ReportRun[]>(`/projects/${project}/reports/runs`),
   reportRun: (project: string, id: number) => request<ReportRunDetail>(`/projects/${project}/reports/runs/${id}`),
+  people: (project: string, f: KpiFilters, tz: string, review?: number) =>
+    request<People>(`/projects/${project}/analytics/people${qs({ ...f, tz, review })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
   forecast: (project: string, f: { board?: string; tag?: string }, tz: string, target?: string, by?: string) =>
@@ -202,7 +205,7 @@ export const api = {
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
     id: number,
-    data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
+    data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: Partial<ProjectSettings> },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
   members: (projectId: number) => request<Member[]>(`/projects/${projectId}/members`),
   memberCandidates: (projectId: number) => request<Candidate[]>(`/projects/${projectId}/member-candidates`),

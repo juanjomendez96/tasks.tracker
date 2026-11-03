@@ -48,6 +48,8 @@ def clean_urls(urls: list[str]) -> list[str]:
 # --- Projects ----------------------------------------------------------------
 class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
+    # The Analytics People tab (TT-024); project admins may turn it off for privacy.
+    people_metrics: bool = True
 
 
 class ProjectAccessOut(BaseModel):
@@ -979,6 +981,46 @@ class ScatterOut(BaseModel):
     points: list[ScatterPoint]  # exactly the cycle_time drill
     median_days: float | None
     p85_days: float | None
+
+
+class PersonRow(BaseModel):
+    """One person's numbers on the People tab (TT-024); `person` is a user id or "claude"."""
+
+    person: str
+    username: str
+    display_name: str
+    status: str  # active, disabled or removed
+    is_claude: bool
+    done: int
+    created: int
+    commented: int
+    reviews_passed: int | None  # None: no review column
+    reviews_sent_back: int | None
+    lead_median_days: float | None
+    cycle_median_days: float | None
+    open_created: int
+    via_claude: int  # their figures made through Claude (counted on Claude's row)
+
+
+class PeopleOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    scope: str  # all (project admins) or self
+    review_column_id: int | None  # the picked one; None: every column named Review
+    has_review_column: bool
+    columns: list["ColumnChoice"]  # what the review column picker offers
+    rows: list[PersonRow]
+
+
+class ColumnChoice(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
 
 
 class FlowOut(BaseModel):
