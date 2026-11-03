@@ -24,5 +24,5 @@ _Status: G3 approved by the maintainer on 2026-11-03. Class A: the regulated sec
 ### RISK-TT-026-04: Project names and members visible to application admins
 - **Hazard:** application admins see the names and members of every project.
 - **Risk before mitigation:** low.
-- **Control:** only names, members and roles are shown (D1); no content. Accepted by the maintainer (D1).
+- **Control:** none (accepted: maintainer decision D1; only names, members and roles are shown, never content).
 - **Residual:** low.
