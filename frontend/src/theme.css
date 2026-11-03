@@ -17,6 +17,12 @@
   --claude-soft: #e6dcec;
   --ok: #2f7d5b;
 
+  --note-yellow: #f6e7a6;
+  --note-blue: #cfe3f5;
+  --note-green: #cdebd3;
+  --note-pink: #f4d3dc;
+  --note-grey: #dcdfdc;
+
   --prio-low: #8aa39b;
   --prio-medium: #4d8f7f;
   --prio-high: #e29a2b;
@@ -45,6 +51,11 @@
   --accent-ink: #1a0b08;
   --claude: #c9a6dd;
   --claude-soft: #2d2036;
+  --note-yellow: #5b5320;
+  --note-blue: #274560;
+  --note-green: #27513a;
+  --note-pink: #5e3445;
+  --note-grey: #34423d;
 }
 
 @theme inline {
@@ -59,6 +70,11 @@
   --color-claude: var(--claude);
   --color-claude-soft: var(--claude-soft);
   --color-ok: var(--ok);
+  --color-note-yellow: var(--note-yellow);
+  --color-note-blue: var(--note-blue);
+  --color-note-green: var(--note-green);
+  --color-note-pink: var(--note-pink);
+  --color-note-grey: var(--note-grey);
   --color-prio-low: var(--prio-low);
   --color-prio-medium: var(--prio-medium);
   --color-prio-high: var(--prio-high);
@@ -115,6 +131,11 @@ h3 {
   --accent-ink: #ffffff;
   --claude: #5b4bd6;
   --claude-soft: #e3e0fb;
+  --note-yellow: #f5e9b5;
+  --note-blue: #c9dcf7;
+  --note-green: #c8ecd9;
+  --note-pink: #f2d0e4;
+  --note-grey: #dadfec;
   --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
 }
@@ -129,6 +150,11 @@ h3 {
   --accent-ink: #0e1220;
   --claude: #8b7cff;
   --claude-soft: #26234a;
+  --note-yellow: #58502a;
+  --note-blue: #27406b;
+  --note-green: #25523f;
+  --note-pink: #5a3252;
+  --note-grey: #323a55;
 }
 
 /* Drafting table: cool paper, navy ink, cobalt for action, signal orange only for urgent. */
@@ -143,6 +169,11 @@ h3 {
   --accent-ink: #ffffff;
   --claude: #7c3aed;
   --claude-soft: #ece4fb;
+  --note-yellow: #f7ecb8;
+  --note-blue: #c7d8f8;
+  --note-green: #cdeadb;
+  --note-pink: #f3d2dc;
+  --note-grey: #dde2ea;
   --prio-urgent: #ff7a1a;
   --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
@@ -158,6 +189,11 @@ h3 {
   --accent-ink: #0f1626;
   --claude: #b79cf5;
   --claude-soft: #2a2145;
+  --note-yellow: #575026;
+  --note-blue: #283f6e;
+  --note-green: #26503e;
+  --note-pink: #5a3447;
+  --note-grey: #303a52;
   --prio-urgent: #ff9140;
 }
 
@@ -180,6 +216,16 @@ h3 {
   @keyframes pop-out {
     to { opacity: 0; transform: scale(0.97); }
   }
+}
+
+/* A note that someone else moved glides to its new place; the reduce block below turns it off. */
+:root {
+  --glide: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.glide {
+  transition:
+    left var(--glide),
+    top var(--glide);
 }
 
 /* People who ask their system for less motion get none. */

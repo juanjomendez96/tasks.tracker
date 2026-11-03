@@ -442,6 +442,7 @@ export interface Note {
   became_idea_id: number | null;
   became_task_id: number | null;
   became_task_key: string | null;
+  became_task_board: string | null; // slug of the board the task is on
   created_at: string;
   updated_at: string;
 }

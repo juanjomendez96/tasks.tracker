@@ -1,5 +1,9 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
+import path from "node:path";
+import { AUTH_DIR } from "../auth";
 import { type Seed, evidence, seedProject } from "../helpers";
+
+const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
 
 let seed: Seed;
 
@@ -19,7 +23,7 @@ export const openCanvas = async (page: Page, s: Seed = seed) => {
   await expect(page.getByRole("region", { name: "Canvas" })).toBeVisible();
 };
 export const note = (page: Page, text: string) => page.getByRole("article").filter({ hasText: text });
-export const addNote = async (s: Seed, text: string, x: number, y: number, extra: Record<string, unknown> = {}) => {
+export const addNote = async (s: Seed, text: string, x = 0, y = 0, extra: Record<string, unknown> = {}) => {
   const res = await s.api.post(`/api/projects/${s.project.id}/notes`, { data: { text, x, y, ...extra } });
   expect(res.ok(), await res.text()).toBeTruthy();
   return (await res.json()) as ApiNote;
@@ -164,7 +168,7 @@ test.describe("notes on the canvas", () => {
     // TEST-TT-011-26 verifies REQ-TT-011-12 and REQ-TT-011-13.
     const mine = await addNote(seed, "Shared note", 200, 150);
     await openCanvas(page);
-    const other = await browser.newContext({ storageState: ".auth/admin.json", viewport: { width: 1440, height: 900 } });
+    const other = await browser.newContext({ storageState: ADMIN_STATE, viewport: { width: 1440, height: 900 } });
     const theirs = await other.newPage();
     await openCanvas(theirs);
     await expect(note(theirs, "Shared note")).toBeVisible();
@@ -186,7 +190,6 @@ test.describe("notes on the canvas", () => {
     await expect(card).toHaveCSS("transition-property", /left/);
     const durations = await card.evaluate((el) => getComputedStyle(el).transitionDuration);
     expect(durations).not.toBe("0s");
-    await page.evaluate(() => 0);
     const samples = theirs.evaluate(
       (selector) =>
         new Promise<number[]>((resolve) => {
@@ -217,7 +220,7 @@ test.describe("notes on the canvas", () => {
   test("with reduced motion nothing animates and a remote move jumps", async ({ browser }) => {
     // TEST-TT-011-32 verifies REQ-TT-011-29.
     const mine = await addNote(seed, "Still note", 200, 150);
-    const context = await browser.newContext({ storageState: ".auth/admin.json", reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ storageState: ADMIN_STATE, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await openCanvas(page);
     const card = note(page, "Still note");
@@ -259,5 +262,53 @@ test.describe("notes on the canvas", () => {
     await expect(card.getByRole("link")).toHaveCount(1);
     await expect(card.getByRole("link", { name: "good" })).toHaveAttribute("href", "https://example.com/x");
     expect(dialogs).toEqual([]);
+  });
+
+  test("300 notes show within two seconds and a drag starts within 100 ms", async ({ page }) => {
+    // TEST-TT-011-31 verifies REQ-TT-011-28. Measured on the dev stack (Vite dev server, not a build).
+    test.setTimeout(90_000);
+    const tasks = Array.from({ length: 300 }, (_, i) => i);
+    for (let i = 0; i < tasks.length; i += 30)
+      await Promise.all(
+        tasks.slice(i, i + 30).map((n) =>
+          addNote(seed, `Perf note ${n} with some **markdown** and a [link](https://example.com)`, (n % 20) * 230, Math.floor(n / 20) * 170),
+        ),
+      );
+    await page.goto(canvasUrl(seed));
+    const shown = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const check = () => (document.querySelectorAll("article").length === 300 ? resolve(performance.now()) : requestAnimationFrame(check));
+          check();
+        }),
+    );
+    expect(shown).toBeLessThan(2000);
+    console.log(`300 notes shown after ${Math.round(shown)} ms`);
+
+    await page.getByRole("button", { name: "Fit all" }).click();
+    const target = page.getByRole("article").filter({ hasText: "Perf note 0 " });
+    const box = (await target.boundingBox())!;
+    const start = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let down = 0;
+          window.addEventListener("pointerdown", () => (down = performance.now()), { capture: true, once: true });
+          const watch = new MutationObserver(() => {
+            const el = document.querySelector<HTMLElement>('article[data-note-id] [data-x]') ?? document.querySelector<HTMLElement>("article[data-dragging]");
+            if (el) {
+              watch.disconnect();
+              resolve(performance.now() - down);
+            }
+          });
+          watch.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-dragging"] });
+        }),
+    );
+    await page.mouse.move(box.x + 5, box.y + 5);
+    // The press and the first move are sent without waiting for each other, as a real hand would.
+    await Promise.all([page.mouse.down(), page.mouse.move(box.x + 15, box.y + 15)]);
+    const took = await start;
+    await page.mouse.up();
+    console.log(`drag started ${Math.round(took)} ms after the press`);
+    expect(took).toBeLessThan(100);
   });
 });
