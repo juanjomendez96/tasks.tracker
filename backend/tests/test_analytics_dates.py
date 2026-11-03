@@ -1,6 +1,8 @@
 """TT-017: completed work, dates and milestones on the Analytics page (built on TT-009)."""
 # ruff: noqa: F811  (the fixtures are imported from test_analytics)
 
+from datetime import date
+
 from tests.test_analytics import (  # noqa: F401  (fixtures)
     NOW,
     _now,
@@ -111,3 +113,59 @@ async def test_lead_time_trend_per_week(client, project, seed):
     }  # fmt: skip
     assert trend["2026-11-02"]["count"] == 0
     assert len(await drill(client, project, "lead_week", week="2026-10-19")) == 2
+
+
+async def test_on_time_and_late_against_the_due_date(client, project, seed):
+    """TEST-TT-017-04 verifies REQ-TT-017-04 and REQ-TT-017-12: local done date ≤ due date."""
+    t1 = await seed.task("2026-10-07T09:00:00", due="2026-10-20")
+    await seed.done(t1, "2026-10-20T23:00:00")  # on the due date in UTC, the next day in Madrid
+    t2 = await seed.task("2026-10-07T09:00:00", due="2026-10-19")
+    await seed.done(t2, "2026-10-20T09:00:00")  # a day late
+    t3 = await seed.task("2026-10-07T09:00:00")
+    await seed.done(t3, "2026-10-15T09:00:00")  # no due date
+    t4 = await seed.task("2026-10-07T09:00:00", due="2026-10-30")
+    await seed.done(t4, "2026-10-22T09:00:00")
+    t5 = await seed.task("2026-09-01T09:00:00", due="2026-10-01")
+    await seed.done(t5, "2026-09-30T09:00:00")  # first done before the window
+    await seed.move(t5, "Todo", "2026-10-09T09:00:00")
+    await seed.done(t5, "2026-10-10T09:00:00")
+    await seed.save()
+
+    data = await kpis(client, project)
+    assert data["on_time"] == {"on_time": 2, "late": 1, "no_due_date": 1}
+    assert len(await drill(client, project, "on_time")) == 2
+    late = await drill(client, project, "late")
+    assert [(r["key"], r["days"]) for r in late] == [(t2_key(t2), 1)]
+
+    madrid = await kpis(client, project, tz="Europe/Madrid")
+    assert madrid["on_time"] == {"on_time": 1, "late": 2, "no_due_date": 1}
+    assert len(await drill(client, project, "late", tz="Europe/Madrid")) == 2
+
+
+def t2_key(task):
+    return f"ALP-{task.number:03d}"
+
+
+async def test_planned_against_actual_days(client, project, seed):
+    """TEST-TT-017-10 verifies REQ-TT-017-10 and REQ-TT-017-12: medians, longer, negative actual."""
+    p1 = await seed.task("2026-10-07T09:00:00", due="2026-10-15")
+    p1.start_date = date(2026, 10, 10)
+    await seed.done(p1, "2026-10-20T09:00:00")  # planned 5, actual 10
+    p2 = await seed.task("2026-10-07T09:00:00", due="2026-10-30")
+    p2.start_date = date(2026, 10, 20)
+    await seed.done(p2, "2026-10-18T09:00:00")  # planned 10, done before it started: -2
+    p3 = await seed.task("2026-10-01T09:00:00", due="2026-10-05")
+    p3.start_date = date(2026, 10, 1)
+    await seed.done(p3, "2026-10-07T09:00:00")  # planned 4, actual 6
+    no_start = await seed.task("2026-10-07T09:00:00", due="2026-10-09")
+    await seed.done(no_start, "2026-10-09T09:00:00")  # not listed: no start date
+    await seed.save()
+
+    planned = (await kpis(client, project))["dates"]["planned"]
+    assert planned == {
+        "count": 3, "median_planned_days": 5.0, "median_actual_days": 6.0, "longer": 2,
+    }  # fmt: skip
+    rows = await drill(client, project, "planned")
+    assert sorted((r["key"], r["days"]) for r in rows) == sorted(
+        [(t2_key(p1), 5), (t2_key(p2), -12), (t2_key(p3), 2)]
+    )

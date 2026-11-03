@@ -22,7 +22,7 @@ PERIODS = (7, 30, 90, 180, 365)
 LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
-    "oldest_open", "activity", "ideas", "done_by", "lead_week",
+    "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
 )  # fmt: skip
 PRIORITIES = ("low", "medium", "high", "urgent")
 NO_TAG = "No tag"
@@ -81,6 +81,7 @@ class Item:
     column_id: int | None = None
     actor: str | None = None
     started_at: datetime | None = None  # cycle time: when the work left the first column
+    days: int | None = None  # days late / overdue, or actual minus planned (TT-017)
 
 
 @dataclass
@@ -535,6 +536,58 @@ def lead_trend(ctx: Ctx) -> list[schemas.LeadWeek]:
     return out
 
 
+def _local_day(ctx: Ctx, when: datetime) -> date:
+    return when.astimezone(ctx.tz).date()
+
+
+def on_time_items(ctx: Ctx) -> list[Item]:
+    """First done in the period, with a due date, on or before it (REQ-TT-017-04)."""
+    return [
+        i for i in lead_items(ctx) if i.task.due_date and _local_day(ctx, i.at) <= i.task.due_date
+    ]
+
+
+def late_items(ctx: Ctx) -> list[Item]:
+    out = []
+    for i in lead_items(ctx):
+        if i.task.due_date and _local_day(ctx, i.at) > i.task.due_date:
+            late = (_local_day(ctx, i.at) - i.task.due_date).days
+            out.append(Item(i.task, i.at, i.column_id, days=late))
+    return out
+
+
+def on_time(ctx: Ctx) -> schemas.OnTimeOut:
+    sample = lead_items(ctx)
+    return schemas.OnTimeOut(
+        on_time=len(on_time_items(ctx)),
+        late=len(late_items(ctx)),
+        no_due_date=sum(1 for i in sample if not i.task.due_date),
+    )
+
+
+def planned_items(ctx: Ctx) -> list[Item]:
+    """First done in the period with a start and a due date; days = actual − planned."""
+    out = []
+    for i in lead_items(ctx):
+        t = i.task
+        if t.start_date and t.due_date:
+            actual = (_local_day(ctx, i.at) - t.start_date).days
+            out.append(Item(t, i.at, i.column_id, days=actual - (t.due_date - t.start_date).days))
+    return out
+
+
+def planned(ctx: Ctx) -> schemas.PlannedOut:
+    items = planned_items(ctx)
+    plan = [float((i.task.due_date - i.task.start_date).days) for i in items]
+    actual = [p + i.days for p, i in zip(plan, items, strict=True)]
+    return schemas.PlannedOut(
+        count=len(items),
+        median_planned_days=percentile(plan, 0.5),
+        median_actual_days=percentile(actual, 0.5),
+        longer=sum(1 for i in items if i.days > 0),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -605,6 +658,8 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         completion=completion(ctx),
         done_by=done_by(ctx),
         lead_trend=lead_trend(ctx),
+        on_time=on_time(ctx),
+        dates=schemas.DatesOut(planned=planned(ctx)),
     )
 
 
@@ -666,6 +721,12 @@ async def _drill_items(
         return done_by_items(ctx, group)
     if kpi == "lead_week":
         return lead_week_items(ctx, week)
+    if kpi == "on_time":
+        return on_time_items(ctx)
+    if kpi == "late":
+        return late_items(ctx)
+    if kpi == "planned":
+        return planned_items(ctx)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -703,6 +764,7 @@ async def tasks_for(
             board_slug=ctx.columns[i.task.column_id].board_slug,
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
+            days=i.days,
         )
         for i in items
     ]

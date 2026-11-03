@@ -755,6 +755,23 @@ class LeadWeek(BaseModel):
     count: int
 
 
+class OnTimeOut(BaseModel):
+    on_time: int  # first done in the period on or before the due date (local date)
+    late: int
+    no_due_date: int
+
+
+class PlannedOut(BaseModel):
+    count: int  # tasks first done in the period with a start and a due date
+    median_planned_days: float | None
+    median_actual_days: float | None
+    longer: int  # took longer than planned
+
+
+class DatesOut(BaseModel):
+    planned: PlannedOut
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -776,6 +793,8 @@ class KpisOut(BaseModel):
     completion: CompletionOut
     done_by: DoneByOut
     lead_trend: list[LeadWeek]
+    on_time: OnTimeOut
+    dates: DatesOut
 
 
 class DrillRow(BaseModel):
@@ -788,6 +807,7 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
+    days: int | None = None  # days late, days overdue, or actual minus planned days
 
 
 # --- Roadmap -----------------------------------------------------------------
