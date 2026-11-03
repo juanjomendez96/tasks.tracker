@@ -232,16 +232,23 @@ tasks it worked on with `link_task_to_session`, and closes the session with `end
 ### Analytics
 
 Each project has an **Analytics** tab. Only project admins see it, and the API refuses everyone else.
-It shows how the project's work flows:
+It has its own tabs:
 
-- Throughput and created vs completed, per week
-- Lead time and cycle time, as median and 85th percentile in days
-- Work in progress per column, with its WIP limit marked
-- Blocked tasks, overdue tasks and the oldest open tasks
-- Claude's share of the work
-- The ideas funnel
+- **Overview**: how the work flows.
+  - Throughput and created vs completed, per week, and the completion rate (done for every task created)
+  - Lead time and cycle time, as median and 85th percentile in days, and the lead time per week
+  - Done tasks by board, tag or priority
+  - Work in progress per column, with its WIP limit marked
+  - Blocked tasks, overdue tasks and the oldest open tasks
+  - Claude's share of the work, and the ideas funnel
+- **Dates**: due dates and milestones.
+  - Finished on time or late (against the current due date)
+  - Due in the next 7 or 14 days, overdue tasks by how late they are, open tasks without a due date
+  - Planned days (start to due) against actual days (start to done)
+  - Each milestone's progress, marked **at risk** when tasks are still open and its target date is within
+    7 days or past
 
-The filters are the period (7, 30 or 90 days), the board and the tag. They live in the URL, so a filtered
+The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.

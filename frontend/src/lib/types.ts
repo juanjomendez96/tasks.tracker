@@ -348,6 +348,26 @@ export interface Kpis {
   created_vs_completed: { weeks: { week: string; created: number; completed: number; net: number }[] };
   claude_share: { weeks: (ClaudeShareTotals & { week: string })[]; totals: ClaudeShareTotals };
   ideas_funnel: { new: number; exploring: number; promoted: number; discarded: number; tasks_from_ideas: number };
+  completion: { rate: number | null; done: number; created: number };
+  done_by: { board: GroupCount[]; tag: GroupCount[]; priority: GroupCount[] };
+  lead_trend: { week: string; median_days: number | null; p85_days: number | null; count: number }[];
+  on_time: { on_time: number; late: number; no_due_date: number };
+  dates: {
+    due_soon_7: number;
+    due_soon_14: number;
+    overdue_age: GroupCount[]; // keys 1-7, 8-30, 31+
+    no_due: number;
+    open_total: number;
+    no_due_share: number | null;
+    planned: { count: number; median_planned_days: number | null; median_actual_days: number | null; longer: number };
+  };
+  milestones: { milestone_id: number; name: string; target_date: string; done: number; total: number; at_risk: boolean }[];
+}
+/** A group of done tasks or overdue tasks; `key` is what the drill-down takes. */
+export interface GroupCount {
+  key: string;
+  label: string;
+  count: number;
 }
 export interface KpiFilters {
   period: number;
@@ -360,6 +380,10 @@ export interface DrillQuery {
   week?: string;
   column?: number;
   actor?: "claude" | "user";
+  group?: string; // done_by: board:<slug>, tag:<name> ("tag:" = no tag), priority:<p>
+  days?: 7 | 14; // due_soon
+  bucket?: string; // overdue_age: 1-7, 8-30, 31+
+  milestone?: number; // milestone
 }
 export interface DrillRow {
   task_id: number;
@@ -369,6 +393,7 @@ export interface DrillRow {
   board_slug: string;
   column_name: string;
   at: string;
+  days: number | null; // days late or overdue, or actual minus planned days
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------
