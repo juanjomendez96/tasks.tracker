@@ -19,7 +19,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
   const [description, setDescription] = useState("");
   const [color, setColor] = useState(SWATCHES[0]);
   const [firstAdmin, setFirstAdmin] = useState(me?.username ?? "");
-  const create = useInvalidating(api.createProject, ["projects", "boards"]);
+  const create = useInvalidating(api.createProject, ["projects", "access-projects", "boards"]);
   const { reset } = create;
 
   useEffect(() => {
@@ -35,11 +35,12 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
   const submit = () => {
     if (!slug) return;
     create.mutate(
-      { name: name.trim(), description: description.trim() || undefined, color, first_admin_username: firstAdmin.trim() },
+      { name: name.trim(), description: description.trim() || undefined, color, first_admin_username: firstAdmin.trim() || undefined },
       {
         onSuccess: (project) => {
           onClose();
-          navigate(`/p/${project.slug}`);
+          // Without a role in it (no admin, or someone else) the project is managed from the Users page.
+          navigate(project.my_role ? `/p/${project.slug}` : "/admin/users");
         },
       },
     );
@@ -80,14 +81,16 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-ink-soft">
-          First project admin
+          <span>
+            First project admin <span className="opacity-70">(optional)</span>
+          </span>
           <input
             value={firstAdmin}
             onChange={(e) => setFirstAdmin(e.target.value)}
-            placeholder="username"
+            placeholder="username, or empty for no admin yet"
             className={field}
           />
-          <span>Runs the project and adds its other members. It can be you.</span>
+          <span>Runs the project and adds its other members. It can be you, or empty: give people access later from the Users page.</span>
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-ink-soft">
@@ -118,7 +121,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!slug || !firstAdmin.trim() || create.isPending}>
+          <Button type="submit" disabled={!slug || create.isPending}>
             {create.isPending ? "Creating…" : "Create project"}
           </Button>
         </div>

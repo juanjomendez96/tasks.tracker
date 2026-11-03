@@ -16,6 +16,8 @@ import type {
   ProjectSettings,
   SavedView,
   SessionDetail,
+  SessionFilters,
+  TaskSession,
   TagInfo,
   Task,
   Activity,
@@ -44,11 +46,13 @@ import type {
   DrillQuery,
   DrillRow,
   Flow,
+  Blockers,
   Canvas,
   Note,
   NoteGroup,
   NoteGroupPatch,
   NotePatch,
+  ProjectAccess,
 } from "./types";
 
 let csrfToken = "";
@@ -100,6 +104,8 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   flow: (project: string, f: KpiFilters, tz: string, review?: number) =>
     request<Flow>(`/projects/${project}/analytics/flow${qs({ ...f, tz, review })}`),
+  blockers: (project: string, f: KpiFilters, tz: string) =>
+    request<Blockers>(`/projects/${project}/analytics/blockers${qs({ ...f, tz })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
 
@@ -169,7 +175,8 @@ export const api = {
 
   // projects & boards
   projects: () => request<Project[]>("/projects"),
-  createProject: (data: { name: string; description?: string; color?: string; first_admin_username: string }) =>
+  accessProjects: () => request<ProjectAccess[]>("/projects/access"),
+  createProject: (data: { name: string; description?: string; color?: string; first_admin_username?: string }) =>
     request<Project>("/projects", send("POST", data)),
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
@@ -291,8 +298,12 @@ export const api = {
     request<Task[]>(`/ideas/${id}/promote`, send("POST", data)),
 
   // sessions
-  sessions: () => request<ClaudeSession[]>("/sessions"),
-  session: (id: number) => request<SessionDetail>(`/sessions/${id}`),
+  sessions: (filters: SessionFilters = {}) => {
+    const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]);
+    return request<ClaudeSession[]>(`/sessions${q.size ? `?${q}` : ""}`);
+  },
+  session: (ref: number | string) => request<SessionDetail>(`/sessions/${encodeURIComponent(String(ref))}`),
+  taskSessions: (taskId: number) => request<TaskSession[]>(`/tasks/${taskId}/sessions`),
 };
 
 export type IdeaStatusFilter = IdeaStatus | "open";

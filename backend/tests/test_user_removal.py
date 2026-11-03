@@ -91,27 +91,27 @@ async def test_only_application_admins_remove(client, make_user, as_user):
 
 
 async def test_sole_project_admin_cannot_be_removed(client, make_user, db):
-    """TEST-TT-012-02 verifies REQ-TT-012-02: 422 naming the projects, nothing changed."""
+    """TEST-TT-012-02 verifies REQ-TT-012-02, superseded by REQ-TT-026-03: the only admin of a
+    project is removed like anyone else, and the project is left with no admin."""
     carol = await make_user("carol.example")
     carol_id = carol.id
     solo = await client.post(
         "/api/projects", json={"name": "Solo Project", "first_admin_username": "carol.example"}
     )
     assert solo.status_code == 201, solo.text
-    shared = await _project(client, "Shared")
-    await _join(client, shared, "carol.example")
     await _disable(client, carol.id)
 
     r = await client.post(f"/api/users/{carol.id}/remove")
-    assert r.status_code == 422
-    assert "Solo Project" in r.json()["detail"] and "Shared" not in r.json()["detail"]
+    assert r.status_code == 200, r.text
     db.expire_all()
     left = (
         await db.scalars(
             select(ProjectMembership.project_id).where(ProjectMembership.user_id == carol_id)
         )
     ).all()
-    assert sorted(left) == sorted([solo.json()["id"], shared["id"]])
+    assert left == []
+    access = {p["name"]: p["admins"] for p in (await client.get("/api/projects/access")).json()}
+    assert access["Solo Project"] == 0
 
 
 async def test_nobody_disables_or_removes_themselves(client, make_user):
@@ -176,11 +176,12 @@ async def test_an_enabled_account_must_be_disabled_first(client, make_user, db):
 
 
 async def test_user_list_shows_projects_and_removed(client, make_user, as_user):
-    """TEST-TT-012-06 verifies REQ-TT-012-06: visible projects with role, and `removed`."""
+    """TEST-TT-012-06 verifies REQ-TT-012-06 as changed by REQ-TT-026-06: every project with
+    its role, also ones the listing admin is not in, and `removed`."""
     alpha = await _project(client, "Alpha")
     await make_user("hal.example")
     await _join(client, alpha, "hal.example", "reviewer")
-    # A project the listing admin cannot see: made by another admin who keeps it to themselves.
+    # A project the listing admin is not in: made by another admin who keeps it to themselves.
     other_admin = await as_user(await make_user("other.admin", "admin"))
     hidden = (
         await other_admin.post(
@@ -198,7 +199,8 @@ async def test_user_list_shows_projects_and_removed(client, make_user, as_user):
 
     rows = {u["username"]: u for u in (await client.get("/api/users")).json()}
     assert rows["hal.example"]["projects"] == [
-        {"project_id": alpha["id"], "name": "Alpha", "role": "reviewer"}
+        {"project_id": alpha["id"], "name": "Alpha", "role": "reviewer"},
+        {"project_id": hidden["id"], "name": "Hidden", "role": "editor"},
     ]
     assert rows["hal.example"]["removed"] is False
     assert rows["idle.example"]["removed"] is True

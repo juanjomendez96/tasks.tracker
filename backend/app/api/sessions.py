@@ -1,3 +1,6 @@
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,9 +16,28 @@ DB = Depends(get_session)
 
 @router.get("", response_model=list[schemas.SessionOut])
 async def list_sessions(
-    project: int | None = None, limit: int = 50, db: AsyncSession = DB, who: Principal = WHO
+    project: int | None = None,
+    limit: int = 50,
+    branch: str | None = None,
+    status: Literal["open", "ended", "not_closed"] | None = None,
+    since: date | None = None,  # first day, inclusive
+    until: date | None = None,  # last day, inclusive
+    db: AsyncSession = DB,
+    who: Principal = WHO,
 ):
-    return await svc.list_sessions(db, who, project, limit)
+    def day(d: date) -> datetime:
+        return datetime.combine(d, time.min, tzinfo=UTC)
+
+    return await svc.list_sessions(
+        db,
+        who,
+        project,
+        limit,
+        branch=branch,
+        status=status,
+        since=day(since) if since else None,
+        until=day(until) + timedelta(days=1) if until else None,
+    )
 
 
 @router.post("", response_model=schemas.SessionOut, status_code=201)
@@ -47,3 +69,9 @@ async def link_task(
     ref: str, data: schemas.SessionLink, db: AsyncSession = DB, who: Principal = WHO
 ):
     return await svc.link_task(db, who, ref, data)
+
+
+@router.post("/{ref}/activity", response_model=schemas.SessionOut)
+async def touch_session(ref: str, db: AsyncSession = DB, who: Principal = WHO):
+    """The Claude Code Stop hook: the session is still in use."""
+    return await svc.touch(db, who, ref)

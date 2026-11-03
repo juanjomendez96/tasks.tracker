@@ -7,6 +7,14 @@ export interface ProjectSettings {
   priority_colors: Partial<Record<Priority, string>>;
 }
 
+/** A project as the Users page manages its access (TT-026): every project, for application admins. */
+export interface ProjectAccess {
+  id: number;
+  name: string;
+  slug: string;
+  admins: number; // project admins; 0: only application admins manage it
+}
+
 export interface Project {
   id: number;
   slug: string;
@@ -241,6 +249,28 @@ export interface ClaudeSession {
   model: string | null;
   started_at: string;
   ended_at: string | null;
+  user_id: number | null; // the person whose session it is
+  web_session_id: string | null;
+  transcript_path: string | null; // the path only
+  git_commit: string | null;
+  claude_code_version: string | null;
+  start_source: string | null;
+  end_reason: string | null;
+  last_active_at: string | null;
+  status: SessionStatus;
+}
+
+export type SessionStatus = "open" | "ended" | "not_closed";
+export type SessionFilters = { project?: string; branch?: string; status?: string; since?: string; until?: string };
+
+/** A session that touched a task (the task dialog's list). */
+export interface TaskSession {
+  id: number;
+  external_session_id: string;
+  title: string;
+  relation: "created" | "worked_on" | "completed";
+  status: SessionStatus;
+  started_at: string;
 }
 
 export interface SessionDetail extends ClaudeSession {
@@ -417,6 +447,7 @@ export interface DrillRow {
   days: number | null; // days late or overdue, actual minus planned, or days in a column
   from_column?: string | null; // sent_back: the column it left
   to_column?: string | null; // sent_back: the column it went to
+  blocked_days?: number | null; // TT-019: days blocked, or the longest current block
 }
 
 // --- Flow tab (TT-018) ----------------------------------------------------------
@@ -451,6 +482,25 @@ export interface Flow {
   };
   age: GroupCount[];
   open_total: number;
+}
+/** The Blockers tab (TT-019). */
+export interface TopBlocker {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  blocks: number;
+  longest_days: number;
+}
+export interface Blockers {
+  sample: number;
+  blocked_count: number;
+  median_blocked_days: number | null;
+  share_blocked: number | null;
+  weeks: { week: string; count: number }[];
+  top: TopBlocker[];
+  top_total: number;
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------

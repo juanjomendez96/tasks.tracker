@@ -27,3 +27,11 @@ export const useDrill = (project: string, filters: KpiFilters, query: DrillQuery
     queryFn: () => api.kpiTasks(project, filters, browserTimeZone(), query as DrillQuery),
     enabled: query !== null,
   });
+
+/** The Blockers tab's numbers (TT-019): asked for only when the tab is open. */
+export const useBlockers = (project: string, filters: KpiFilters) =>
+  useQuery({
+    queryKey: ["analytics", project, "blockers", filters],
+    queryFn: () => api.blockers(project, filters, browserTimeZone()),
+    placeholderData: keepPreviousData,
+  });

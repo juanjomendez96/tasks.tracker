@@ -50,6 +50,15 @@ class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
 
 
+class ProjectAccessOut(BaseModel):
+    """A project as the Users page manages its access (TT-026): application admins only."""
+
+    id: int
+    name: str
+    slug: str
+    admins: int  # project admins; 0 means nobody but application admins manage it
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str | None = None
@@ -57,7 +66,7 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
-    # Required when an application admin creates a project; becomes its first project admin.
+    # Optional (TT-026): becomes its first project admin; without one the project has no members.
     first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
@@ -435,12 +444,19 @@ class IdeaPromote(BaseModel):
 
 # --- Claude sessions ---------------------------------------------------------
 class SessionStart(BaseModel):
-    external_session_id: str
+    external_session_id: str = Field(min_length=1, max_length=100)  # Claude Code's session id
     project_id: int | None = None
     title: str = ""
-    cwd: str | None = None
-    git_branch: str | None = None
-    model: str | None = None
+    cwd: str | None = Field(default=None, max_length=500)
+    git_branch: str | None = Field(default=None, max_length=200)
+    model: str | None = Field(default=None, max_length=100)
+    web_session_id: str | None = Field(default=None, max_length=100)  # claude.ai session, if any
+    transcript_path: str | None = Field(
+        default=None, max_length=1000
+    )  # the path, never the content
+    git_commit: str | None = Field(default=None, max_length=64)
+    claude_code_version: str | None = Field(default=None, max_length=50)
+    start_source: str | None = Field(default=None, max_length=20)  # startup, resume, clear, ...
 
 
 class SessionNote(BaseModel):
@@ -449,6 +465,7 @@ class SessionNote(BaseModel):
 
 class SessionEnd(BaseModel):
     summary: str = ""
+    reason: str | None = Field(default=None, max_length=40)  # Claude Code's end reason
 
 
 class SessionLink(BaseModel):
@@ -468,6 +485,26 @@ class SessionOut(ORM):
     model: str | None
     started_at: datetime
     ended_at: datetime | None
+    user_id: int | None
+    web_session_id: str | None
+    transcript_path: str | None
+    git_commit: str | None
+    claude_code_version: str | None
+    start_source: str | None
+    end_reason: str | None
+    last_active_at: datetime | None
+    status: Literal["open", "ended", "not_closed"]  # set by services.sessions.annotate
+
+
+class TaskSessionOut(BaseModel):
+    """A session that touched a task, as the task dialog lists it."""
+
+    id: int
+    external_session_id: str
+    title: str
+    relation: SessionRelation
+    status: Literal["open", "ended", "not_closed"]
+    started_at: datetime
 
 
 class SessionDetail(SessionOut):
@@ -551,7 +588,7 @@ class UserOut(BaseModel):
     mfa_enrolled: bool
     created_at: datetime
     removed: bool  # disabled and a member of no project (TT-012: disable, then remove)
-    projects: list[UserProject]  # only projects the caller can see
+    projects: list[UserProject]  # every project the person is in (TT-026)
 
 
 # --- Members ------------------------------------------------------------------------------
@@ -856,6 +893,7 @@ class DrillRow(BaseModel):
     days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
     from_column: str | None = None  # sent back: the column it left (TT-018)
     to_column: str | None = None  # sent back: the column it went to
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
 
 
 # --- Flow (TT-018) -------------------------------------------------------------
@@ -929,6 +967,30 @@ class FlowOut(BaseModel):
     cycle_scatter: ScatterOut
     age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
     open_total: int
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------

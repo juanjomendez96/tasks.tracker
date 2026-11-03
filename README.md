@@ -87,8 +87,25 @@ claude mcp add --transport http tasks-tracker http://localhost:8000/mcp \
 
 Revoke a token on the same page when you stop using it. A revoked token stops working at once.
 
-Then ask Claude things like "show me the board for inbox", "start a session for this work and create a
-task for the bug we just found", or run the `plan_next_steps` prompt.
+3. Restart Claude Code from that shell, then check the connection:
+
+   ```sh
+   make doctor
+   ```
+
+   It says whether the token is set and accepted, whether the API answers, and whether the session hooks
+   are configured, and how to fix each one. It never prints the token.
+
+**Sessions are recorded automatically.** The repository's `.claude/settings.json` runs
+`scripts/claude_session_hook.py` when a Claude Code session starts, stops and ends. With the same token it
+records the session under Claude Code's own session id (the one `claude --resume` takes), with the folder,
+git branch and commit, model and transcript path (never the transcript's content). The project comes from
+[`.tasks-tracker.json`](.tasks-tracker.json). Claude is told the id, so its notes and summary land on the
+right session. The hook never slows Claude down or stops it: it gives up after 2 seconds and writes why to
+`~/.claude/tasks-tracker-hook.log` (without the token).
+
+Then ask Claude things like "show me the board for inbox", "create a task for the bug we just found",
+or run the `plan_next_steps` prompt.
 
 The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp-tools.md). In short:
 
@@ -134,15 +151,21 @@ role replaces the project role on that board only. Boards have no admin role; pr
 
 Rules that follow from these:
 
-- Only application admins create projects. The person who creates one names the project's first admin.
-- An application admin sees only the projects it is a member of.
+- Only application admins create projects. The first project admin is optional: it is filled in with
+  you, and an empty field creates a project with no members yet.
+- An application admin sees the content only of the projects it is a member of, but manages who has
+  access to every project from the **Users** page. Giving itself a role there opens the
+  project, and the grant is a security event like any other.
 - A project you cannot see does not exist for you: the app answers "not found".
 - A disabled account cannot sign in, and its sessions end at once. Enabling it gives everything back.
 - Removing someone from the application is a second step, after disabling: **Remove** (in the person's
   panel on the Users page) takes them out of every project and board. The account itself stays, so tasks,
   comments and history keep the name; enabling it later gives no project back.
-- Nobody can disable or remove their own account, and a project's only admin cannot be removed or
-  demoted until someone else is made admin there. The screens grey these actions out and say why.
+- Nobody can disable or remove their own account, and the last enabled application admin stays. The
+  screens grey these actions out and say why.
+- A project may have no project admin: its last admin can be demoted or removed, or leave, after a
+  confirmation that says so. The Users page's **Access** view marks such a project **No admin**, and
+  application admins give it one there.
 
 The **Users** page lists everyone with their role, status and projects. Search by name, and turn on **Show
 removed** to see removed accounts. Click a person to open their panel: application role, password and
@@ -226,8 +249,17 @@ URL.
 
 ### Claude sessions
 
-Claude registers its sessions with `start_session`, logs progress with `log_session_note`, links the
-tasks it worked on with `link_task_to_session`, and closes the session with `end_session`.
+Every Claude Code session in this repository is recorded by the session hook (see Connect Claude
+Code). Claude adds notes with `log_session_note` and a summary with `end_session`. Tasks Claude creates,
+changes, moves, comments on or adds a pull request to are linked to its session automatically (created,
+worked on, completed when moved to a done column); `link_task_to_session` links one by hand.
+
+The **Claude sessions** page lists them with filters for project, branch, status and dates (kept in the
+URL). A session shows its id and the `claude --resume <id>` command, each with a copy button, its status
+(**open**, **ended**, or **not closed** when it has had no activity for 12 hours), start, end or last
+activity, duration, branch and commit, model, the tasks it touched, notes and summary. A task's dialog
+lists the sessions that touched it. A session belongs to the person whose token recorded it: only they
+can change it, and a session without a project is visible to them and to application admins only.
 
 ### Analytics
 
@@ -263,11 +295,24 @@ It has its own tabs:
   - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
   - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
   - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
+- **Blockers**: how long work waits on other tasks.
+  - Time blocked: the median days the tasks finished in the period spent blocked, and how many were ever
+    blocked. A task is blocked while another task blocks it and that task is still open.
+  - Blocked tasks at the end of each week
+  - Top blockers: the open tasks that block the most open tasks now, and the longest block they cause; a
+    row opens the blocker. A blocker counts wherever it sits, even outside the board or tag filter.
 
 The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.
+
+**Export** (top right) downloads any list behind a number as a CSV file, with the filters you chose in
+the file name; an open list also has its own **Download CSV** link. The file holds exactly the rows the
+list shows, opens in any spreadsheet (UTF-8, ISO dates), and text that a spreadsheet could run as a
+formula is written with a leading `'`. Each download is recorded in the security events. **Print / Save
+as PDF** opens your browser's print dialog: the printed page shows the project, the filters and the date,
+without the sidebar and the controls.
 
 ### Roadmap
 
