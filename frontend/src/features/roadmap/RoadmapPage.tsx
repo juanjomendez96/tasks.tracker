@@ -42,6 +42,8 @@ const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
   conflict: false,
   parent_id: null,
   milestone_id: null,
+  status_color: null,
+  status_rank: 0,
 });
 
 /** /p/:slug/roadmap, for project admins. Zoom, board, tag and window live in the URL. */
