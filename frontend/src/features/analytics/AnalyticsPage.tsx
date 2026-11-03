@@ -7,6 +7,7 @@ import { DrillDown } from "./DrillDown";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 import { useState } from "react";
+import { useSetSearchParam } from "@/lib/searchParams";
 
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
@@ -17,7 +18,8 @@ const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-
 /** /p/:slug/analytics, for project admins. All state is in the URL: period, board and tag. */
 export function AnalyticsPage() {
   const { slug = "" } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const setParam = useSetSearchParam();
   const { data: projects } = useProjects();
   const project = projects?.find((p) => p.slug === slug);
   const { data: allBoards = [] } = useAllBoards();
@@ -35,10 +37,7 @@ export function AnalyticsPage() {
   if (!allowed) return <p className="p-8 text-ink-soft">Analytics is for project admins.</p>;
 
   const set = (name: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
-    setParams(next, { replace: true });
+    setParam(name, value);
     setPick(null);
   };
 

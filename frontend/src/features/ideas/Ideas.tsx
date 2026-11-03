@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { IdeaDialog } from "./IdeaDialog";
 import { NewIdeaDialog } from "./NewIdeaDialog";
 import { PromoteDialog } from "./PromoteDialog";
+import { useSetSearchParam } from "@/lib/searchParams";
 
 const TABS = [
   { id: "open", label: "Open" },
@@ -42,7 +43,8 @@ const isQuickWin = (i: Idea) => i.impact !== null && i.effort !== null && i.impa
 /** Ideas of one project (/p/:slug/ideas) or of all projects (/ideas). */
 export function Ideas() {
   const { slug } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const setParam = useSetSearchParam();
   const { data: projects = [] } = useProjects();
   const scoped = projects.find((p) => p.slug === slug);
   const [pickedProject, setPickedProject] = useState<number | undefined>();
@@ -67,12 +69,6 @@ export function Ideas() {
   // ?idea=ID (from a task's “From an idea” link) opens that idea once.
   const fromLink = wanted ? all.find((i) => i.id === wanted) : undefined;
   const shown = editing ?? fromLink ?? null;
-  const setParam = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  };
   const closeEditor = () => {
     setEditing(null);
     if (wanted) setParam("idea", "");
