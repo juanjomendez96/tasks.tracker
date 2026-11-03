@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.16](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.15...v0.0.16) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- keep quick URL filter changes on Roadmap, Analytics and Ideas (TT-015) ([`0ffcd6a`](https://github.com/juanjomendez96/tasks.tracker/commit/0ffcd6a1022bd4ceef861da87ff69a4394588982)) ([#16](https://github.com/juanjomendez96/tasks.tracker/pull/16)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.15](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.14...v0.0.15) - 2026-11-03
 
 1 commit: 1 fix.
