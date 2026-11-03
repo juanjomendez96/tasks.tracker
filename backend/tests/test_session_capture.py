@@ -1,0 +1,114 @@
+"""TT-025: Claude Code sessions captured by hooks, with the real session id, owner and status."""
+
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from app.models import ClaudeSession
+
+SID = "00893aaf-19fa-41d2-8238-13269b9b3ca0"  # the shape of a Claude Code session id
+
+
+async def _project(client, name="Alpha"):
+    r = await client.post(
+        "/api/projects", json={"name": name, "first_admin_username": client.username}
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _start(**extra):
+    return {
+        "external_session_id": SID,
+        "cwd": "/repo",
+        "transcript_path": f"/home/me/.claude/projects/repo/{SID}.jsonl",
+        "git_branch": "main",
+        "git_commit": "abc1234",
+        "model": "claude-opus-5-5",
+        "claude_code_version": "3.1.0",
+        "start_source": "startup",
+        **extra,
+    }
+
+
+async def test_start_stores_the_hook_fields_and_the_owner(client, db):
+    """TEST-TT-025-02 verifies REQ-TT-025-02 (fields) and TEST-TT-025-06 verifies REQ-TT-025-06 (owner)."""
+    r = await client.post("/api/sessions", json=_start(web_session_id="session_01Kz"))
+    assert r.status_code == 201, r.text
+    body = r.json()
+    for key in (
+        "transcript_path",
+        "git_commit",
+        "claude_code_version",
+        "start_source",
+        "web_session_id",
+    ):
+        assert body[key] == _start(web_session_id="session_01Kz")[key]
+    assert body["status"] == "open" and body["end_reason"] is None
+    row = await db.scalar(select(ClaudeSession).where(ClaudeSession.external_session_id == SID))
+    assert row.user_id == client.user.id
+
+
+async def test_start_twice_is_one_record_and_a_resume_reopens_it(client):
+    """TEST-TT-025-02 verifies REQ-TT-025-02."""
+    first = (await client.post("/api/sessions", json=_start())).json()
+    await client.post(f"/api/sessions/{SID}/notes", json={"text": "kept"})
+    await client.post(
+        f"/api/sessions/{SID}/end", json={"summary": "half way", "reason": "prompt_input_exit"}
+    )
+    again = (
+        await client.post("/api/sessions", json=_start(start_source="resume", git_commit="def5678"))
+    ).json()
+    assert again["id"] == first["id"]
+    assert again["ended_at"] is None and again["end_reason"] is None
+    assert again["start_source"] == "resume" and again["git_commit"] == "def5678"
+    assert again["summary"] == "half way" and len(again["notes"]) == 1
+
+
+async def test_end_records_the_reason_and_keeps_the_first_end(client):
+    """TEST-TT-025-03 verifies REQ-TT-025-03."""
+    await client.post("/api/sessions", json=_start())
+    one = (
+        await client.post(
+            f"/api/sessions/{SID}/end", json={"summary": "all done", "reason": "other"}
+        )
+    ).json()
+    two = (await client.post(f"/api/sessions/{SID}/end", json={"reason": "logout"})).json()
+    assert one["end_reason"] == "other" and two["end_reason"] == "other"
+    assert one["ended_at"] == two["ended_at"] and two["summary"] == "all done"
+    assert two["status"] == "ended"
+
+
+async def test_activity_moves_last_active_forward_only(client, frozen_clock):
+    """TEST-TT-025-04 verifies REQ-TT-025-04."""
+    await client.post("/api/sessions", json=_start())
+    frozen_clock.advance(minutes=5)
+    a = (await client.post(f"/api/sessions/{SID}/activity")).json()["last_active_at"]
+    frozen_clock.advance(minutes=-30)  # a late or out-of-order report
+    b = (await client.post(f"/api/sessions/{SID}/activity")).json()["last_active_at"]
+    assert a == b
+
+
+async def test_status_turns_not_closed_after_12_hours_without_activity(client, db):
+    """TEST-TT-025-05 verifies REQ-TT-025-05 (11 h 59 min open, 12 h 01 min not closed)."""
+    from app.services import clock
+
+    await client.post("/api/sessions", json=_start())
+
+    async def last_active(ago: timedelta):
+        row = await db.scalar(select(ClaudeSession).where(ClaudeSession.external_session_id == SID))
+        row.last_active_at = row.started_at = clock.now() - ago
+        await db.commit()
+
+    await last_active(timedelta(hours=11, minutes=59))
+    assert (await client.get(f"/api/sessions/{SID}")).json()["status"] == "open"
+    assert [
+        s["external_session_id"]
+        for s in (await client.get("/api/sessions", params={"status": "open"})).json()
+    ] == [SID]
+    await last_active(timedelta(hours=12, minutes=1))
+    assert (await client.get(f"/api/sessions/{SID}")).json()["status"] == "not_closed"
+    assert (await client.get("/api/sessions", params={"status": "open"})).json() == []
+    assert len((await client.get("/api/sessions", params={"status": "not_closed"})).json()) == 1
+    await client.post(f"/api/sessions/{SID}/activity")
+    assert (await client.get(f"/api/sessions/{SID}")).json()["status"] == "open"

@@ -1,15 +1,32 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ClaudeSession, SessionTask, Task
-from app.services import events, permissions, projects, tasks
+from app.services import clock, events, permissions, projects, tasks
 from app.services.common import apply_changes
 from app.services.errors import NotFound
 from app.services.principal import Principal
+
+# An open session with no activity for this long is shown as "not closed" (TT-025, D7).
+NOT_CLOSED_AFTER = timedelta(hours=12)
+
+
+def status_of(row: ClaudeSession, now: datetime | None = None) -> str:
+    if row.ended_at is not None:
+        return "ended"
+    last = row.last_active_at or row.started_at
+    return "not_closed" if (now or clock.now()) - last > NOT_CLOSED_AFTER else "open"
+
+
+def annotate(*rows: ClaudeSession) -> None:
+    """Set the transient `status` that SessionOut reads."""
+    now = clock.now()
+    for row in rows:
+        row.status = status_of(row, now)
 
 
 async def get_session_row(db: AsyncSession, principal: Principal, ref: int | str) -> ClaudeSession:
@@ -29,9 +46,33 @@ async def get_session_row(db: AsyncSession, principal: Principal, ref: int | str
 
 
 async def list_sessions(
-    db: AsyncSession, principal: Principal, project_id: int | None = None, limit: int = 50
+    db: AsyncSession,
+    principal: Principal,
+    project_id: int | None = None,
+    limit: int = 50,
+    *,
+    branch: str | None = None,
+    status: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
 ) -> list[ClaudeSession]:
     stmt = select(ClaudeSession).order_by(ClaudeSession.started_at.desc()).limit(limit)
+    if branch:
+        stmt = stmt.where(ClaudeSession.git_branch == branch)
+    if since is not None:
+        stmt = stmt.where(ClaudeSession.started_at >= since)
+    if until is not None:
+        stmt = stmt.where(ClaudeSession.started_at < until)
+    if status:
+        last = func.coalesce(ClaudeSession.last_active_at, ClaudeSession.started_at)
+        cutoff = clock.now() - NOT_CLOSED_AFTER
+        stmt = stmt.where(
+            {
+                "ended": ClaudeSession.ended_at.is_not(None),
+                "open": ClaudeSession.ended_at.is_(None) & (last >= cutoff),
+                "not_closed": ClaudeSession.ended_at.is_(None) & (last < cutoff),
+            }[status]
+        )
     if project_id is not None:
         await projects.get_project(db, principal, project_id)
         stmt = stmt.where(ClaudeSession.project_id == project_id)
@@ -40,31 +81,40 @@ async def list_sessions(
             ClaudeSession.project_id.is_(None)
             | permissions.visible_clause(principal, ClaudeSession.project_id)
         )
-    return list((await db.scalars(stmt)).all())
+    rows = list((await db.scalars(stmt)).all())
+    annotate(*rows)
+    return rows
 
 
 async def start_session(
     db: AsyncSession, principal: Principal, data: schemas.SessionStart
 ) -> ClaudeSession:
-    """Idempotent on external_session_id: a resumed session reuses its row."""
+    """Idempotent on external_session_id: a resumed session reuses its row and is open again."""
     permissions.require_not_auditor(principal)
     if data.project_id is not None:
         await projects.get_project(db, principal, data.project_id, "write")
     existing = await db.scalar(
         select(ClaudeSession).where(ClaudeSession.external_session_id == data.external_session_id)
     )
+    now = clock.now()
     if existing:
         changes = data.model_dump(exclude_unset=True, exclude={"external_session_id"})
         apply_changes(existing, {k: v for k, v in changes.items() if v is not None})
         existing.ended_at = None
+        existing.end_reason = None
+        existing.user_id = existing.user_id or principal.user_id
+        existing.last_active_at = max(existing.last_active_at or now, now)
         row = existing
     else:
-        row = ClaudeSession(**data.model_dump())
+        row = ClaudeSession(
+            **data.model_dump(), user_id=principal.user_id, started_at=now, last_active_at=now
+        )
         db.add(row)
     await db.flush()
     events.record(db, "session", row.id, "started", principal)
     await db.commit()
     events.publish("session.updated", {"id": row.id}, row.project_id)
+    annotate(row)
     return row
 
 
@@ -77,6 +127,7 @@ async def add_note(
     events.record(db, "session", row.id, "note", principal)
     await db.commit()
     events.publish("session.updated", {"id": row.id}, row.project_id)
+    annotate(row)
     return row
 
 
@@ -86,10 +137,25 @@ async def end_session(
     permissions.require_not_auditor(principal)
     row = await get_session_row(db, principal, ref)
     row.summary = data.summary or row.summary
-    row.ended_at = datetime.now(UTC)
+    if row.ended_at is None:  # ending twice keeps the first end
+        row.ended_at = clock.now()
+        row.end_reason = data.reason
     events.record(db, "session", row.id, "ended", principal)
     await db.commit()
     events.publish("session.updated", {"id": row.id}, row.project_id)
+    annotate(row)
+    return row
+
+
+async def touch(db: AsyncSession, principal: Principal, ref: int | str) -> ClaudeSession:
+    """The hook's Stop event: the session is still in use. Never moves backwards."""
+    permissions.require_not_auditor(principal)
+    row = await get_session_row(db, principal, ref)
+    now = clock.now()
+    if row.last_active_at is None or now > row.last_active_at:
+        row.last_active_at = now
+        await db.commit()
+    annotate(row)
     return row
 
 
@@ -107,11 +173,13 @@ async def link_task(
     events.record(db, "session", row.id, "linked", principal, {"task_id": data.task_id})
     await db.commit()
     events.publish("session.updated", {"id": row.id}, row.project_id)
+    annotate(row)
     return row
 
 
 async def detail(db: AsyncSession, principal: Principal, ref: int | str) -> schemas.SessionDetail:
     row = await get_session_row(db, principal, ref)
+    annotate(row)
     linked = await db.execute(
         select(SessionTask.task_id, Task.title, SessionTask.relation)
         .join(Task, Task.id == SessionTask.task_id)

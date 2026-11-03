@@ -786,8 +786,14 @@ async def start_session(
     cwd: str | None = None,
     git_branch: str | None = None,
     model: str | None = None,
+    web_session_id: str | None = None,
 ) -> dict:
-    """Register (or resume) the current Claude session. Idempotent on `external_session_id`."""
+    """Register (or resume) the current Claude session. Idempotent on `external_session_id`.
+
+    Use the Claude Code session id the SessionStart hook gave you (a UUID), not a claude.ai id;
+    the hook usually registers the session already, so this mostly adds a title. `web_session_id`
+    is the optional claude.ai session id.
+    """
     principal = _principal()
     async with SessionLocal() as db:
         project_id = await _project_id(db, principal, project)
@@ -801,6 +807,7 @@ async def start_session(
                 cwd=cwd,
                 git_branch=git_branch,
                 model=model,
+                web_session_id=web_session_id,
             ),
         )
         return _dump(schemas.SessionOut, row)
