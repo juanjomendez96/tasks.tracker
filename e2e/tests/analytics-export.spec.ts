@@ -1,0 +1,88 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { type Seed, evidence, seedProject } from "../helpers";
+
+// TT-022: analytics lists download as CSV, and a tab prints as a readable page (Save as PDF).
+
+let seed: Seed;
+
+test.beforeAll(async () => {
+  seed = await seedProject("analytics-export");
+  for (const title of ["Ship login", "Ship export"]) {
+    const id = await seed.task(title, "Backlog", { tags: ["web"] });
+    await seed.api.post(`/api/tasks/${id}/move`, { data: { column_id: seed.columns["Done"] } });
+  }
+  await seed.task("=HYPERLINK(\"http://x\")", "In Progress");
+  await seed.task("Write, the \"docs\"", "Backlog", { tags: ["docs"] });
+});
+
+test.afterAll(async () => {
+  await seed.cleanup();
+});
+
+const csvRows = (path: string) => {
+  const text = readFileSync(path, "utf8");
+  expect(text.charCodeAt(0)).toBe(0xfeff);
+  return text.slice(1).split("\r\n").filter(Boolean);
+};
+
+test("the Export menu downloads each list as CSV, matching the numbers on the page", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06.
+  await page.goto(`/p/${seed.project.slug}/analytics`);
+  const wip = Number(await page.getByRole("button", { name: /^Work in progress/ }).locator("strong").textContent());
+  const summary = page.locator("summary", { hasText: "Export" });
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Export" });
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Open tasks/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Print / Save as PDF" })).toBeVisible();
+  await evidence(page, "analytics-export-menu");
+
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    menu.getByRole("menuitem", { name: /Download CSV: Open tasks/ }).click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/-analytics-wip-30d-\d{4}-\d{2}-\d{2}\.csv$/);
+  const rows = csvRows((await file.path())!);
+  expect(rows[0]).toBe("key,title,board,column,priority,tags,due_date,when,days");
+  expect(rows.length - 1).toBe(wip);
+  expect(rows.some((r) => r.includes(`"'=HYPERLINK(""http://x"")"`))).toBe(true); // never a formula
+
+  // The list that is open below the tiles has its own download, with the same rows.
+  await expect(menu).toBeHidden(); // picking an entry closes the menu
+  await page.getByRole("button", { name: /^Throughput/ }).click();
+  const list = page.getByRole("region", { name: "Tasks behind this number" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  const [done] = await Promise.all([page.waitForEvent("download"), list.getByRole("link", { name: "Download CSV" }).click()]);
+  expect(csvRows((await done.path())!).length - 1).toBe(2);
+
+  // The print entry opens the browser's print dialog.
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void ((window as unknown as { printed: number }).printed += 1);
+  });
+  await summary.click();
+  await menu.getByRole("menuitem", { name: "Print / Save as PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+});
+
+test("a printed tab shows what it is and hides the app around it", async ({ page }) => {
+  // TEST-TT-022-07 verifies REQ-TT-022-07.
+  await page.goto(`/p/${seed.project.slug}/analytics?period=90&tag=web`);
+  await expect(page.getByRole("button", { name: /^Throughput/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Throughput per week" })).toHaveAttribute("data-ready", "true");
+  await page.emulateMedia({ media: "print" });
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint"))); // what the print dialog fires
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "Period" })).toBeHidden();
+  await expect(page.locator("summary", { hasText: "Export" })).toBeHidden();
+  const header = page.getByTestId("print-header");
+  await expect(header).toBeVisible();
+  await expect(header).toContainText(seed.project.name);
+  await expect(header).toContainText("Analytics");
+  await expect(header).toContainText("last 90 days");
+  await expect(header).toContainText("tag web");
+  await expect(header).toContainText(new Date().getFullYear().toString());
+  await expect(page.getByRole("img", { name: "Throughput per week" })).toHaveAttribute("data-animation", "off");
+  await evidence(page, "analytics-print");
+});

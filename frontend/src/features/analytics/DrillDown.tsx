@@ -6,6 +6,7 @@ import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
 import { useBoardView } from "@/lib/queries";
 import type { DrillQuery, DrillRow, KpiFilters, TaskRef } from "@/lib/types";
+import { exportUrl } from "./ExportMenu";
 import { useDrill } from "./useAnalytics";
 
 const when = (iso: string) =>
@@ -47,7 +48,12 @@ export function DrillDown({
     <section aria-label="Tasks behind this number" className="animate-fade-in rounded-card border border-line bg-surface p-4">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="flex-1 text-base font-semibold">{pick.label}</h3>
-        <Button variant="ghost" size="icon" aria-label="Close the list" onClick={onClose}>
+        {query && (
+          <a href={exportUrl(project, filters, query)} download className="text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline print:hidden">
+            Download CSV
+          </a>
+        )}
+        <Button variant="ghost" size="icon" aria-label="Close the list" onClick={onClose} className="print:hidden">
           <X size={15} />
         </Button>
       </div>

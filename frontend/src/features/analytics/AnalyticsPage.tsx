@@ -4,6 +4,8 @@ import { useAllBoards, useProjects, useTags } from "@/lib/queries";
 import type { DrillQuery, KpiFilters } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DrillDown } from "./DrillDown";
+import { ExportMenu, OVERVIEW_EXPORTS } from "./ExportMenu";
+import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 import { useState } from "react";
@@ -43,7 +45,8 @@ export function AnalyticsPage() {
 
   return (
     <div className="relative h-full overflow-y-auto px-6 pb-10">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <PrintHeader project={project.name} tab="Analytics" filters={filters} boardName={boards.find((b) => b.slug === filters.board)?.name} />
+      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <h2 className="mr-auto text-xl font-bold">Analytics</h2>
         <div role="group" aria-label="Period" className="flex rounded-chip border border-line bg-surface p-0.5">
           {PERIODS.map((p) => (
@@ -79,6 +82,7 @@ export function AnalyticsPage() {
             ))}
           </select>
         </label>
+        <ExportMenu project={slug} filters={filters} items={OVERVIEW_EXPORTS} />
       </div>
 
       {error && <p className="text-prio-urgent">Couldn't load the numbers: {String(error.message)}</p>}
