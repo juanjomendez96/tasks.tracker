@@ -369,7 +369,7 @@ shows the planned work on a timeline:
   created, when it has none) to its due date. Done tasks are faded.
 - **Today line**: a vertical line at today's date. An overdue task has a warning segment from its due
   date to that line.
-- **Zoom**: week, month or quarter, and a window of 1 to 24 months.
+- **Zoom**: day, week, month or quarter, and a window of 1 to 24 months. Days labels every day, so milestones a day apart stand apart.
 - **Milestones**: a marker at each target date, with the done and total count of its tasks. A milestone
   is late when its date has passed and tasks in it are still open. Select a milestone to highlight its
   tasks.
