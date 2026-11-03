@@ -25,6 +25,7 @@ DRILL_KPIS = (
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
     "reviewed", "sent_back", "age", "blocked_time", "blocked_week", "top_blockers",
+    "forecast_remaining", "forecast_history",
 )  # fmt: skip
 TOP_BLOCKERS_SHOWN = 20
 AT_RISK_DAYS = 7
@@ -1243,6 +1244,7 @@ async def _drill_items(
     bucket: str | None = None,
     milestone: int | None = None,
     review: int | None = None,
+    target: str | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -1316,6 +1318,10 @@ async def _drill_items(
         return blocked_week_items(ctx, await _blocking(db, ctx), week)
     if kpi == "top_blockers":
         return top_blocker_items(ctx, await _blocking(db, ctx))
+    if kpi in ("forecast_remaining", "forecast_history"):
+        from app.services import forecast  # imports this module
+
+        return await forecast.drill(db, ctx, kpi, target)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -1337,6 +1343,7 @@ async def drill(
     bucket: str | None = None,
     milestone: int | None = None,
     review: int | None = None,
+    target: str | None = None,
 ) -> tuple[Ctx, list[Item]]:
     """The items behind one number: what the drill-down and the CSV export both list."""
     filters = _filters(period, board, tag, tz)
@@ -1348,7 +1355,7 @@ async def drill(
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
     items = await _drill_items(
-        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review
+        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review, target
     )
     return ctx, items
 
