@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.13](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.12...v0.0.13) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- remove users from the application and projects; redesign user and access management (TT-012) ([`d8efba3`](https://github.com/juanjomendez96/tasks.tracker/commit/d8efba3a6be3d538bea5459c2c63ea3a33a8ea68)) ([#13](https://github.com/juanjomendez96/tasks.tracker/pull/13)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.12](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.11...v0.0.12) - 2026-11-03
 
 1 commit: 1 fix.
