@@ -5,10 +5,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ClaudeSession, SessionTask, Task
+from app.models import AppRole, ClaudeSession, SessionTask, Task
 from app.services import clock, events, permissions, projects, tasks
 from app.services.common import apply_changes
-from app.services.errors import NotFound
+from app.services.errors import Forbidden, NotFound
 from app.services.principal import Principal
 
 # An open session with no activity for this long is shown as "not closed" (TT-025, D7).
@@ -42,7 +42,17 @@ async def get_session_row(db: AsyncSession, principal: Principal, ref: int | str
         raise NotFound(missing)
     if row.project_id is not None:
         await permissions.authorize(db, principal, row.project_id, "read", missing=missing)
+    elif row.user_id != principal.user_id and principal.app_role != AppRole.admin.value:
+        raise NotFound(missing)  # without a project: its owner and application admins only
     return row
+
+
+def _require_owner(principal: Principal, row: ClaudeSession) -> None:
+    """Notes, the end, activity and links come from the person whose session it is.
+
+    Sessions recorded before owners existed (no user_id) stay writable as before."""
+    if row.user_id is not None and row.user_id != principal.user_id:
+        raise Forbidden("only the person whose Claude session this is can change it")
 
 
 async def list_sessions(
@@ -77,8 +87,13 @@ async def list_sessions(
         await projects.get_project(db, principal, project_id)
         stmt = stmt.where(ClaudeSession.project_id == project_id)
     else:
+        own = (
+            ClaudeSession.user_id == principal.user_id
+            if principal.app_role != AppRole.admin.value
+            else ClaudeSession.id.is_not(None)
+        )
         stmt = stmt.where(
-            ClaudeSession.project_id.is_(None)
+            (ClaudeSession.project_id.is_(None) & own)
             | permissions.visible_clause(principal, ClaudeSession.project_id)
         )
     rows = list((await db.scalars(stmt)).all())
@@ -98,6 +113,7 @@ async def start_session(
     )
     now = clock.now()
     if existing:
+        _require_owner(principal, existing)
         changes = data.model_dump(exclude_unset=True, exclude={"external_session_id"})
         apply_changes(existing, {k: v for k, v in changes.items() if v is not None})
         existing.ended_at = None
@@ -123,6 +139,7 @@ async def add_note(
 ) -> ClaudeSession:
     permissions.require_not_auditor(principal)
     row = await get_session_row(db, principal, ref)
+    _require_owner(principal, row)
     row.notes = [*row.notes, {"at": datetime.now(UTC).isoformat(), "text": data.text}]
     events.record(db, "session", row.id, "note", principal)
     await db.commit()
@@ -136,6 +153,7 @@ async def end_session(
 ) -> ClaudeSession:
     permissions.require_not_auditor(principal)
     row = await get_session_row(db, principal, ref)
+    _require_owner(principal, row)
     row.summary = data.summary or row.summary
     if row.ended_at is None:  # ending twice keeps the first end
         row.ended_at = clock.now()
@@ -151,6 +169,7 @@ async def touch(db: AsyncSession, principal: Principal, ref: int | str) -> Claud
     """The hook's Stop event: the session is still in use. Never moves backwards."""
     permissions.require_not_auditor(principal)
     row = await get_session_row(db, principal, ref)
+    _require_owner(principal, row)
     now = clock.now()
     if row.last_active_at is None or now > row.last_active_at:
         row.last_active_at = now
@@ -164,6 +183,7 @@ async def link_task(
 ) -> ClaudeSession:
     permissions.require_not_auditor(principal)
     row = await get_session_row(db, principal, ref)
+    _require_owner(principal, row)
     await tasks.get_task(db, principal, data.task_id)  # must be visible
     await db.execute(
         insert(SessionTask)

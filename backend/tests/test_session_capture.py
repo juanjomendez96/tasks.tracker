@@ -112,3 +112,54 @@ async def test_status_turns_not_closed_after_12_hours_without_activity(client, d
     assert len((await client.get("/api/sessions", params={"status": "not_closed"})).json()) == 1
     await client.post(f"/api/sessions/{SID}/activity")
     assert (await client.get(f"/api/sessions/{SID}")).json()["status"] == "open"
+
+
+async def test_only_the_owner_writes_and_sessions_without_a_project_are_private(
+    client, make_user, as_user
+):
+    """TEST-TT-025-06 verifies REQ-TT-025-06."""
+    alpha = await _project(client)
+    bob = await as_user(await make_user("bob.example"))
+    eve = await as_user(await make_user("eve.example"))
+    auditor = await as_user(await make_user("aud.example", "auditor"))
+    assert (
+        await client.post(
+            f"/api/projects/{alpha['id']}/members",
+            json={"username": "bob.example", "role": "editor"},
+        )
+    ).status_code == 201
+
+    # A session in a project: members read it, only the owner writes to it.
+    assert (
+        await client.post("/api/sessions", json=_start(project_id=alpha["id"]))
+    ).status_code == 201
+    assert (await bob.get(f"/api/sessions/{SID}")).status_code == 200
+    for path, body in (
+        ("notes", {"text": "x"}),
+        ("end", {}),
+        ("activity", None),
+        ("tasks", {"task_id": 1}),
+    ):
+        r = await bob.post(
+            f"/api/sessions/{SID}/{path}", **({"json": body} if body is not None else {})
+        )
+        assert r.status_code == 403, (path, r.text)
+    assert (await bob.post("/api/sessions", json=_start())).status_code == 403  # no taking it over
+    assert (await eve.get(f"/api/sessions/{SID}")).status_code == 404  # not a member
+
+    # A session without a project: its owner and application admins only.
+    other = "11111111-2222-3333-4444-555555555555"
+    assert (
+        await bob.post("/api/sessions", json=_start(external_session_id=other))
+    ).status_code == 201
+    assert (await bob.get(f"/api/sessions/{other}")).status_code == 200
+    assert (await client.get(f"/api/sessions/{other}")).status_code == 200  # app admin
+    assert (await eve.get(f"/api/sessions/{other}")).status_code == 404
+    assert other not in [s["external_session_id"] for s in (await eve.get("/api/sessions")).json()]
+    assert other in [s["external_session_id"] for s in (await bob.get("/api/sessions")).json()]
+
+    # Auditors cannot start sessions (existing rule).
+    third = "99999999-2222-3333-4444-555555555555"
+    assert (
+        await auditor.post("/api/sessions", json=_start(external_session_id=third))
+    ).status_code == 403
