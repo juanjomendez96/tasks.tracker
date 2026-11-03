@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.28](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.27...v0.0.28) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- a Days zoom on the roadmap (TT-028) ([`acecd12`](https://github.com/juanjomendez96/tasks.tracker/commit/acecd12537ec3a090ae8412f56667a3821ca8d0c)) ([#28](https://github.com/juanjomendez96/tasks.tracker/pull/28)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.27](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.26...v0.0.27) - 2026-11-03
 
 1 commit: 1 fix.
