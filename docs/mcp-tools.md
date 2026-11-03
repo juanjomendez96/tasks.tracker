@@ -45,7 +45,8 @@ Conventions used below:
 - `column` is a column name or id, for example `In Progress`.
 - Wherever a task is expected, `task_id` accepts a task key such as `TT-001` or a numeric id. The
   exception is `link_task_to_session`, which takes a numeric `task_id` only.
-- `session` is a Claude session id (the external id given to `start_session`) or the internal id.
+- `session` is a Claude Code session id (the external id; the SessionStart hook tells Claude which) or the internal id.
+- Tasks changed through these tools are linked to the caller's most recent open session automatically.
 - Enumerated values: `priority` is `low`, `medium`, `high` or `urgent`. `type` in `define_field` is `text`,
   `number`, `select`, `date`, `checkbox` or `url`.
 - A domain error (an unknown project, a bad column name, an invalid link) is returned to Claude with its
@@ -147,7 +148,7 @@ project admin.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `start_session` | `external_session_id` (str), `project` (str), `title` (str, `""`), `cwd` (str), `git_branch` (str), `model` (str) | Register (or resume) the current Claude session. Idempotent on `external_session_id`. |
+| `start_session` | `external_session_id` (str), `project` (str), `title` (str, `""`), `cwd` (str), `git_branch` (str), `model` (str), `web_session_id` (str) | Register (or resume) the current Claude session. Idempotent on `external_session_id`. Use the Claude Code session id the SessionStart hook gives you; the hook usually registers the session already. Only the session's owner may change it. |
 | `log_session_note` | `session` (str), `text` (str, markdown) | Append a timestamped markdown note (decision, finding, blocker) to a session. |
 | `link_task_to_session` | `session` (str), `task_id` (int), `relation` (`created`, `worked_on` or `completed`, default `worked_on`) | Link a task to a session as created, worked on, or completed. |
 | `end_session` | `session` (str), `summary` (str, `""`) | Close a session with a markdown summary of what was done and what is left. |
