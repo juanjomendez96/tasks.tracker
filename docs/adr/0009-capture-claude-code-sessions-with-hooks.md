@@ -1,6 +1,6 @@
 # ADR-0009: Capture Claude Code sessions with hooks
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-03
 - **Change:** TT-025
 - **Requirements:** REQ-TT-025-01, REQ-TT-025-08, REQ-TT-025-09, REQ-TT-025-10, REQ-TT-025-12
