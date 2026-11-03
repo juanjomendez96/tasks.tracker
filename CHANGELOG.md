@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.14](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.13...v0.0.14) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- collapsible board columns (TT-013) ([`c39101c`](https://github.com/juanjomendez96/tasks.tracker/commit/c39101cc129004e7608221ec5d489e940bb33590)) ([#14](https://github.com/juanjomendez96/tasks.tracker/pull/14)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.13](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.12...v0.0.13) - 2026-11-03
 
 1 commit: 1 fix.
