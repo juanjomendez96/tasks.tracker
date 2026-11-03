@@ -43,6 +43,10 @@ import type {
   RoadmapFilters,
   DrillQuery,
   DrillRow,
+  ReportRun,
+  ReportRunDetail,
+  ReportSchedule,
+  ReportScheduleInput,
   Canvas,
   Note,
   NoteGroup,
@@ -97,6 +101,17 @@ export const api = {
   // analytics (project admins)
   kpis: (project: string, f: KpiFilters, tz: string) =>
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
+  reportSchedules: (project: string) => request<ReportSchedule[]>(`/projects/${project}/reports/schedules`),
+  createReportSchedule: (project: string, data: ReportScheduleInput) =>
+    request<ReportSchedule>(`/projects/${project}/reports/schedules`, send("POST", data)),
+  updateReportSchedule: (project: string, id: number, data: Partial<ReportScheduleInput>) =>
+    request<ReportSchedule>(`/projects/${project}/reports/schedules/${id}`, send("PATCH", data)),
+  deleteReportSchedule: (project: string, id: number) =>
+    request<void>(`/projects/${project}/reports/schedules/${id}`, send("DELETE")),
+  runReportNow: (project: string, id: number) =>
+    request<ReportRun>(`/projects/${project}/reports/schedules/${id}/run`, send("POST")),
+  reportRuns: (project: string) => request<ReportRun[]>(`/projects/${project}/reports/runs`),
+  reportRun: (project: string, id: number) => request<ReportRunDetail>(`/projects/${project}/reports/runs/${id}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
 

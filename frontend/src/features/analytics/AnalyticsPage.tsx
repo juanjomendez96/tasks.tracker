@@ -8,6 +8,7 @@ import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
 import { DATES_EXPORTS, ExportMenu, type ExportItem, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
+import { ReportsTab } from "./ReportsTab";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -49,7 +50,20 @@ const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabP
       </>
     ),
   },
+  {
+    // Scheduled reports (TT-023): reads its project and filters from the URL itself.
+    id: "reports",
+    label: "Reports",
+    exports: [],
+    render: () => <ReportsFromUrl />,
+  },
 ];
+
+function ReportsFromUrl() {
+  const [params] = useSearchParams();
+  const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
+  return <ReportsTab filters={{ period, board: params.get("board") ?? undefined, tag: params.get("tag") ?? undefined }} />;
+}
 
 const PERIODS = [7, 30, 90, 180, 365] as const;
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
