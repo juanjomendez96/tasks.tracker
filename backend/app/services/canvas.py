@@ -6,12 +6,12 @@ only the fields sent, so two people changing different things do not collide, an
 field the last save wins (REQ-TT-011-25).
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Comment, Note, NoteGroup, Project
-from app.services import events, permissions, projects
+from app.models import Comment, Idea, Note, NoteGroup, Project, Source, Task
+from app.services import boards, events, ideas, permissions, projects, tasks
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -148,3 +148,134 @@ async def delete_note(db: AsyncSession, principal: Principal, note_id: int) -> N
 
 def _publish(event: str, project_id: int, **ids: int) -> None:
     events.publish(event, {"project_id": project_id, **ids}, project_id)
+
+
+async def create_group(
+    db: AsyncSession, principal: Principal, project_ref: int | str, data: schemas.NoteGroupCreate
+) -> NoteGroup:
+    project = await _project(db, principal, project_ref, "write")
+    made = NoteGroup(project_id=project.id, **data.model_dump())
+    db.add(made)
+    await db.flush()
+    events.record(db, "note_group", made.id, "created", principal, {"project_id": project.id})
+    await db.commit()
+    _publish("note_group.created", project.id, group_id=made.id)
+    return made
+
+
+async def update_group(
+    db: AsyncSession, principal: Principal, group_id: int, data: schemas.NoteGroupPatch
+) -> NoteGroup:
+    """Moving a group moves its notes by the same distance, in this one transaction."""
+    found = await get_group(db, principal, group_id, "write")
+    changes = data.model_dump(exclude_unset=True)
+    changed = [key for key, value in changes.items() if getattr(found, key) != value]
+    payload: dict = {"project_id": found.project_id, "changed": changed}
+    dx = changes["x"] - found.x if "x" in changed else 0.0
+    dy = changes["y"] - found.y if "y" in changed else 0.0
+    if dx or dy:
+        members = (Note.group_id == found.id,)
+        low_x, high_x, low_y, high_y, count = (
+            await db.execute(
+                select(
+                    func.min(Note.x),
+                    func.max(Note.x),
+                    func.min(Note.y),
+                    func.max(Note.y),
+                    func.count(),
+                ).where(*members)
+            )
+        ).one()
+        if count and not (
+            -COORDINATE_LIMIT <= low_x + dx
+            and high_x + dx <= COORDINATE_LIMIT
+            and -COORDINATE_LIMIT <= low_y + dy
+            and high_y + dy <= COORDINATE_LIMIT
+        ):
+            raise Invalid("this move would push a note off the canvas; nothing was moved")
+        await db.execute(
+            update(Note)
+            .where(*members)
+            .values(x=Note.x + dx, y=Note.y + dy)
+            .execution_options(synchronize_session=False)
+        )
+        payload["notes_moved"] = count
+    if changed:
+        apply_changes(found, {key: changes[key] for key in changed})
+        events.record(db, "note_group", found.id, "updated", principal, payload)
+    await db.commit()
+    if changed:
+        _publish("note_group.updated", found.project_id, group_id=found.id)
+    await db.refresh(found)
+    return found
+
+
+async def delete_group(db: AsyncSession, principal: Principal, group_id: int) -> None:
+    """Its notes stay where they are, without a group (the database clears their group_id)."""
+    found = await get_group(db, principal, group_id, "write")
+    project_id = found.project_id
+    count = await db.scalar(select(func.count()).where(Note.group_id == found.id))
+    await db.delete(found)
+    payload = {"project_id": project_id, "notes_ungrouped": count}
+    events.record(db, "note_group", group_id, "deleted", principal, payload)
+    await db.commit()
+    _publish("note_group.deleted", project_id, group_id=group_id)
+
+
+def _first_line(text: str) -> str:
+    """The first line that has something on it (a note is never empty, so there is one)."""
+    return next(line.strip() for line in text.splitlines() if line.strip())
+
+
+async def to_idea(
+    db: AsyncSession, principal: Principal, note_id: int, data: schemas.ConvertIdeaIn
+) -> Idea:
+    """Make an idea in the note's project; the note stays and links to it."""
+    found = await get_note(db, principal, note_id, "write")
+    idea = await ideas.create_idea(
+        db,
+        principal,
+        schemas.IdeaCreate(
+            project_id=found.project_id,
+            title=data.title or _first_line(found.text)[:300],
+            problem=found.text if data.problem is None else data.problem,
+        ),
+    )
+    found.became_idea_id = idea.id
+    events.record(db, "note", found.id, "made_idea", principal, _converted(found, idea_id=idea.id))
+    await db.commit()
+    _publish("note.updated", found.project_id, note_id=found.id)
+    return idea
+
+
+async def to_task(
+    db: AsyncSession, principal: Principal, note_id: int, data: schemas.ConvertTaskIn
+) -> Task:
+    """Make a task on a board of the note's project (first column unless one is given)."""
+    found = await get_note(db, principal, note_id, "write")
+    try:
+        board = await boards.get_board_row(db, found.project_id, data.board)
+    except NotFound:
+        raise Invalid(f"board {data.board!r} does not belong to this project") from None
+    column = await boards.resolve_column(db, board.id, data.column)
+    task = await tasks.create_task(
+        db,
+        principal,
+        schemas.TaskCreate(
+            project_id=found.project_id,
+            board_id=board.id,
+            column_id=column.id,
+            title=data.title or _first_line(found.text)[:300],
+            description=found.text,
+            source=Source.mcp if principal.actor == "claude" else Source.ui,
+        ),
+    )
+    found.became_task_id = task.id
+    events.record(db, "note", found.id, "made_task", principal, _converted(found, task_id=task.id))
+    await db.commit()
+    _publish("note.updated", found.project_id, note_id=found.id)
+    return task
+
+
+def _converted(found: Note, **made: int) -> dict:
+    return {"project_id": found.project_id, **made}

@@ -11,7 +11,8 @@ from app.services.principal import Principal
 from app.services.tasks import user_names
 
 PROJECT_ENTITIES = (
-    "project", "board", "column", "task", "idea", "field", "tag", "view", "milestone",
+    "project", "board", "column", "task", "idea", "field", "tag", "view", "milestone", "note",
+    "note_group",
 )  # fmt: skip
 
 
