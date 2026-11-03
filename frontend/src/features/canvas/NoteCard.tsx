@@ -24,6 +24,11 @@ export const NoteCard = memo(function NoteCard({
   const { actions, canWrite, slug } = useCanvasContext();
   const ref = useRef<HTMLElement>(null);
   const [palette, setPalette] = useState(false);
+  // The toolbar and resize handle exist only while they can be used: with 300 notes, mounting
+  // them all costs as much as drawing the notes themselves.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const tools = hovered || focused || selected || palette;
   const color = colorOf(note.color);
 
   // A drag moves the element with a transform; once the new x and y arrive, the transform goes.
@@ -40,8 +45,14 @@ export const NoteCard = memo(function NoteCard({
       data-group-id={note.group_id ?? undefined}
       data-selected={selected || undefined}
       style={{ left: note.x, top: note.y, width: note.width, height: note.height }}
+      tabIndex={0}
+      aria-label={`Note: ${note.text.slice(0, 60)}`}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
       className={cn(
-        "group absolute flex flex-col rounded-chip border border-ink/10 p-2 text-ink shadow-sm",
+        "group absolute flex flex-col rounded-chip border border-ink/10 p-2 text-ink shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent",
         color.bg,
         glide && "glide",
         canWrite && !editing && "cursor-grab",
@@ -104,55 +115,54 @@ export const NoteCard = memo(function NoteCard({
         </span>
       </footer>
 
-      <div
-        data-no-drag
-        className={cn(
-          "absolute right-0 -top-8 flex items-center gap-0.5 rounded-chip border border-line bg-surface px-1 py-0.5 shadow-sm",
-          "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-data-[selected]:opacity-100",
-        )}
-      >
-        {canWrite && (
-          <>
-            <button type="button" aria-label="Colour" title="Colour" className={tool} onClick={() => setPalette((p) => !p)}>
-              <Palette size={14} />
-            </button>
-            <button type="button" aria-label="Make idea" title="Make idea" className={tool} onClick={() => actions.makeIdea(note)}>
-              <Lightbulb size={14} />
-            </button>
-            <button type="button" aria-label="Make task" title="Make task" className={tool} onClick={() => actions.makeTask(note)}>
-              <ListTodo size={14} />
-            </button>
-          </>
-        )}
-        <button type="button" aria-label="Comments" title="Comments" className={tool} onClick={() => actions.openThread(note.id)}>
-          <MessageSquare size={14} />
-        </button>
-        {canWrite && (
-          <button type="button" aria-label="Delete note" title="Delete note" className={tool} onClick={() => actions.askDelete(note)}>
-            <Trash2 size={14} />
+      {tools && (
+        <div
+          data-no-drag
+          className="absolute right-0 -top-8 flex items-center gap-0.5 rounded-chip border border-line bg-surface px-1 py-0.5 shadow-sm"
+        >
+          {canWrite && (
+            <>
+              <button type="button" aria-label="Colour" title="Colour" className={tool} onClick={() => setPalette((p) => !p)}>
+                <Palette size={14} />
+              </button>
+              <button type="button" aria-label="Make idea" title="Make idea" className={tool} onClick={() => actions.makeIdea(note)}>
+                <Lightbulb size={14} />
+              </button>
+              <button type="button" aria-label="Make task" title="Make task" className={tool} onClick={() => actions.makeTask(note)}>
+                <ListTodo size={14} />
+              </button>
+            </>
+          )}
+          <button type="button" aria-label="Comments" title="Comments" className={tool} onClick={() => actions.openThread(note.id)}>
+            <MessageSquare size={14} />
           </button>
-        )}
-        {palette && canWrite && (
-          <div className="absolute top-full right-0 mt-1 flex gap-1 rounded-chip border border-line bg-surface p-1.5 shadow-md">
-            <Swatches
-              value={note.color}
-              onPick={(c) => {
-                setPalette(false);
-                if (c !== note.color) actions.saveNote(note.id, { color: c });
-              }}
-            />
-          </div>
-        )}
-      </div>
+          {canWrite && (
+            <button type="button" aria-label="Delete note" title="Delete note" className={tool} onClick={() => actions.askDelete(note)}>
+              <Trash2 size={14} />
+            </button>
+          )}
+          {palette && canWrite && (
+            <div className="absolute top-full right-0 mt-1 flex gap-1 rounded-chip border border-line bg-surface p-1.5 shadow-md">
+              <Swatches
+                value={note.color}
+                onPick={(c) => {
+                  setPalette(false);
+                  if (c !== note.color) actions.saveNote(note.id, { color: c });
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
-      {canWrite && (
+      {canWrite && tools && (
         <button
           type="button"
           data-no-drag
           aria-label="Resize note"
           title="Resize"
           onPointerDown={(e) => actions.resizeStart(e, "note", note.id)}
-          className="absolute right-0 bottom-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl border-t border-l border-ink/30 opacity-0 group-hover:opacity-100 group-data-[selected]:opacity-100"
+          className="absolute right-0 bottom-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl border-t border-l border-ink/30"
         />
       )}
     </article>
