@@ -4,6 +4,7 @@
 from datetime import date
 from urllib.parse import urlencode
 
+from app.models import Milestone
 from tests.test_analytics import (  # noqa: F401  (fixtures)
     NOW,
     _now,
@@ -205,3 +206,51 @@ async def test_due_soon_overdue_by_age_and_no_due_date(client, project, seed):
     assert len(await drill(client, project, "no_due")) == 1
     bad = f"/api/projects/{project['id']}/analytics/tasks?kpi=due_soon&days=10"
     assert (await client.get(bad)).status_code == 422
+
+
+async def test_milestone_progress_and_at_risk(client, project, seed, db):
+    """TEST-TT-017-11 verifies REQ-TT-017-11 and REQ-TT-017-12: order, at risk, filters."""
+
+    async def milestone(name, target):
+        m = Milestone(project_id=project["id"], name=name, target_date=date.fromisoformat(target))
+        db.add(m)
+        await db.flush()
+        return m
+
+    soon = await milestone("Soon", "2026-11-11")  # today + 7: at risk while open
+    far = await milestone("Far", "2026-11-12")  # today + 8
+    past = await milestone("Past", "2026-10-30")
+    finished = await milestone("Finished", "2026-11-05")
+    empty = await milestone("Empty", "2026-12-01")
+    old = "2026-01-05T09:00:00"
+    a = await seed.task(old, tags=["x"])
+    a.milestone_id = soon.id
+    b = await seed.task(old)
+    b.milestone_id = soon.id
+    await seed.done(b, "2026-02-01T09:00:00")  # done long before the window: still done
+    c = await seed.task(old)
+    c.milestone_id = far.id
+    d = await seed.task(old)
+    d.milestone_id = past.id
+    e = await seed.task(old)
+    e.milestone_id = finished.id
+    await seed.done(e, "2026-10-20T09:00:00")
+    await seed.save()
+
+    rows = (await kpis(client, project))["milestones"]
+    assert [(m["name"], m["done"], m["total"], m["at_risk"]) for m in rows] == [
+        ("Past", 0, 1, True),
+        ("Finished", 1, 1, False),
+        ("Soon", 1, 2, True),
+        ("Far", 0, 1, False),
+        ("Empty", 0, 0, False),
+    ]
+    assert rows[2]["target_date"] == "2026-11-11" and rows[2]["milestone_id"] == soon.id
+    for m in rows:
+        listed = await drill(client, project, "milestone", milestone=m["milestone_id"])
+        assert len(listed) == m["total"], m["name"]
+    only_x = {m["name"]: m for m in (await kpis(client, project, tag="x"))["milestones"]}
+    assert (only_x["Soon"]["done"], only_x["Soon"]["total"]) == (0, 1)
+    assert only_x["Past"]["total"] == 0 and not only_x["Past"]["at_risk"]
+    assert len(await drill(client, project, "milestone", milestone=soon.id, tag="x")) == 1
+    _ = empty

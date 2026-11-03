@@ -778,6 +778,15 @@ class DatesOut(BaseModel):
     planned: PlannedOut
 
 
+class MilestoneProgressOut(BaseModel):
+    milestone_id: int
+    name: str
+    target_date: date
+    done: int  # its tasks in a done column now (board and tag filters apply, the period does not)
+    total: int
+    at_risk: bool  # tasks still open and the target is within 7 days or past
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -801,6 +810,7 @@ class KpisOut(BaseModel):
     lead_trend: list[LeadWeek]
     on_time: OnTimeOut
     dates: DatesOut
+    milestones: list[MilestoneProgressOut]  # by target date
 
 
 class DrillRow(BaseModel):

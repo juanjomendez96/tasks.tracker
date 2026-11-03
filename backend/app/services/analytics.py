@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Task, TaskLink
+from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Milestone, Task, TaskLink
 from app.services import boards, clock, permissions, projects
 from app.services.errors import Invalid
 from app.services.principal import Principal
@@ -23,8 +23,9 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
-    "due_soon", "overdue_age", "no_due",
+    "due_soon", "overdue_age", "no_due", "milestone",
 )  # fmt: skip
+AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
 OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
 PRIORITIES = ("low", "medium", "high", "urgent")
@@ -634,6 +635,42 @@ def dates(ctx: Ctx) -> schemas.DatesOut:
     )
 
 
+async def _milestones(db: AsyncSession, ctx: Ctx) -> list[Milestone]:
+    rows = await db.scalars(
+        select(Milestone)
+        .where(Milestone.project_id == ctx.project_id)
+        .order_by(Milestone.target_date, Milestone.id)
+    )
+    return list(rows.all())
+
+
+def milestone_items(ctx: Ctx, milestone_id: int) -> list[Item]:
+    """Every task of the milestone the filters let through; the period does not apply."""
+    tasks = [t for t in ctx.tasks if t.milestone_id == milestone_id]
+    return [Item(t, t.created_at) for t in sorted(tasks, key=lambda t: t.created_at)]
+
+
+async def milestone_progress(db: AsyncSession, ctx: Ctx) -> list[schemas.MilestoneProgressOut]:
+    """Each milestone with its done and total tasks, and whether it is at risk (REQ-TT-017-11)."""
+    out = []
+    for m in await _milestones(db, ctx):
+        tasks = [i.task for i in milestone_items(ctx, m.id)]
+        done = sum(1 for t in tasks if not ctx.is_open(t))
+        still_open = len(tasks) - done
+        soon = (m.target_date - ctx.today).days <= AT_RISK_DAYS
+        out.append(
+            schemas.MilestoneProgressOut(
+                milestone_id=m.id,
+                name=m.name,
+                target_date=m.target_date,
+                done=done,
+                total=len(tasks),
+                at_risk=bool(still_open and soon),
+            )
+        )
+    return out
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -706,6 +743,7 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         lead_trend=lead_trend(ctx),
         on_time=on_time(ctx),
         dates=dates(ctx),
+        milestones=await milestone_progress(db, ctx),
     )
 
 
@@ -733,6 +771,7 @@ async def _drill_items(
     group: str | None = None,
     days: int | None = None,
     bucket: str | None = None,
+    milestone: int | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -783,6 +822,10 @@ async def _drill_items(
         return overdue_age_items(ctx, bucket or "")
     if kpi == "no_due":
         return no_due_items(ctx)
+    if kpi == "milestone":
+        if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
+            raise Invalid("milestone must be the id of a milestone of this project")
+        return milestone_items(ctx, milestone)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -802,6 +845,7 @@ async def tasks_for(
     group: str | None = None,
     days: int | None = None,
     bucket: str | None = None,
+    milestone: int | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -812,7 +856,7 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket)
+    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket, milestone)
     return [
         schemas.DrillRow(
             task_id=i.task.id,
