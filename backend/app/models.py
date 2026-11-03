@@ -580,3 +580,62 @@ class BoardMembership(Base):
     board_id: Mapped[int] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     role: Mapped[str] = mapped_column(String(10))
+
+
+class ReportSchedule(TimestampMixin, Base):
+    """A scheduled analytics report of one project tab (TT-023). Made by the runner as its creator."""
+
+    __tablename__ = "report_schedules"
+    __table_args__ = (
+        CheckConstraint("frequency IN ('weekly', 'monthly')", name="ck_report_schedules_frequency"),
+        CheckConstraint(
+            "weekday IS NULL OR weekday BETWEEN 1 AND 7", name="ck_report_schedules_weekday"
+        ),
+        CheckConstraint(
+            "day_of_month IS NULL OR day_of_month BETWEEN 1 AND 28", name="ck_report_schedules_day"
+        ),
+        CheckConstraint("hour BETWEEN 0 AND 23", name="ck_report_schedules_hour"),
+        CheckConstraint("retention BETWEEN 1 AND 52", name="ck_report_schedules_retention"),
+        Index("ix_report_schedules_due", "active", "next_due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    frequency: Mapped[str] = mapped_column(String(10))
+    weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 Monday .. 7 Sunday
+    day_of_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hour: Mapped[int] = mapped_column(Integer)
+    timezone: Mapped[str] = mapped_column(String(64))
+    tab: Mapped[str] = mapped_column(String(30))
+    filters: Mapped[dict] = mapped_column(JSONB, default=dict)
+    retention: Mapped[int] = mapped_column(Integer, default=12)
+    webhook_url_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    paused_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    next_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReportRun(Base):
+    """One made report: the tab's numbers (snapshot) and its CSV files, kept in the database."""
+
+    __tablename__ = "report_runs"
+    __table_args__ = (
+        UniqueConstraint("schedule_id", "due_at", name="uq_report_runs_schedule_due"),
+        CheckConstraint("status IN ('ok', 'late', 'failed')", name="ck_report_runs_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    schedule_id: Mapped[int] = mapped_column(
+        ForeignKey("report_schedules.id", ondelete="CASCADE"), index=True
+    )
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    files: Mapped[dict] = mapped_column(JSONB, default=dict)  # {file name: CSV text}
+    webhook_status: Mapped[str | None] = mapped_column(String(60), nullable=True)

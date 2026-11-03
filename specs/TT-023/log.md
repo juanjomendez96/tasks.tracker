@@ -10,3 +10,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T18:30Z | 1 | maintainer | G1 approved (scope with the proposed decisions) | scope.md |
 | 2026-11-03T18:30Z | 2+3 | maintainer | G2+G3 approved (Class A, one approval) together with the other TT-016 slices | requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-03T21:30Z | 3 | claude (claude-opus-5-5) | ADR-0008 set to Accepted (G2+G3 approved by the maintainer) | docs/adr/0008-run-scheduled-reports-inside-the-api.md |
+| 2026-11-03T21:45Z | 4 | claude (claude-opus-5-5) | Task 1: models and hand-written migration 0015_report_schedules (down_revision temporarily 0013; must be switched to 0014 once TT-025's 0014_session_owner_and_fields is on main). Tests seen failing (no tables), then passing; up/down/up and alembic check clean on the tt-023 stack only | backend/app/models.py, backend/alembic/versions/0015_report_schedules.py |
