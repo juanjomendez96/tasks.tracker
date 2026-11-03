@@ -303,3 +303,134 @@ async def test_paused_schedules_do_not_run(client, project, frozen_clock):
     s = (await client.post(_url(project, "schedules"), json=_body(active=False))).json()
     frozen_clock.value = datetime.fromisoformat(s["next_due_at"]) + timedelta(minutes=1)
     assert await scheduler.tick() == 0
+
+
+async def _some_tasks(client, project):
+    board = (await client.get(f"/api/projects/{project['id']}/boards")).json()[0]
+    view = (await client.get(f"/api/projects/{project['id']}/boards/{board['slug']}")).json()
+    done = next(c["id"] for c in view["columns"] if c["is_done"])
+    for title in ("Ship it", "Write docs", "=cmd()"):
+        t = (
+            await client.post(
+                "/api/tasks", json={"project_id": project["id"], "title": title, "tags": ["web"]}
+            )
+        ).json()
+        if title != "Write docs":
+            await client.post(f"/api/tasks/{t['id']}/move", json={"column_id": done})
+    return board
+
+
+async def test_a_run_keeps_the_numbers_and_files_of_its_tab(client, project, frozen_clock):
+    """TEST-TT-023-06 verifies REQ-TT-023-06: snapshot = live numbers then; CSVs = the downloads."""
+    await _some_tasks(client, project)
+    frozen_clock.advance(minutes=1)  # the moves are stamped by the database, just after "now"
+    s = (
+        await client.post(
+            _url(project, "schedules"), json=_body(filters={"period": 7, "tag": "web"})
+        )
+    ).json()
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["status"] == "ok" and len(run["files"]) == 10
+    detail = (await client.get(_url(project, "runs", run["id"]))).json()
+    live = (
+        await client.get(
+            f"/api/projects/{project['id']}/analytics",
+            params={"period": 7, "tag": "web", "tz": "Europe/Madrid"},
+        )
+    ).json()
+    snap = detail["snapshot"]
+    assert snap["kpis"] == live and snap["tab"] == "overview"
+    assert snap["filters"] == {"period": 7, "board": None, "tag": "web"}
+    name = next(n for n in run["files"] if "-throughput-" in n)
+    stored = await client.get(_url(project, "runs", run["id"], "files", name))
+    assert stored.headers["content-type"].startswith("text/csv")
+    download = await client.get(
+        f"/api/projects/{project['id']}/analytics/export.csv",
+        params={"kind": "throughput", "period": 7, "tag": "web", "tz": "Europe/Madrid"},
+    )
+    assert stored.text == download.text and "'=cmd()" in stored.text
+
+    dates = (
+        await client.post(_url(project, "schedules"), json=_body(tab="dates", name="Dates"))
+    ).json()
+    run = (await client.post(_url(project, "schedules", dates["id"], "run"))).json()
+    assert run["status"] == "ok" and len(run["files"]) == 9
+
+
+async def test_a_failed_run_says_why_without_details(client, project, db):
+    """TEST-TT-023-06 verifies REQ-TT-023-06: a failure stores a short reason, no stack trace."""
+    second = (
+        await client.post(f"/api/projects/{project['id']}/boards", json={"name": "Ops"})
+    ).json()
+    s = (
+        await client.post(
+            _url(project, "schedules"), json=_body(filters={"period": 30, "board": second["slug"]})
+        )
+    ).json()
+    boards = (await client.get(f"/api/projects/{project['id']}/boards")).json()
+    first = next(b for b in boards if b["slug"] != second["slug"])
+    gone = await client.delete(f"/api/boards/{second['id']}", params={"move_to": first["id"]})
+    assert gone.status_code == 204, gone.text
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["status"] == "failed" and run["files"] == []
+    assert run["reason"] and "Traceback" not in run["reason"] and len(run["reason"]) <= 300
+
+
+async def test_a_run_acts_as_its_owner_and_pauses_without_them(client, project, make_user, as_user):
+    """TEST-TT-023-07 verifies REQ-TT-023-07: demoted or disabled owner, failed run, paused."""
+    from app.services import scheduler
+
+    owner = await make_user("owner.example", "admin")
+    await client.post(
+        f"/api/projects/{project['id']}/members", json={"username": owner.username, "role": "admin"}
+    )
+    mine = await as_user(owner)
+    s = (await mine.post(_url(project, "schedules"), json=_body())).json()
+    assert s["owner"] == "owner.example"
+
+    await client.patch(f"/api/projects/{project['id']}/members/{owner.id}", json={"role": "editor"})
+    row = await _schedule_row_via_api(client, project, s["id"])
+    assert row["active"] is True
+    # Due now: the runner makes it as the owner, who is no longer an admin here.
+    from app.services import clock
+
+    await _force_due(s["id"], clock.now())
+    assert await scheduler.tick() == 1
+    runs = (await client.get(_url(project, "runs"))).json()
+    assert runs[0]["status"] == "failed" and "no longer a project admin" in runs[0]["reason"]
+    row = await _schedule_row_via_api(client, project, s["id"])
+    assert row["active"] is False and "no longer a project admin" in row["paused_reason"]
+
+    await client.patch(f"/api/projects/{project['id']}/members/{owner.id}", json={"role": "admin"})
+    await client.patch(_url(project, "schedules", s["id"]), json={"active": True})
+    assert (await _schedule_row_via_api(client, project, s["id"]))["paused_reason"] is None
+    await client.patch(f"/api/users/{owner.id}", json={"disabled": True})
+    run = (await client.post(_url(project, "schedules", s["id"], "run"))).json()
+    assert run["status"] == "failed" and "disabled" in run["reason"]
+    assert (await _schedule_row_via_api(client, project, s["id"]))["active"] is False
+
+
+async def test_old_runs_go_beyond_the_retention(client, project, frozen_clock):
+    """TEST-TT-023-08 verifies REQ-TT-023-08: retention 3 and a fourth run, the oldest is gone."""
+    s = (await client.post(_url(project, "schedules"), json=_body(retention=3))).json()
+    ids = []
+    for _ in range(4):
+        ids.append((await client.post(_url(project, "schedules", s["id"], "run"))).json()["id"])
+        frozen_clock.advance(seconds=5)
+    left = [r["id"] for r in (await client.get(_url(project, "runs"))).json()]
+    assert sorted(left) == ids[1:]
+
+
+async def _schedule_row_via_api(client, project, schedule_id):
+    return next(
+        x for x in (await client.get(_url(project, "schedules"))).json() if x["id"] == schedule_id
+    )
+
+
+async def _force_due(schedule_id, when):
+    from app.db import SessionLocal
+
+    async with SessionLocal() as db:
+        row = await db.get(ReportSchedule, schedule_id)
+        row.next_due_at = when
+        await db.commit()

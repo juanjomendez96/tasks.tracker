@@ -13,7 +13,7 @@ from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -365,7 +365,9 @@ async def make_run(
     user, why = await _owner_may_run(db, schedule)
     run = ReportRun(schedule_id=schedule.id, due_at=due_at, made_at=now, files={})
     if user is None:
+        # Never act on someone else's behalf: stop until a project admin turns it on again.
         run.status, run.reason = "failed", why
+        schedule.active, schedule.paused_reason = False, why
     else:
         try:
             run.snapshot, run.files = await _contents(db, schedule, _owner(user), now)
@@ -374,11 +376,22 @@ async def make_run(
             run.status, run.reason = "failed", str(exc)[:REASON_LIMIT]
     db.add(run)
     try:
-        await db.commit()
+        await db.flush()
     except IntegrityError:  # the same (schedule, due time) was made by another runner
         await db.rollback()
         return None
+    await _keep_newest(db, schedule)
+    await db.commit()
     return run
+
+
+async def _keep_newest(db: AsyncSession, schedule: ReportSchedule) -> None:
+    """Delete the runs beyond the schedule's retention, oldest first (their files go with them)."""
+    keep = select(ReportRun.id).where(ReportRun.schedule_id == schedule.id)
+    keep = keep.order_by(ReportRun.made_at.desc(), ReportRun.id.desc()).limit(schedule.retention)
+    await db.execute(
+        delete(ReportRun).where(ReportRun.schedule_id == schedule.id, ReportRun.id.not_in(keep))
+    )
 
 
 async def run_now(
