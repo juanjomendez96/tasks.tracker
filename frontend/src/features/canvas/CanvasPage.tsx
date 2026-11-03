@@ -1,13 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Maximize, Plus, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize, Plus, SquareDashed, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api } from "@/lib/api";
 import { useCanvas, useProjects } from "@/lib/queries";
-import type { Canvas, Note, NotePatch } from "@/lib/types";
+import type { Canvas, Note, NoteGroup, NoteGroupPatch, NotePatch } from "@/lib/types";
 import { CanvasContext, type CanvasActions } from "./actions";
+import { GroupArea } from "./GroupArea";
 import { NoteCard } from "./NoteCard";
 
 const MIN_ZOOM = 0.25;
@@ -37,6 +38,7 @@ export function CanvasPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState<NoteGroup | null>(null);
   const own = useRef(new Set<string>());
   const lastDrag = useRef(0);
 
@@ -66,6 +68,44 @@ export function CanvasPage() {
         setEditing(made.id);
       })
       .catch(reload);
+  };
+  const saveGroup = (id: number, patch: NoteGroupPatch) => {
+    const moved = patch.x !== undefined || patch.y !== undefined;
+    const group = canvas?.groups.find((g) => g.id === id);
+    if (moved) {
+      markOwn("group", id);
+      canvas?.notes.filter((n) => n.group_id === id).forEach((n) => markOwn("note", n.id));
+    }
+    edit((c) => ({
+      groups: c.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+      // the server moves the notes of a group with it: show that at once too
+      notes: c.notes.map((n) =>
+        group && n.group_id === id
+          ? { ...n, x: n.x + (patch.x ?? group.x) - group.x, y: n.y + (patch.y ?? group.y) - group.y }
+          : n,
+      ),
+    }));
+    api
+      .patchGroup(id, patch)
+      .then((saved) => edit((c) => ({ ...c, groups: c.groups.map((g) => (g.id === id ? saved : g)) })))
+      .catch(reload);
+  };
+  const newGroupInView = () => {
+    if (!project || !canWrite) return;
+    const box = viewport.current!.getBoundingClientRect();
+    const middle = toLayer(box.left + box.width / 2, box.top + box.height / 2);
+    api
+      .createGroup(project.id, { x: round(middle.x - 180), y: round(middle.y - 140) })
+      .then((made) => edit((c) => (c.groups.some((g) => g.id === made.id) ? c : { ...c, groups: [...c.groups, made] })))
+      .catch(reload);
+  };
+  /** The group a note sits in: the smallest one that holds the note's centre. */
+  const groupAt = (x: number, y: number): number | null => {
+    const holders = (canvas?.groups ?? []).filter(
+      (g) => x >= g.x && x <= g.x + g.width && y >= g.y && y <= g.y + g.height,
+    );
+    holders.sort((a, b) => a.width * a.height - b.width * b.height);
+    return holders[0]?.id ?? null;
   };
   const toLayer = (clientX: number, clientY: number) => {
     const box = viewport.current!.getBoundingClientRect();
@@ -118,34 +158,56 @@ export function CanvasPage() {
       moveStart: (e, kind, id) => live().moveStart(e, kind, id),
       resizeStart: (e, kind, id) => live().resizeStart(e, kind, id),
       saveNote: (id, patch) => live().saveNote(id, patch),
+      saveGroup: (id, patch) => live().saveGroup(id, patch),
+      reload: () => live().reload(),
       askDelete: (note) => setDeleting(note),
-    } as CanvasActions;
+      askDeleteGroup: (group) => setDeletingGroup(group),
+      openThread: () => {},
+      makeIdea: () => {},
+      makeTask: () => {},
+    };
   }, []);
-  const latest = useRef({
-    moveStart: (_e: React.PointerEvent, _kind: "note" | "group", _id: number) => {},
-    resizeStart: (_e: React.PointerEvent, _kind: "note" | "group", _id: number) => {},
+  const latest = useRef<Pick<CanvasActions, "moveStart" | "resizeStart" | "saveNote" | "saveGroup" | "reload">>({
+    moveStart: () => {},
+    resizeStart: () => {},
     saveNote,
+    saveGroup,
+    reload,
   });
   latest.current = {
     saveNote,
-    moveStart: (e, _kind, id) => {
+    saveGroup,
+    reload,
+    moveStart: (e, kind, id) => {
+      if (kind === "group") {
+        const group = canvas?.groups.find((g) => g.id === id);
+        if (!group) return;
+        const members = [...viewport.current!.querySelectorAll<HTMLElement>(`[data-group-id="${id}"]`)];
+        track(e, [element("group-box", id), ...members], (dx, dy) =>
+          saveGroup(id, { x: round(group.x + dx), y: round(group.y + dy) }),
+        );
+        return;
+      }
       const note = canvas?.notes.find((n) => n.id === id);
       if (!note) return;
-      track(e, [element("note", id)], (dx, dy) =>
-        saveNote(id, { x: round(note.x + dx), y: round(note.y + dy) }),
-      );
-    },
-    resizeStart: (e, _kind, id) => {
-      const note = canvas?.notes.find((n) => n.id === id);
-      if (!note) return;
-      e.stopPropagation();
       const el = element("note", id);
+      track(e, [el], (dx, dy) => {
+        const [x, y] = [round(note.x + dx), round(note.y + dy)];
+        saveNote(id, { x, y, group_id: groupAt(x + note.width / 2, y + note.height / 2) });
+      });
+    },
+    resizeStart: (e, kind, id) => {
+      const item = kind === "group" ? canvas?.groups.find((g) => g.id === id) : canvas?.notes.find((n) => n.id === id);
+      if (!item) return;
+      e.stopPropagation();
+      const limits = kind === "group" ? { w: [160, 2000], h: [120, 2000] } : { w: [120, 480], h: [80, 400] };
+      const el = element(kind === "group" ? "group-box" : "note", id);
       const [sx, sy] = [e.clientX, e.clientY];
       const fit = (ev: PointerEvent) => {
         const z = viewRef.current.z;
         return {
-          width: Math.round(Math.min(480, Math.max(120, note.width + (ev.clientX - sx) / z))),
-          height: Math.round(Math.min(400, Math.max(80, note.height + (ev.clientY - sy) / z))),
+          width: Math.round(Math.min(limits.w[1], Math.max(limits.w[0], item.width + (ev.clientX - sx) / z))),
+          height: Math.round(Math.min(limits.h[1], Math.max(limits.h[0], item.height + (ev.clientY - sy) / z))),
         };
       };
       const move = (ev: PointerEvent) => {
@@ -158,7 +220,9 @@ export function CanvasPage() {
         window.removeEventListener("pointerup", up);
         lastDrag.current = performance.now();
         const next = fit(ev);
-        if (next.width !== note.width || next.height !== note.height) saveNote(id, next);
+        if (next.width === item.width && next.height === item.height) return;
+        if (kind === "group") saveGroup(id, next);
+        else saveNote(id, next);
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
@@ -227,6 +291,18 @@ export function CanvasPage() {
 
   const context = useMemo(() => ({ actions, canWrite, canComment, slug }), [actions, canWrite, canComment, slug]);
 
+  const removeGroup = () => {
+    if (!deletingGroup) return;
+    const id = deletingGroup.id;
+    setDeletingGroup(null);
+    // its notes stay where they are, without a group
+    edit((c) => ({
+      groups: c.groups.filter((g) => g.id !== id),
+      notes: c.notes.map((n) => (n.group_id === id ? { ...n, group_id: null } : n)),
+    }));
+    api.deleteGroup(id).catch(reload);
+  };
+
   if (error) return <p className="p-8 text-prio-urgent">Couldn't load the canvas: {String(error)}</p>;
   if (!canvas || !project) return <p className="p-8 text-ink-soft">Loading canvas…</p>;
 
@@ -237,6 +313,11 @@ export function CanvasPage() {
           {canWrite && (
             <Button size="sm" onClick={newNoteInView}>
               <Plus size={14} /> New note
+            </Button>
+          )}
+          {canWrite && (
+            <Button size="sm" variant="outline" onClick={newGroupInView}>
+              <SquareDashed size={14} /> New group
             </Button>
           )}
           <div className="ml-auto flex items-center gap-1">
@@ -276,6 +357,9 @@ export function CanvasPage() {
             className="absolute top-0 left-0 h-0 w-0 origin-top-left"
             style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}
           >
+            {canvas.groups.map((g) => (
+              <GroupArea key={g.id} group={g} />
+            ))}
             {canvas.notes.map((n) => (
               <NoteCard key={n.id} note={n} editing={editing === n.id} selected={selected === n.id} />
             ))}
@@ -290,6 +374,15 @@ export function CanvasPage() {
         onConfirm={remove}
       >
         <p>This removes the note and its comments. An idea or task made from it stays.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!deletingGroup}
+        onClose={() => setDeletingGroup(null)}
+        title="Delete group"
+        confirmLabel="Delete group"
+        onConfirm={removeGroup}
+      >
+        <p>The notes in this group stay on the canvas, without a group.</p>
       </ConfirmDialog>
     </CanvasContext.Provider>
   );

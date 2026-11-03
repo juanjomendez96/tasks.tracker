@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Note, NoteColor, NoteGroup, NotePatch } from "@/lib/types";
+import type { Note, NoteGroup, NoteGroupPatch, NotePatch } from "@/lib/types";
 
 /** What the canvas items can ask the page to do. One stable object, so items need not re-render. */
 export interface CanvasActions {
@@ -10,7 +10,9 @@ export interface CanvasActions {
   moveStart(e: React.PointerEvent, kind: "note" | "group", id: number): void;
   resizeStart(e: React.PointerEvent, kind: "note" | "group", id: number): void;
   saveNote(id: number, patch: NotePatch): void;
-  saveGroup(id: number, patch: { title?: string; color?: NoteColor }): void;
+  saveGroup(id: number, patch: NoteGroupPatch): void;
+  /** Fetch the canvas again (after a change made outside the page's own bookkeeping). */
+  reload(): void;
   askDelete(note: Note): void;
   askDeleteGroup(group: NoteGroup): void;
   openThread(id: number): void;

@@ -5,7 +5,8 @@ import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCanvasContext } from "./actions";
 import { NoteMarkdown } from "./NoteMarkdown";
-import { COLORS, colorOf } from "./palette";
+import { colorOf } from "./palette";
+import { Swatches } from "./Swatches";
 
 const tool =
   "grid h-6 w-6 place-items-center rounded text-ink-soft hover:bg-surface-2 hover:text-ink focus-visible:bg-surface-2";
@@ -132,19 +133,13 @@ export const NoteCard = memo(function NoteCard({
         )}
         {palette && canWrite && (
           <div className="absolute top-full right-0 mt-1 flex gap-1 rounded-chip border border-line bg-surface p-1.5 shadow-md">
-            {COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                aria-label={c.label}
-                title={c.label}
-                onClick={() => {
-                  setPalette(false);
-                  if (c.value !== note.color) actions.saveNote(note.id, { color: c.value });
-                }}
-                className={cn("h-5 w-5 rounded-full border border-ink/20", c.bg, c.value === note.color && "ring-2 ring-accent")}
-              />
-            ))}
+            <Swatches
+              value={note.color}
+              onPick={(c) => {
+                setPalette(false);
+                if (c !== note.color) actions.saveNote(note.id, { color: c });
+              }}
+            />
           </div>
         )}
       </div>

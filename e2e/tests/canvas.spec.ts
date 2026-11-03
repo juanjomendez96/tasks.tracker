@@ -312,3 +312,76 @@ test.describe("notes on the canvas", () => {
     expect(took).toBeLessThan(100);
   });
 });
+
+type ApiGroup = { id: number; title: string; color: string; x: number; y: number; width: number; height: number };
+const groupsOf = async (s: Seed) => ((await (await s.api.get(`/api/projects/${s.project.id}/canvas`)).json()) as { groups: ApiGroup[] }).groups;
+const addGroup = async (s: Seed, data: Record<string, unknown>) => {
+  const res = await s.api.post(`/api/projects/${s.project.id}/note-groups`, { data });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()) as ApiGroup;
+};
+const groupBox = (page: Page, title: string) => page.getByRole("group", { name: `Group ${title}` });
+
+test.describe("groups", () => {
+  test.beforeEach(async () => {
+    await clearCanvas(seed);
+    for (const g of await groupsOf(seed)) await seed.api.delete(`/api/note-groups/${g.id}`);
+  });
+
+  test("a group moves with its notes, a note dragged out leaves it and one dragged in joins it", async ({ page }) => {
+    // TEST-TT-011-25 verifies REQ-TT-011-06, REQ-TT-011-07 and REQ-TT-011-08.
+    const g = await addGroup(seed, { title: "Support ideas", color: "blue", x: 100, y: 100, width: 520, height: 340 });
+    const a = await addNote(seed, "Inside one", 130, 150, { group_id: g.id, color: "yellow" });
+    const b = await addNote(seed, "Inside two", 360, 250, { group_id: g.id, color: "pink" });
+    const c = await addNote(seed, "Outside note", 760, 150, { color: "green" });
+    await openCanvas(page);
+    await expect(groupBox(page, "Support ideas")).toBeVisible();
+
+    // dragging the header moves the group and, in one step, the notes in it
+    const header = groupBox(page, "Support ideas").locator("header");
+    const hb = (await header.boundingBox())!;
+    await dragBy(page, { x: hb.x + hb.width - 90, y: hb.y + hb.height / 2 }, 120, 60);
+    await expect.poll(async () => (await groupsOf(seed))[0].x).toBeCloseTo(220, 0);
+    expect((await groupsOf(seed))[0].y).toBeCloseTo(160, 0);
+    const moved = Object.fromEntries((await notesOf(seed)).map((n) => [n.id, n]));
+    expect([moved[a.id].x, moved[a.id].y]).toEqual([250, 210]);
+    expect([moved[b.id].x, moved[b.id].y]).toEqual([480, 310]);
+    expect([moved[c.id].x, moved[c.id].y]).toEqual([760, 150]);
+    await evidence(page, "canvas-groups");
+
+    // drag a note out: its centre ends outside every group, so it leaves
+    const out = await centre(note(page, "Inside one"));
+    await dragBy(page, out, 0, 240);
+    await expect.poll(async () => (await noteById(seed, a.id)).group_id).toBeNull();
+    expect((await noteById(seed, b.id)).group_id).toBe(g.id);
+
+    // drag it back in: it joins the group again
+    const back = await centre(note(page, "Inside one"));
+    await dragBy(page, back, 0, -200);
+    await expect.poll(async () => (await noteById(seed, a.id)).group_id).toBe(g.id);
+
+    // a group made on the canvas can be titled, recoloured, resized and deleted, keeping its notes
+    await page.getByRole("button", { name: "New group" }).click();
+    await expect.poll(async () => (await groupsOf(seed)).length).toBe(2);
+    const fresh = groupBox(page, "without a title");
+    await fresh.getByRole("button", { name: /Group title/ }).click();
+    await fresh.getByRole("textbox", { name: "Group title" }).fill("Later");
+    await fresh.getByRole("textbox", { name: "Group title" }).press("Enter");
+    await expect(groupBox(page, "Later")).toBeVisible();
+    await groupBox(page, "Later").getByRole("button", { name: "Group colour" }).click();
+    await groupBox(page, "Later").getByRole("button", { name: "Pink", exact: true }).click();
+    await expect.poll(async () => (await groupsOf(seed)).find((x) => x.title === "Later")?.color).toBe("pink");
+    const handle = (await groupBox(page, "Later").getByRole("button", { name: "Resize group" }).boundingBox())!;
+    const before = (await groupsOf(seed)).find((x) => x.title === "Later")!;
+    await dragBy(page, { x: handle.x + 6, y: handle.y + 6 }, 40, 30);
+    await expect.poll(async () => (await groupsOf(seed)).find((x) => x.title === "Later")?.width).toBe(before.width + 40);
+
+    await groupBox(page, "Support ideas").getByRole("button", { name: "Delete group" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete group" }).click();
+    await expect(groupBox(page, "Support ideas")).toHaveCount(0);
+    await expect.poll(async () => (await groupsOf(seed)).length).toBe(1);
+    const left = await notesOf(seed);
+    expect(left).toHaveLength(3); // no note was deleted
+    expect(left.every((n) => n.group_id === null)).toBe(true);
+  });
+});
