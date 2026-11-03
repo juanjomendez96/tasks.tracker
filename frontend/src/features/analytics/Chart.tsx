@@ -93,8 +93,14 @@ export function Chart({
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const motion = () => setAnimated(!media.matches);
     media.addEventListener("change", motion);
+    // A printed chart is drawn once, still (TT-022): the browser fires these around its print dialog.
+    const still = () => setAnimated(false);
+    window.addEventListener("beforeprint", still);
+    window.addEventListener("afterprint", motion);
     return () => {
       media.removeEventListener("change", motion);
+      window.removeEventListener("beforeprint", still);
+      window.removeEventListener("afterprint", motion);
       themeWatch.disconnect();
       resize.disconnect();
       instance.dispose();

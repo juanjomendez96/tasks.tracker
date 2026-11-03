@@ -854,7 +854,107 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
-    days: int | None = None  # days late, days overdue, or actual minus planned days
+    days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
+    from_column: str | None = None  # sent back: the column it left (TT-018)
+    to_column: str | None = None  # sent back: the column it went to
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
+
+
+# --- Flow (TT-018) -------------------------------------------------------------
+class ColumnTime(BaseModel):
+    """Days the tasks done in the period spent in one column, and who waits there now."""
+
+    column_id: int
+    name: str  # "deleted column" for a column that no longer exists
+    board_id: int | None
+    board_name: str | None
+    is_done: bool
+    median_days: float | None
+    p85_days: float | None
+    count: int  # tasks of the sample that spent time here
+    waiting: int  # open tasks in this column now
+
+
+class SentBackOut(BaseModel):
+    tasks: int  # tasks moved back at least once in the period
+    moves: int  # every backward move (the drill lists these)
+    done: int  # tasks with a done entry in the period
+    rate: float | None  # tasks ÷ done, in %; None without done tasks
+
+
+class FlowColumn(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
+    is_done: bool
+
+
+class FlowPoint(BaseModel):
+    day: date  # tasks per column at the end of this local day (or now, for today)
+    counts: list[int]  # in the order of CumulativeFlowOut.columns
+
+
+class CumulativeFlowOut(BaseModel):
+    columns: list[FlowColumn]  # done columns first, so they stack at the bottom
+    points: list[FlowPoint]  # daily up to 90 days, weekly (Sundays, then today) for 180 and 365
+
+
+class ScatterPoint(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    board_slug: str  # where the dot's task dialog opens
+    done_at: datetime
+    days: float
+
+
+class ScatterOut(BaseModel):
+    points: list[ScatterPoint]  # exactly the cycle_time drill
+    median_days: float | None
+    p85_days: float | None
+
+
+class FlowOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    columns: list[ColumnTime]
+    review_column_id: int | None  # picked on the page, else the column named Review
+    review_column_name: str | None
+    reviewed: DurationOut | None  # None when there is no review column
+    sent_back: SentBackOut
+    cumulative_flow: CumulativeFlowOut
+    cycle_scatter: ScatterOut
+    age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
+    open_total: int
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------

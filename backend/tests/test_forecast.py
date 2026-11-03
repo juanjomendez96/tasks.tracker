@@ -266,6 +266,35 @@ async def test_drill_downs_match_the_counts(client, project, seed, db):
     assert date.fromisoformat(hist.json()[0]["at"][:10]) >= TODAY - timedelta(days=42)
 
 
+async def test_forecast_lists_export_as_csv_for_their_target(client, project, seed, db):
+    """TEST-TT-022-01 verifies REQ-TT-022-01 for the forecast lists (TT-021): the CSV holds the
+    drill-down's rows for the chosen target."""
+    for d in range(1, 13):
+        await done_on(seed, d)
+    await open_tasks(seed, 4)
+    m = Milestone(project_id=project["id"], name="v1", target_date=TODAY)
+    db.add(m)
+    await db.flush()
+    for t in await open_tasks(seed, 2):
+        t.milestone_id = m.id
+    await seed.save()
+    base = f"/api/projects/{project['id']}/analytics/export.csv?"
+    sizes = {}
+    for kind in ("forecast_remaining", "forecast_history"):
+        params = {"kind": kind, "target": f"milestone:{m.id}"}
+        r = await client.get(base + urlencode(params))
+        assert r.status_code == 200, (kind, r.text)
+        keys = [line.split(",")[0] for line in r.text[1:].split("\r\n")[1:] if line]
+        listed = await client.get(
+            DRILL.format(id=project["id"])
+            + "?"
+            + urlencode({"kpi": kind, "target": params["target"]})
+        )
+        assert keys == [row["key"] for row in listed.json()], kind
+        sizes[kind] = len(keys)
+    assert sizes == {"forecast_remaining": 2, "forecast_history": 12}  # the milestone's, not all
+
+
 # --- Task 6: timing ----------------------------------------------------------------------------
 
 
