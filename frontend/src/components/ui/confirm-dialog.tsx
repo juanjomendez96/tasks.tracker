@@ -14,6 +14,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   pending = false,
+  pendingLabel = "Deleting…",
   error = null,
   requireText,
 }: {
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel: string;
   onConfirm: () => void;
   pending?: boolean;
+  pendingLabel?: string;
   error?: Error | null;
   requireText?: string;
 }) {
@@ -62,7 +64,7 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button type="submit" variant="destructive" disabled={!allowed || pending}>
-            {pending ? "Deleting…" : confirmLabel}
+            {pending ? pendingLabel : confirmLabel}
           </Button>
         </div>
       </form>

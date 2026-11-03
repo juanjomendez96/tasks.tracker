@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { TOKEN } from "./api";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
@@ -8,12 +7,13 @@ const AFFECTS: Record<string, string[]> = {
   link: ["board", "links", "activity"],
   comment: ["comments", "activity"],
   column: ["board"],
-  board: ["board", "boards", "idea"],
+  board: ["board", "boards", "idea", "activity"],
   field: ["board"],
   tag: ["board"],
   view: ["board"],
-  project: ["projects", "boards", "board", "ideas", "idea", "sessions"],
-  idea: ["ideas", "idea"],
+  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity"],
+  idea: ["ideas", "idea", "activity"],
   session: ["sessions", "session"],
 };
 const EVENTS = [
@@ -25,14 +25,14 @@ const EVENTS = [
   "link.created", "link.deleted", "comment.created", "comment.deleted",
   "project.created", "project.updated", "project.deleted",
   "idea.created", "idea.updated", "idea.deleted",
-  "session.updated",
+  "member.updated", "session.updated",
 ];
 
 /** Refetch whatever changed on the server (MCP edits, other tabs) as soon as it happens. */
 export function useLiveUpdates() {
   const qc = useQueryClient();
   useEffect(() => {
-    const source = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+    const source = new EventSource("/api/events"); // the session cookie authenticates it
     const refresh = (e: MessageEvent) => {
       for (const key of AFFECTS[e.type.split(".")[0]] ?? [])
         qc.invalidateQueries({ queryKey: [key] });

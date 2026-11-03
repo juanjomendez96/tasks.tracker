@@ -1,4 +1,4 @@
-"""In-process pub/sub feeding the SSE endpoint. Single API process, so no broker needed."""
+"""In-process pub/sub feeding the SSE endpoint, and the activity log. Single API process."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -6,15 +6,17 @@ from collections.abc import AsyncIterator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ActivityLog
+from app.services.principal import Principal
 
 _subscribers: set[asyncio.Queue[dict]] = set()
 
 
-def publish(event: str, data: dict) -> None:
+def publish(event: str, data: dict, project_id: int | None = None) -> None:
+    """Tell every open stream. `project_id` says who may hear it (None: everyone signed in)."""
     for queue in list(_subscribers):
         if queue.full():  # slow consumer: drop the oldest instead of blocking writers
             queue.get_nowait()
-        queue.put_nowait({"event": event, "data": data})
+        queue.put_nowait({"event": event, "data": data, "project_id": project_id})
 
 
 async def subscribe() -> AsyncIterator[dict]:
@@ -32,16 +34,21 @@ def record(
     entity_type: str,
     entity_id: int,
     action: str,
-    actor: str,
+    principal: Principal | None,
     payload: dict | None = None,
 ) -> None:
-    """Add an activity row to the current transaction (caller commits)."""
+    """Add an activity row to the current transaction (caller commits).
+
+    It names who acted (`actor_user_id`) and through what: `actor` is "claude" for the MCP
+    endpoint and "user" otherwise. System actions (no principal) leave the user empty.
+    """
     db.add(
         ActivityLog(
             entity_type=entity_type,
             entity_id=entity_id,
             action=action,
-            actor=actor,
+            actor=principal.actor if principal else "user",
+            actor_user_id=principal.user_id if principal else None,
             payload=payload or {},
         )
     )

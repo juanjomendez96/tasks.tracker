@@ -6,33 +6,41 @@ from sqlalchemy.orm import selectinload
 
 from app import schemas
 from app.models import Board, Column, Project, Task
-from app.services import events, fields, links, projects, tags
+from app.services import events, fields, links, permissions, projects, tags
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
+from app.services.principal import Principal
 
 STEP = projects.STEP
 
 
 # --- Boards ------------------------------------------------------------------
-async def list_boards(db: AsyncSession, project_id: int) -> list[Board]:
+async def _boards(db: AsyncSession, project_id: int) -> list[Board]:
     stmt = select(Board).where(Board.project_id == project_id).order_by(Board.position)
     return list((await db.scalars(stmt)).all())
 
 
-async def list_all_boards(db: AsyncSession) -> list[Board]:
-    """Every board of every active project, for navigation."""
+async def list_boards(db: AsyncSession, principal: Principal, project_id: int) -> list[Board]:
+    await projects.get_project(db, principal, project_id)
+    return await _boards(db, project_id)
+
+
+async def list_all_boards(db: AsyncSession, principal: Principal) -> list[Board]:
+    """Every board of every project the person can see, for navigation."""
     stmt = (
         select(Board)
         .join(Project, Project.id == Board.project_id)
-        .where(Project.archived.is_(False))
+        .where(Project.archived.is_(False), permissions.visible_clause(principal, Project.id))
         .order_by(Board.project_id, Board.position)
     )
     return list((await db.scalars(stmt)).all())
 
 
 async def get_board_row(db: AsyncSession, project_id: int, ref: int | str | None = None) -> Board:
-    """Resolve a board of the project by id or slug; None → the project's first board."""
-    boards = await list_boards(db, project_id)
+    """Resolve a board of the project by id or slug; None → the project's first board.
+
+    Internal: the caller has already checked the person's access to the project."""
+    boards = await _boards(db, project_id)
     if not boards:
         raise Invalid("project has no boards")
     if ref is None:
@@ -53,9 +61,9 @@ async def _unique_slug(db: AsyncSession, project_id: int, name: str) -> str:
 
 
 async def create_board(
-    db: AsyncSession, project_id: int, data: schemas.BoardCreate, actor: str = "user"
+    db: AsyncSession, principal: Principal, project_id: int, data: schemas.BoardCreate
 ) -> Board:
-    project = await projects.get_project(db, project_id)
+    project = await projects.get_project(db, principal, project_id, "administer")
     last = await db.scalar(select(func.max(Board.position)).where(Board.project_id == project.id))
     if data.copy_columns_from is not None:
         source = await get_board_row(db, project.id, data.copy_columns_from)
@@ -81,42 +89,50 @@ async def create_board(
     )
     db.add(board)
     await db.flush()
-    events.record(db, "board", board.id, "created", actor, {"name": board.name})
+    events.record(db, "board", board.id, "created", principal, {"name": board.name})
     await db.commit()
-    events.publish("board.created", {"id": board.id, "project_id": project.id})
+    events.publish("board.created", {"id": board.id, "project_id": project.id}, project.id)
     return board
 
 
-async def _get_board_by_id(db: AsyncSession, board_id: int) -> Board:
+async def get_board(
+    db: AsyncSession, principal: Principal, board_id: int, action: str = "read"
+) -> Board:
+    """A board by id, if the person may do `action` in its project (else it does not exist)."""
+    missing = f"board {board_id} not found"
     board = await db.get(Board, board_id)
     if board is None:
-        raise NotFound(f"board {board_id} not found")
+        raise NotFound(missing)
+    await permissions.authorize(db, principal, board.project_id, action, missing=missing)
     return board
 
 
 async def update_board(
-    db: AsyncSession, board_id: int, data: schemas.BoardUpdate, actor: str = "user"
+    db: AsyncSession, principal: Principal, board_id: int, data: schemas.BoardUpdate
 ) -> Board:
-    board = await _get_board_by_id(db, board_id)
+    board = await get_board(db, principal, board_id, "administer")
     apply_changes(board, data.model_dump(exclude_unset=True))
-    events.record(db, "board", board.id, "updated", actor)
+    events.record(db, "board", board.id, "updated", principal)
     await db.commit()
-    events.publish("board.updated", {"id": board.id, "project_id": board.project_id})
+    events.publish(
+        "board.updated", {"id": board.id, "project_id": board.project_id}, board.project_id
+    )
     return board
 
 
 async def reorder_boards(
-    db: AsyncSession, project_id: int, ids: list[int], actor: str = "user"
+    db: AsyncSession, principal: Principal, project_id: int, ids: list[int]
 ) -> list[Board]:
-    boards = await list_boards(db, project_id)
+    await projects.get_project(db, principal, project_id, "administer")
+    boards = await _boards(db, project_id)
     if sorted(ids) != sorted(b.id for b in boards):
         raise Invalid("ids must list every board of the project exactly once")
     by_id = {b.id: b for b in boards}
     for i, board_id in enumerate(ids):
         by_id[board_id].position = (i + 1) * STEP
-    events.record(db, "project", project_id, "boards_reordered", actor)
+    events.record(db, "project", project_id, "boards_reordered", principal)
     await db.commit()
-    events.publish("board.updated", {"project_id": project_id})
+    events.publish("board.updated", {"project_id": project_id}, project_id)
     return [by_id[i] for i in ids]
 
 
@@ -139,10 +155,10 @@ async def _relocate_tasks(db: AsyncSession, source_ids: list[int], target: Colum
 
 async def delete_board(
     db: AsyncSession,
+    principal: Principal,
     board_id: int,
     move_to: int | None = None,
     delete_tasks: bool = False,
-    actor: str = "user",
 ) -> None:
     """Delete a board.
 
@@ -151,8 +167,8 @@ async def delete_board(
     """
     if move_to is not None and delete_tasks:
         raise Invalid("choose either move_to or delete_tasks, not both")
-    board = await _get_board_by_id(db, board_id)
-    siblings = [b for b in await list_boards(db, board.project_id) if b.id != board.id]
+    board = await get_board(db, principal, board_id, "administer")
+    siblings = [b for b in await _boards(db, board.project_id) if b.id != board.id]
     if not siblings:
         raise Invalid("cannot delete the only board of a project; delete the project instead")
     column_ids = list(
@@ -173,17 +189,20 @@ async def delete_board(
     project_id = board.project_id
     await db.flush()
     await db.delete(board)
-    events.record(db, "board", board_id, "deleted", actor)
+    events.record(db, "board", board_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
-    events.publish("board.deleted", {"id": board_id, "project_id": project_id})
+    events.publish("board.deleted", {"id": board_id, "project_id": project_id}, project_id)
 
 
 async def board_view(
-    db: AsyncSession, project_ref: int | str, board_ref: int | str | None = None
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    board_ref: int | str | None = None,
 ) -> dict:
     """Everything the board screen needs, loaded in a handful of queries."""
-    project = await projects.get_project(db, project_ref)
-    boards = await list_boards(db, project.id)
+    project = await projects.get_project(db, principal, project_ref)
+    boards = await _boards(db, project.id)
     chosen = await get_board_row(db, project.id, board_ref)
     board = await db.scalar(
         select(Board)
@@ -229,51 +248,61 @@ async def resolve_column(db: AsyncSession, board_id: int, name_or_id: int | str 
 
 
 async def add_column(
-    db: AsyncSession, board_id: int, data: schemas.ColumnCreate, actor: str = "user"
+    db: AsyncSession, principal: Principal, board_id: int, data: schemas.ColumnCreate
 ) -> Column:
-    board = await _get_board_by_id(db, board_id)
+    board = await get_board(db, principal, board_id, "administer")
     last = await db.scalar(select(func.max(Column.position)).where(Column.board_id == board.id))
     column = Column(board_id=board.id, position=(last or 0) + STEP, **data.model_dump())
     db.add(column)
     await db.flush()
-    events.record(db, "column", column.id, "created", actor)
+    events.record(db, "column", column.id, "created", principal)
     await db.commit()
-    events.publish("column.created", {"id": column.id, "board_id": board.id})
+    events.publish("column.created", {"id": column.id, "board_id": board.id}, board.project_id)
     return column
 
 
-async def update_column(
-    db: AsyncSession, column_id: int, data: schemas.ColumnUpdate, actor: str = "user"
-) -> Column:
+async def _column_of(
+    db: AsyncSession, principal: Principal, column_id: int, action: str
+) -> tuple[Column, Board]:
     column = await _get_column(db, column_id)
+    board = await get_board(db, principal, column.board_id, action)
+    return column, board
+
+
+async def update_column(
+    db: AsyncSession, principal: Principal, column_id: int, data: schemas.ColumnUpdate
+) -> Column:
+    column, board = await _column_of(db, principal, column_id, "administer")
     apply_changes(column, data.model_dump(exclude_unset=True))
-    events.record(db, "column", column.id, "updated", actor)
+    events.record(db, "column", column.id, "updated", principal)
     await db.commit()
-    events.publish("column.updated", {"id": column.id, "board_id": column.board_id})
+    events.publish(
+        "column.updated", {"id": column.id, "board_id": column.board_id}, board.project_id
+    )
     return column
 
 
 async def reorder_columns(
-    db: AsyncSession, board_id: int, ids: list[int], actor: str = "user"
+    db: AsyncSession, principal: Principal, board_id: int, ids: list[int]
 ) -> list[Column]:
-    board = await _get_board_by_id(db, board_id)
+    board = await get_board(db, principal, board_id, "administer")
     columns = await _list_columns(db, board.id)
     if sorted(ids) != sorted(c.id for c in columns):
         raise Invalid("ids must list every column of the board exactly once")
     by_id = {c.id: c for c in columns}
     for i, column_id in enumerate(ids):
         by_id[column_id].position = (i + 1) * STEP
-    events.record(db, "board", board.id, "columns_reordered", actor)
+    events.record(db, "board", board.id, "columns_reordered", principal)
     await db.commit()
-    events.publish("column.updated", {"board_id": board.id})
+    events.publish("column.updated", {"board_id": board.id}, board.project_id)
     return [by_id[i] for i in ids]
 
 
 async def delete_column(
-    db: AsyncSession, column_id: int, move_to: int | None = None, actor: str = "user"
+    db: AsyncSession, principal: Principal, column_id: int, move_to: int | None = None
 ) -> None:
     """Delete a column. Its tasks are never dropped silently: move them with `move_to`."""
-    column = await _get_column(db, column_id)
+    column, board = await _column_of(db, principal, column_id, "administer")
     count = await db.scalar(select(func.count(Task.id)).where(Task.column_id == column.id))
     if count:
         if move_to is None:
@@ -285,6 +314,6 @@ async def delete_column(
         await db.flush()
     board_id = column.board_id
     await db.delete(column)
-    events.record(db, "column", column_id, "deleted", actor)
+    events.record(db, "column", column_id, "deleted", principal, {"project_id": board.project_id})
     await db.commit()
-    events.publish("column.deleted", {"id": column_id, "board_id": board_id})
+    events.publish("column.deleted", {"id": column_id, "board_id": board_id}, board.project_id)

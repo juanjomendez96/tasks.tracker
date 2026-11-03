@@ -57,7 +57,8 @@ function HistoryList({ entries }: { entries: Activity[] }) {
           />
           <p className="leading-snug break-words text-ink">{e.summary}</p>
           <p className="text-ink-soft">
-            {e.actor === "claude" ? "Claude" : "You"} · {formatMoment(e.created_at)}
+            {e.actor_name ?? "before accounts"}
+            {e.actor === "claude" && " via Claude"} · {formatMoment(e.created_at)}
           </p>
         </li>
       ))}

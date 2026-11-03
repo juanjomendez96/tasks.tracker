@@ -5,24 +5,25 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 
-from app import schemas
 from app.api import router as api_router
 from app.config import settings
 from app.db import SessionLocal, engine
 from app.mcp_server import build_app, mcp
 from app.models import Project
-from app.services import projects
-from app.services.errors import Invalid, NotFound
+from app.services import crypto, projects, users
+from app.services.errors import Forbidden, Invalid, NotFound, Unauthenticated
 
 mcp_app = build_app()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Seed a first project so the board is never empty on a fresh install.
+    crypto.check_secret_key()  # refuses to start without TRACKER_SECRET_KEY
     async with SessionLocal() as db:
+        # Seed a first project so the board is never empty on a fresh install.
         if await db.scalar(select(Project.id).limit(1)) is None:
-            await projects.create_project(db, schemas.ProjectCreate(name="Inbox"))
+            await projects.seed_first_project(db)
+        await users.bootstrap_admin(db)
     async with mcp.session_manager.run():  # sub-app lifespans don't run when mounted
         yield
     await engine.dispose()
@@ -41,6 +42,16 @@ app.add_middleware(
 @app.exception_handler(NotFound)
 async def not_found_handler(_: Request, exc: NotFound) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=404)
+
+
+@app.exception_handler(Forbidden)
+async def forbidden_handler(_: Request, exc: Forbidden) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=403)
+
+
+@app.exception_handler(Unauthenticated)
+async def unauthenticated_handler(_: Request, exc: Unauthenticated) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=401)
 
 
 @app.exception_handler(Invalid)

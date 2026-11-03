@@ -2,6 +2,11 @@ import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SecurityEvents } from "@/features/admin/SecurityEvents";
+import { Users } from "@/features/admin/Users";
+import { ChangePassword } from "@/features/auth/ChangePassword";
+import { SecuritySettings } from "@/features/auth/SecuritySettings";
+import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { Ideas } from "@/features/ideas/Ideas";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
@@ -9,14 +14,26 @@ import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
 import { Sessions } from "@/features/sessions/Sessions";
 import { Settings } from "@/features/settings/Settings";
+import { useMe } from "@/lib/auth";
 import { useProjects } from "@/lib/queries";
 import { useLiveUpdates } from "@/lib/sse";
 
 function Home() {
   const { data: projects } = useProjects();
+  const me = useMe();
   const [creating, setCreating] = useState(false);
   if (!projects) return null;
   if (projects[0]) return <Navigate to={`/p/${projects[0].slug}`} replace />;
+  if (me?.app_role !== "admin")
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
+        <FolderPlus size={32} className="text-ink-soft" />
+        <h1 className="text-2xl font-bold">No projects yet</h1>
+        <p className="text-ink-soft">
+          You are not a member of any project. Ask an administrator to add you to one.
+        </p>
+      </div>
+    );
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
       <FolderPlus size={32} className="text-ink-soft" />
@@ -32,6 +49,14 @@ function Home() {
 }
 
 export default function App() {
+  const me = useMe();
+  if (me === undefined) return null; // finding out whether we are signed in
+  if (me === null) return <SignIn />;
+  if (me.must_change_password) return <ChangePassword me={me} />;
+  return <Workspace />;
+}
+
+function Workspace() {
   useLiveUpdates();
   return (
     <div className="flex h-full">
@@ -47,6 +72,9 @@ export default function App() {
           </Route>
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/sessions" element={<Sessions />} />
+          <Route path="/settings/security" element={<SecuritySettings />} />
+          <Route path="/admin/users" element={<Users />} />
+          <Route path="/admin/security-events" element={<SecurityEvents />} />
         </Routes>
       </main>
     </div>

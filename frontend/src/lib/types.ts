@@ -17,6 +17,17 @@ export interface Project {
   icon: string;
   archived: boolean;
   settings: ProjectSettings;
+  /** The caller's role here; the server refuses what it does not allow. */
+  my_role: MemberRole | null;
+}
+
+export type MemberRole = "admin" | "editor" | "reviewer" | "auditor";
+
+export interface Member {
+  user_id: number;
+  username: string;
+  role: MemberRole;
+  boards: { board_id: number; role: MemberRole }[]; // roles of their own on single boards
 }
 
 export interface Board {
@@ -102,7 +113,8 @@ export interface TaskRef {
 export interface Activity {
   id: number;
   action: string;
-  actor: string; // "user" or "claude"
+  actor: string; // "user" or "claude": the channel
+  actor_name: string | null; // who; null for entries made before accounts existed
   summary: string; // e.g. "Moved from Todo to Done"
   created_at: string;
 }
@@ -219,3 +231,53 @@ export interface ClaudeSession {
 export interface SessionDetail extends ClaudeSession {
   tasks: { task_id: number; title: string; relation: string }[];
 }
+
+export type SignInState = "totp_required" | "enrol_required";
+export type AppRole = "admin" | "user" | "auditor";
+export type Me = {
+  id: number;
+  username: string;
+  display_name: string;
+  app_role: AppRole;
+  must_change_password: boolean;
+  csrf_token: string;
+};
+export type EnrolStart = { otpauth_uri: string; qr_svg: string };
+export type User = {
+  id: number;
+  username: string;
+  display_name: string;
+  app_role: AppRole;
+  must_change_password: boolean;
+  disabled: boolean;
+  locked: boolean;
+  mfa_enrolled: boolean;
+  created_at: string;
+};
+export type ApiToken = {
+  id: number;
+  name: string;
+  token_prefix: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+export type ProjectActivity = {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  action: string;
+  actor: string;
+  actor_name: string | null;
+  summary: string;
+  created_at: string;
+};
+export type SecurityEvent = {
+  id: number;
+  action: string;
+  actor_name: string | null;
+  actor: string;
+  summary: string;
+  created_at: string;
+};

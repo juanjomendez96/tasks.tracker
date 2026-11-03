@@ -19,6 +19,8 @@ import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { useAllBoards, useBoardView, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { Members } from "./Members";
+import { ProjectActivity } from "./ProjectActivity";
 import type { BoardView, Board, Column, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
 
 const input = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -643,8 +645,12 @@ const SECTIONS = [
   { id: "fields", label: "Custom fields" },
   { id: "tags", label: "Tags" },
   { id: "priorities", label: "Priorities" },
+  { id: "members", label: "Members" },
+  { id: "activity", label: "Activity" },
   { id: "danger", label: "Delete project" },
 ] as const;
+// Everyone in the project may see who is in it; the rest is for project admins.
+const FOR_EVERYONE = ["members", "activity"];
 
 export function Settings() {
   const { slug = "" } = useParams();
@@ -659,7 +665,9 @@ export function Settings() {
   const boardSlug = boards.some((b) => b.slug === requested) ? (requested as string) : (boards[0]?.slug ?? "");
   const { data: view } = useBoardView(slug, boardSlug);
   // The active tab lives in the URL hash, so the lane "Column settings" link (#columns) opens it directly.
-  const active = SECTIONS.find((s) => `#${s.id}` === hash)?.id ?? "general";
+  const isAdmin = project?.my_role === "admin";
+  const tabs = SECTIONS.filter((s) => isAdmin || FOR_EVERYONE.includes(s.id));
+  const active = tabs.find((s) => `#${s.id}` === hash)?.id ?? tabs[0]?.id ?? "general";
   const openTab = (id: string) => navigate({ search, hash: `#${id}` }, { replace: true });
   // Keep the hash when switching boards, otherwise the page would jump back to the first tab.
   const pickBoard = (board: string) => navigate({ search: `?board=${encodeURIComponent(board)}`, hash }, { replace: true });
@@ -670,7 +678,7 @@ export function Settings() {
       <div className="sticky top-0 z-10 -mx-6 bg-bg px-6 pt-1">
         <h2 className="mb-2 text-xl font-bold">Settings</h2>
         <div role="tablist" aria-label="Settings sections" className="flex gap-1 overflow-x-auto border-b border-line">
-          {SECTIONS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               role="tab"
@@ -696,6 +704,8 @@ export function Settings() {
         {active === "fields" && <Fields project={project} fields={view.fields} />}
         {active === "tags" && <Tags project={project} view={view} />}
         {active === "priorities" && <Priorities project={project} />}
+        {active === "members" && <Members project={project} boards={boards} />}
+        {active === "activity" && <ProjectActivity project={project} />}
         {active === "danger" && <DangerZone project={project} />}
       </div>
     </div>

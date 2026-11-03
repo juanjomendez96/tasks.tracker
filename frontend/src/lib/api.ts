@@ -22,12 +22,26 @@ import type {
   Comment,
   Priority,
   Subtask,
+  ApiToken,
+  ProjectActivity,
+  SecurityEvent,
+  Me,
+  Member,
+  MemberRole,
+  User,
+  AppRole,
+  SignInState,
+  EnrolStart,
   TaskLink,
   TaskRef,
   LinkKind,
 } from "./types";
 
-export const TOKEN = import.meta.env.VITE_TRACKER_TOKEN ?? "change-me";
+let csrfToken = "";
+/** The CSRF value of the signed-in session; sent on every write (see /api/auth/me). */
+export const setCsrfToken = (value: string) => {
+  csrfToken = value;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -41,8 +55,9 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
+    credentials: "same-origin",
     headers: {
-      Authorization: `Bearer ${TOKEN}`,
+      ...(init.method && init.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
     },
   });
@@ -66,15 +81,59 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  // signing in
+  me: () => request<Me>("/auth/me").catch((e) => (e instanceof ApiError && e.status === 401 ? null : Promise.reject(e))),
+  signIn: (username: string, password: string) =>
+    request<{ state: SignInState }>("/auth/sign-in", send("POST", { username, password })),
+  enrolStart: () => request<EnrolStart>("/auth/enrol/start", send("POST", {})),
+  enrolConfirm: (code: string) =>
+    request<Me & { recovery_codes: string[] }>("/auth/enrol/confirm", send("POST", { code })),
+  submitCode: (data: { code?: string; recovery_code?: string }) =>
+    request<Me>("/auth/totp", send("POST", data)),
+  signOut: () => request<void>("/auth/sign-out", send("POST", {})),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/password", send("POST", { current_password, new_password })),
+
+  // the audit trail
+  projectActivity: (projectId: number) => request<ProjectActivity[]>(`/projects/${projectId}/activity`),
+  securityEvents: () => request<SecurityEvent[]>("/security-events"),
+
+  // personal API tokens
+  tokens: () => request<ApiToken[]>("/tokens"),
+  createToken: (data: { name: string; expires_at?: string }) =>
+    request<ApiToken & { token: string }>("/tokens", send("POST", data)),
+  revokeToken: (id: number) => request<void>(`/tokens/${id}`, send("DELETE")),
+
+  // user administration (application admins)
+  users: () => request<User[]>("/users"),
+  createUser: (data: { username: string; password: string; app_role: AppRole }) =>
+    request<User>("/users", send("POST", data)),
+  updateUser: (id: number, data: { app_role?: AppRole; disabled?: boolean }) =>
+    request<User>(`/users/${id}`, send("PATCH", data)),
+  resetPassword: (id: number, password: string) =>
+    request<User>(`/users/${id}/password-reset`, send("POST", { password })),
+  resetMfa: (id: number) => request<User>(`/users/${id}/mfa-reset`, send("POST", {})),
+
   // projects & boards
   projects: () => request<Project[]>("/projects"),
-  createProject: (data: { name: string; description?: string; color?: string }) =>
+  createProject: (data: { name: string; description?: string; color?: string; first_admin_username: string }) =>
     request<Project>("/projects", send("POST", data)),
   deleteProject: (id: number) => request<void>(`/projects/${id}`, send("DELETE")),
   updateProject: (
     id: number,
     data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
+  members: (projectId: number) => request<Member[]>(`/projects/${projectId}/members`),
+  addMember: (projectId: number, data: { username: string; role: MemberRole }) =>
+    request<Member>(`/projects/${projectId}/members`, send("POST", data)),
+  setMemberRole: (projectId: number, userId: number, role: MemberRole) =>
+    request<void>(`/projects/${projectId}/members/${userId}`, send("PATCH", { role })),
+  removeMember: (projectId: number, userId: number) =>
+    request<void>(`/projects/${projectId}/members/${userId}`, send("DELETE")),
+  setBoardRole: (boardId: number, userId: number, role: MemberRole) =>
+    request<void>(`/boards/${boardId}/members/${userId}`, send("PUT", { role })),
+  clearBoardRole: (boardId: number, userId: number) =>
+    request<void>(`/boards/${boardId}/members/${userId}`, send("DELETE")),
   allBoards: () => request<Board[]>("/boards"),
   boardView: (project: string, board: string) =>
     request<BoardView>(`/projects/${project}/boards/${board}`),

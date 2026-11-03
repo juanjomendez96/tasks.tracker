@@ -1,9 +1,18 @@
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.models import FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+from app.models import (
+    AppRole,
+    FieldType,
+    IdeaStatus,
+    LinkKind,
+    MemberRole,
+    Priority,
+    SessionRelation,
+    Source,
+)
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Score = Annotated[int, Field(ge=1, le=5)]
@@ -41,6 +50,8 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
+    # Required when an application admin creates a project; becomes its first project admin.
+    first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
 
@@ -67,6 +78,8 @@ class ProjectOut(ORM):
     icon: str
     archived: bool
     settings: ProjectSettings
+    # The caller's role in this project (admin, editor, reviewer, auditor); the UI hides what it forbids.
+    my_role: str | None = None
 
 
 # --- Boards & columns --------------------------------------------------------
@@ -274,7 +287,8 @@ class TaskLinkOut(BaseModel):
 class ActivityOut(BaseModel):
     id: int
     action: str  # created, updated, moved, linked, unlinked, pull_request_added
-    actor: str  # "user" or "claude"
+    actor: str  # "user" or "claude": the channel
+    actor_name: str | None = None  # who; None for entries made before accounts existed
     summary: str  # readable sentence, e.g. "Moved from Todo to Done"
     created_at: datetime
 
@@ -414,3 +428,140 @@ class SessionOut(ORM):
 
 class SessionDetail(SessionOut):
     tasks: list[dict]  # [{task_id, title, relation}]
+
+
+# --- Sign-in -----------------------------------------------------------------------------
+class SignInIn(BaseModel):
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=300)
+
+
+class SignInOut(BaseModel):
+    state: Literal["totp_required", "enrol_required"]
+
+
+class CodeIn(BaseModel):
+    code: str | None = Field(default=None, max_length=20)
+    recovery_code: str | None = Field(default=None, max_length=60)
+
+
+class EnrolStartOut(BaseModel):
+    otpauth_uri: str
+    qr_svg: str
+
+
+class MeOut(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    app_role: str
+    must_change_password: bool
+    csrf_token: str
+
+
+class EnrolConfirmOut(MeOut):
+    recovery_codes: list[str]
+
+
+# --- Users --------------------------------------------------------------------------------
+Username = Annotated[str, StringConstraints(min_length=3, max_length=40, strip_whitespace=True)]
+
+
+class UserCreate(BaseModel):
+    username: Username
+    password: str = Field(max_length=300)
+    app_role: AppRole = AppRole.user
+    display_name: str = Field(default="", max_length=100)
+
+
+class UserUpdate(BaseModel):
+    app_role: AppRole | None = None
+    disabled: bool | None = None
+
+
+class PasswordReset(BaseModel):
+    password: str = Field(max_length=300)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=300)
+    new_password: str = Field(max_length=300)
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    app_role: AppRole
+    must_change_password: bool
+    disabled: bool
+    locked: bool
+    mfa_enrolled: bool
+    created_at: datetime
+
+
+# --- Members ------------------------------------------------------------------------------
+class BoardRole(BaseModel):
+    board_id: int
+    role: str
+
+
+class MemberOut(BaseModel):
+    user_id: int
+    username: str
+    role: str
+    boards: list[BoardRole] = []  # roles of their own on single boards
+
+
+class MemberAdd(BaseModel):
+    username: str = Field(max_length=100)
+    role: MemberRole = MemberRole.editor
+
+
+class MemberUpdate(BaseModel):
+    role: MemberRole
+
+
+class BoardMemberSet(BaseModel):
+    role: str  # editor, reviewer or auditor (checked by the service: admin is a 422)
+
+
+# --- Personal API tokens ------------------------------------------------------------------
+class TokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    expires_at: datetime | None = None
+
+
+class TokenOut(ORM):
+    id: int
+    name: str
+    token_prefix: str  # the first characters, to tell tokens apart; never enough to use one
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class TokenCreated(TokenOut):
+    token: str  # the whole value, shown only in this response
+
+
+# --- Audit trail --------------------------------------------------------------------------
+class ProjectActivityOut(BaseModel):
+    id: int
+    entity_type: str
+    entity_id: int
+    action: str
+    actor: str  # "user" or "claude": the channel
+    actor_name: str | None = None  # who; None for rows made before accounts existed
+    summary: str
+    created_at: datetime
+
+
+class SecurityEventOut(BaseModel):
+    id: int
+    action: str
+    actor_name: str | None = None
+    actor: str
+    summary: str
+    created_at: datetime

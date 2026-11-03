@@ -2,6 +2,7 @@
 
 Tasks Tracker is three containers and one database. The API owns the data, the MCP server and the REST
 routes are two doors into the same code, and the UI learns about changes over Server-Sent Events (SSE).
+Every caller signs in as a person, and every service checks that person's role before it acts.
 
 ## Containers and ports
 
@@ -23,30 +24,38 @@ serves it with nginx on port 8080. It also runs uvicorn without `--reload` and w
 The backend lives in [`backend/app`](../backend/app). It has three layers:
 
 - **Entry points, thin**: the REST routers in `app/api` and the MCP tools in
-  [`app/mcp_server.py`](../backend/app/mcp_server.py). They parse input, call a service and shape the
-  output. They hold no business rules.
-- **Services**: `app/services/*.py` hold the logic (tasks, boards, links, ideas, sessions and so on).
-  A service takes an `AsyncSession`, commits, writes an activity row and publishes an SSE event.
+  [`app/mcp_server.py`](../backend/app/mcp_server.py). They parse input, pass the principal to a service
+  and shape the output. They hold no business rules and no role checks.
+- **Services**: `app/services/*.py` hold the logic (tasks, boards, links, ideas, sessions, memberships and
+  so on). A service takes an `AsyncSession`, then the principal as its second argument, checks the
+  principal's role in `app/services/permissions.py`, commits, writes an activity row and publishes an SSE
+  event. `permissions.py` is the only place that decides access.
 - **Data**: [`app/models.py`](../backend/app/models.py) (SQLAlchemy models) and `app/db.py` (engine and
   sessions). Schema changes are Alembic migrations in `backend/alembic`.
 
-Errors from services are `NotFound` (HTTP 404) and `Invalid` (HTTP 422) in `app/services/errors.py`. The
-REST layer maps them to HTTP responses in `app/main.py`. The MCP layer turns them into `ToolError`s, so
-Claude sees the real message.
+Errors from services are `Unauthenticated` (HTTP 401), `Forbidden` (403), `NotFound` (404) and `Invalid`
+(422), all in `app/services/errors.py`. A project the person cannot see gives the same 404 as a project
+that does not exist. The REST layer maps the errors to HTTP responses in `app/main.py`. The MCP layer
+turns them into `ToolError`s, so Claude sees the real message.
 
-`app/main.py` also creates a first project called **Inbox** on startup when the database has no projects.
+On start-up, `app/main.py` checks `TRACKER_SECRET_KEY`, creates a first project called **Inbox** when the
+database has no projects, and creates the first application admin from `TRACKER_ADMIN_*` when no admin
+exists yet. The admin then becomes project admin of every project that already exists.
 
 ## How a change reaches the screen
 
 Every write goes through the same path, whether it comes from the UI or from Claude:
 
-1. A router (`app/api`) or an MCP tool (`app/mcp_server.py`) receives the request.
+1. A router (`app/api`) or an MCP tool (`app/mcp_server.py`) receives the request and its principal.
 2. It calls a service function in `app/services`.
-3. The service changes the rows and calls `events.record(...)`, which adds an `ActivityLog` row (the
-   history shown in the task dialog). The service then commits.
-4. After the commit, the service calls `events.publish(...)` with an event name such as `task.updated`.
+3. The service checks the role, changes the rows and calls `events.record(..., principal, ...)`, which
+   adds an `ActivityLog` row (the history shown in the task dialog) with the acting user. The service
+   then commits.
+4. After the commit, the service calls `events.publish(event, data, project_id)` with an event name such
+   as `task.updated`.
 5. `app/services/events.py` puts the event on the queue of every connected subscriber.
-6. The `/api/events` endpoint streams the queue to the browser as SSE.
+6. The `/api/events` endpoint streams the queue to the browser as SSE. Before it sends an event, it checks
+   that the subscriber may still see the project (`permissions.can_see`).
 7. [`frontend/src/lib/sse.ts`](../frontend/src/lib/sse.ts) listens for the named events. It maps the
    prefix of each event (`task` in `task.updated`) to TanStack Query keys, and invalidates them.
 8. TanStack Query refetches those queries, and the UI redraws.
@@ -59,10 +68,10 @@ digraph change_flow {
 
   caller [label="UI request (REST)\nor Claude (MCP tool)"];
   entry  [label="Router in app/api\nor MCP tool in mcp_server.py\n(thin)"];
-  svc    [label="Service in app/services\nchanges rows"];
+  svc    [label="Service in app/services\ncheck role, change rows"];
   commit [label="commit\n+ events.record()\n(ActivityLog row)"];
   pub    [label="events.publish()\nin-process queue per subscriber"];
-  sse    [label="GET /api/events\n(text/event-stream)"];
+  sse    [label="GET /api/events\n(text/event-stream, per-project check)"];
   sseTs  [label="frontend/src/lib/sse.ts\nevent prefix -> query keys"];
   query  [label="TanStack Query\ninvalidateQueries"];
   ui     [label="UI refetches\nand redraws"];
@@ -71,33 +80,118 @@ digraph change_flow {
 }
 ```
 
-The event names come from the services and are listed in `sse.ts`. Two details matter when you add a
+The event names come from the services and are listed in `sse.ts`. Three details matter when you add a
 new event:
 
 - Publish after the commit. A subscriber that refetches must see the new rows.
+- Pass the project id. `events.publish(event, data, project_id)` lets the stream decide who may receive
+  the event. A subscriber who loses access to a project stops receiving its events at once.
 - Name the event with its family (`task.created`, `comment.deleted`). `sse.ts` reads the family before
   the dot to choose which query keys to refresh, so an unknown family refreshes nothing.
 
 The subscriber queue holds 100 events. A slow consumer drops its oldest event rather than blocking writers.
-The queue lives in one API process, so the API must run as a single process.
+The queue lives in one API process, so the API must run as a single process. `project.deleted` carries
+only the id and goes to every signed-in subscriber, because nobody can see a deleted project any more.
 
 ## Authentication
 
-There is one shared secret, `TRACKER_TOKEN`, set in `.env`. It protects the REST API and MCP.
+Every caller becomes a **principal** (user id, application role and channel `ui`, `api` or `claude`)
+before any service runs. Two kinds of credential produce one:
 
-- **REST**: every route under `/api` depends on `require_token` in [`app/auth.py`](../backend/app/auth.py).
-  It accepts an `Authorization: Bearer <token>` header, or a `token` query parameter. The query parameter
-  exists because the browser's `EventSource` cannot set headers. The UI sends the header on normal
-  requests (`frontend/src/lib/api.ts`) and the query parameter for the SSE stream (`sse.ts`).
-- **MCP**: the `BearerAuth` wrapper in `app/mcp_server.py` checks the header only. Requests without a
-  valid bearer token get HTTP 401.
-- **Health**: `GET /health` is open. It runs `SELECT 1` against the database.
+- **The browser** holds a session cookie, obtained by signing in.
+- **Scripts and Claude Code** send a personal API token in the `Authorization: Bearer` header.
 
-The UI gets the token at build time from `VITE_TRACKER_TOKEN`, which the compose files set from
-`TRACKER_TOKEN`. Anyone who can load the UI can read the token, so the setup is for a single user on
-their own machine. Change the default `change-me` before any real use.
+Every route under `/api` depends on `current_principal` in [`app/auth.py`](../backend/app/auth.py), except
+the sign-in steps, which work with the pending cookie instead. A test lists the routes and fails when one
+of them lacks the check, so a new route is closed until it is checked. `GET /health` is the only open route. It runs
+`SELECT 1` against the database.
+
+### Sign-in
+
+Signing in has two steps, with a short pending state in between:
+
+1. **Password.** `POST /api/auth/sign-in` checks the username and the Argon2id hash. A correct password
+   creates a row in `pending_logins` (valid for five minutes, used once) and sets the `tt_pending` cookie,
+   which is sent only to `/api/auth`. If the account has no confirmed authenticator, the next step is
+   enrolment: the server returns a QR code as SVG, the person confirms a code, and the server returns ten
+   recovery codes, shown once.
+2. **Code.** `POST /api/auth/totp` takes a six-digit TOTP code (RFC 6238, one step of drift allowed) or
+   one recovery code. A TOTP code works once: the last accepted step is stored, and a repeat is refused.
+   A recovery code works once.
+
+Five failed steps lock the account for 15 minutes. An unknown username gets the same answer as a wrong
+password, and a locked account gets the same answer too, so the responses do not reveal which accounts
+exist. Disabled accounts cannot sign in.
+
+```dot
+digraph sign_in_flow {
+  rankdir=LR;
+  node [shape=box, style="rounded", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+
+  form  [label="Sign-in page\nusername + password"];
+  pw    [label="POST /api/auth/sign-in\npassword step"];
+  pend  [label="pending_logins row, 5 min\ntt_pending cookie"];
+  enrol [label="no confirmed authenticator:\nQR code, confirm code,\n10 recovery codes"];
+  code  [label="POST /api/auth/totp\nTOTP or recovery code"];
+  sess  [label="sessions row, 12 h\ntt_session cookie", style="rounded,filled", fillcolor="#e3f4e3"];
+  me    [label="GET /api/auth/me\nCSRF value for the page"];
+  write [label="cookie writes send\nX-CSRF-Token", style="rounded,filled", fillcolor="#fde7e3"];
+
+  form -> pw    [label="submit"];
+  pw -> pend    [label="password ok"];
+  pend -> enrol [label="no confirmed TOTP"];
+  pend -> code  [label="confirmed TOTP"];
+  enrol -> sess [label="valid code"];
+  code -> sess  [label="valid, unused code"];
+  sess -> me;
+  me -> write;
+}
+```
+
+### Sessions and CSRF
+
+A session is a row in `sessions`, valid for 12 hours. The browser holds the random value in the `tt_session`
+cookie. The cookie is `HttpOnly`, `SameSite=Lax` and `Path=/`, and it is `Secure` only when the request
+came over HTTPS. The database stores only a SHA-256 hash of the value.
+
+Sign-out deletes the session. So do disabling an account, resetting its authenticator and the session's
+expiry. A password change or an admin's password reset ends the user's other sessions.
+
+Every session has a CSRF value. `GET /api/auth/me` returns it to the page, and the page sends it as the
+`X-CSRF-Token` header on each write it makes with the cookie. The server compares the two values in
+constant time. A bearer token needs no CSRF value, because a browser does not add that header by itself.
+
+### Personal API tokens
+
+A signed-in person creates a token on the **Security** page (`/settings/security`). The value starts with
+`tt_`, carries 32 random bytes, and is shown once. The database stores its SHA-256 hash. Lists show the
+first eight characters, the name, the dates and when it was last used. A token has no scopes: it has the
+rights of its owner. Creating or revoking a token needs a session, so a token cannot make another token.
+A revoked token stops working at once.
+
+### MCP
+
+The `BearerAuth` wrapper in `app/mcp_server.py` resolves the bearer token into a principal and stores it
+in a context variable. Each MCP tool then runs with that principal, so Claude acts as the token's owner and
+is limited by that person's roles. Requests without a valid token get HTTP 401.
+
+### Secrets
+
+- `TRACKER_SECRET_KEY` is 32 random bytes, base64-encoded, in `.env`. It keys AES-GCM encryption of the
+  TOTP secrets in the database. The API refuses to start without a real key, so the placeholder in
+  `.env.example` does not run.
+- Passwords are hashed with Argon2id. Recovery codes and tokens are random values stored as SHA-256 hashes.
+- `TRACKER_ADMIN_*` set the first admin. They are read only while no application admin exists.
+- The structured log never includes request bodies for `/api/auth/*`. Security events are written to the
+  activity log with ids and action names only, never with a password, code or token.
 
 CORS is limited to `CORS_ORIGINS` (default `http://localhost:5173`).
+
+### Roles
+
+The application role and the project roles are described in [data-model.md](data-model.md#roles). Each
+service checks them in `services/permissions.py`, and the API and MCP share that check.
 
 ## The MCP mount
 
@@ -108,9 +202,9 @@ In `app/main.py` the MCP app is mounted at `/` after the API router, so `/api` a
 and `/mcp` falls through to MCP. The FastAPI lifespan starts the MCP session manager, because the lifespan
 of a mounted sub-app does not run on its own.
 
-Claude Code reaches it at `http://localhost:8000/mcp` with the bearer token. The repository's
-[`.mcp.json`](../.mcp.json) holds that configuration. Tool and resource definitions are listed in
-[mcp-tools.md](mcp-tools.md).
+Claude Code reaches it at `http://localhost:8000/mcp` with a personal token in `TRACKER_API_TOKEN`. The
+repository's [`.mcp.json`](../.mcp.json) sends that token. Tool and resource definitions, and the role each
+one needs, are listed in [mcp-tools.md](mcp-tools.md).
 
 ## Running the API
 

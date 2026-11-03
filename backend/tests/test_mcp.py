@@ -1,24 +1,12 @@
-"""Call MCP tools in-process (same functions the HTTP transport dispatches to)."""
-
-import json
+"""The MCP tools, called in-process as the test admin (see mcp_helpers)."""
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from app.mcp_server import mcp
+from tests.mcp_helpers import call, payload
 
-
-async def call(tool_name: str, /, **args):
-    # positional-only so tools may take an argument called `name`
-    return await mcp.call_tool(tool_name, args)
-
-
-def payload(result):
-    """Extract the JSON payload from a tool result (structured or text content)."""
-    structured = getattr(result, "structured_content", None)
-    if structured:
-        return structured.get("result", structured)
-    return json.loads(result.content[0].text)
+pytestmark = pytest.mark.usefixtures("claude_acts_as_the_admin")
 
 
 async def test_tools_registered():

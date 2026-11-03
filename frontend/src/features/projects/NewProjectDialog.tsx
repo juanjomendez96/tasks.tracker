@@ -5,6 +5,7 @@ import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { SWATCHES } from "@/lib/color";
+import { useMe } from "@/lib/auth";
 import { useInvalidating } from "@/lib/queries";
 
 const field = "w-full rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -13,9 +14,11 @@ const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-
 
 export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const me = useMe();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [color, setColor] = useState(SWATCHES[0]);
+  const [firstAdmin, setFirstAdmin] = useState(me?.username ?? "");
   const create = useInvalidating(api.createProject, ["projects", "boards"]);
   const { reset } = create;
 
@@ -24,14 +27,15 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
     setName("");
     setDescription("");
     setColor(SWATCHES[0]);
+    setFirstAdmin(me?.username ?? "");
     reset();
-  }, [open, reset]);
+  }, [open, reset, me?.username]);
 
   const slug = slugify(name);
   const submit = () => {
     if (!slug) return;
     create.mutate(
-      { name: name.trim(), description: description.trim() || undefined, color },
+      { name: name.trim(), description: description.trim() || undefined, color, first_admin_username: firstAdmin.trim() },
       {
         onSuccess: (project) => {
           onClose();
@@ -76,6 +80,17 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-ink-soft">
+          First project admin
+          <input
+            value={firstAdmin}
+            onChange={(e) => setFirstAdmin(e.target.value)}
+            placeholder="username"
+            className={field}
+          />
+          <span>Runs the project and adds its other members. It can be you.</span>
+        </label>
+
+        <label className="flex flex-col gap-1 text-xs text-ink-soft">
           Description <span className="opacity-70">(optional)</span>
           <textarea
             rows={3}
@@ -103,7 +118,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!slug || create.isPending}>
+          <Button type="submit" disabled={!slug || !firstAdmin.trim() || create.isPending}>
             {create.isPending ? "Creating…" : "Create project"}
           </Button>
         </div>

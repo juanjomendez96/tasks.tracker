@@ -1,5 +1,6 @@
 """MCP server exposing the board to Claude. Thin wrappers over app.services (actor='claude')."""
 
+import contextvars
 import functools
 import json
 
@@ -9,7 +10,6 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.auth import _valid
 from app.db import SessionLocal
 from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
 from app.services import (
@@ -22,10 +22,15 @@ from app.services import (
     sessions,
     tags,
     tasks,
+    tokens,
 )
-from app.services.errors import Invalid, NotFound
+from app.services.errors import Forbidden, Invalid, NotFound, Unauthenticated
+from app.services.principal import Principal
 
-ACTOR = "claude"
+# Who is calling: set by BearerAuth from the personal token of the request.
+current_principal: contextvars.ContextVar[Principal | None] = contextvars.ContextVar(
+    "current_principal", default=None
+)
 
 mcp = MCPServer(
     "tasks-tracker",
@@ -54,10 +59,17 @@ def tool(fn):
     async def wrapper(*args, **kwargs):
         try:
             return await fn(*args, **kwargs)
-        except (NotFound, Invalid, ValueError) as exc:
+        except (NotFound, Invalid, Forbidden, Unauthenticated, ValueError) as exc:
             raise ToolError(str(exc)) from exc
 
     return mcp.tool()(wrapper)
+
+
+def _principal() -> Principal:
+    who = current_principal.get()
+    if who is None:
+        raise ToolError("not signed in: send a personal API token")
+    return who
 
 
 def _dump(schema: type[BaseModel], row) -> dict:
@@ -73,14 +85,14 @@ def _given(**values) -> dict:
     return {k: v for k, v in values.items() if v is not None}
 
 
-async def _project_id(db: AsyncSession, project: str | None) -> int | None:
+async def _project_id(db: AsyncSession, who: Principal, project: str | None) -> int | None:
     """Resolve an optional project slug or id to its id."""
-    return (await projects.get_project(db, project)).id if project else None
+    return (await projects.get_project(db, who, project)).id if project else None
 
 
-async def _board(db: AsyncSession, project: str, board: str | None):
+async def _board(db: AsyncSession, who: Principal, project: str, board: str | None):
     """(project, board) rows; board=None → the project's first board."""
-    proj = await projects.get_project(db, project)
+    proj = await projects.get_project(db, who, project)
     return proj, await boards.get_board_row(db, proj.id, board)
 
 
@@ -88,8 +100,9 @@ async def _board(db: AsyncSession, project: str, board: str | None):
 @tool
 async def list_projects() -> list[dict]:
     """List active projects (id, slug, name, description)."""
+    principal = _principal()
     async with SessionLocal() as db:
-        rows = await projects.list_projects(db)
+        rows = await projects.list_projects(db, principal)
         return [_dump(schemas.ProjectOut, p) for p in rows]
 
 
@@ -100,8 +113,9 @@ async def get_board(project: str, board: str | None = None) -> dict:
     `project` and `board` are slug or id; board defaults to the project's first board.
     Task `fields` hold custom field values keyed by field key.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        view = await boards.board_view(db, project, board)
+        view = await boards.board_view(db, principal, project, board)
         return {
             "project": _dump(schemas.ProjectOut, view["project"]),
             "boards": [_dump(schemas.BoardOut, b) for b in view["boards"]],
@@ -122,11 +136,21 @@ async def get_board(project: str, board: str | None = None) -> dict:
 
 
 @tool
-async def create_project(name: str, description: str = "") -> dict:
-    """Create a project with one board ("Board") and the default columns."""
+async def create_project(name: str, description: str = "", first_admin: str | None = None) -> dict:
+    """Create a project with one board ("Board") and the default columns (application admins only).
+
+    `first_admin` is the username of its first project admin; it defaults to you.
+    """
+    principal = _principal()
     async with SessionLocal() as db:
         proj = await projects.create_project(
-            db, schemas.ProjectCreate(name=name, description=description), ACTOR
+            db,
+            principal,
+            schemas.ProjectCreate(
+                name=name,
+                description=description,
+                first_admin_username=first_admin or principal.username,
+            ),
         )
         return _dump(schemas.ProjectOut, proj)
 
@@ -141,20 +165,26 @@ async def update_project(
 ) -> dict:
     """Change a project's name, description, accent colour (#rrggbb) or priority colours."""
     settings = {"priority_colors": priority_colors} if priority_colors else None
+    principal = _principal()
     async with SessionLocal() as db:
-        proj = await projects.get_project(db, project)
+        proj = await projects.get_project(db, principal, project)
         data = schemas.ProjectUpdate(
             **_given(name=name, description=description, color=color, settings=settings)
         )
-        return _dump(schemas.ProjectOut, await projects.update_project(db, proj.id, data, ACTOR))
+        return _dump(
+            schemas.ProjectOut, await projects.update_project(db, principal, proj.id, data)
+        )
 
 
 @tool
 async def list_boards(project: str) -> list[dict]:
     """List a project's boards in order."""
+    principal = _principal()
     async with SessionLocal() as db:
-        proj = await projects.get_project(db, project)
-        return [_dump(schemas.BoardOut, b) for b in await boards.list_boards(db, proj.id)]
+        proj = await projects.get_project(db, principal, project)
+        return [
+            _dump(schemas.BoardOut, b) for b in await boards.list_boards(db, principal, proj.id)
+        ]
 
 
 @tool
@@ -162,16 +192,17 @@ async def create_board(
     project: str, name: str, copy_columns_from: str | None = None, color: str | None = None
 ) -> dict:
     """Add a board to a project. It gets the default columns, or a copy of another board's."""
+    principal = _principal()
     async with SessionLocal() as db:
-        proj = await projects.get_project(db, project)
+        proj = await projects.get_project(db, principal, project)
         source_id = None
         if copy_columns_from:
             source_id = (await boards.get_board_row(db, proj.id, copy_columns_from)).id
         board = await boards.create_board(
             db,
+            principal,
             proj.id,
             schemas.BoardCreate(name=name, color=color, copy_columns_from=source_id),
-            ACTOR,
         )
         return _dump(schemas.BoardOut, board)
 
@@ -186,10 +217,11 @@ async def add_column(
     is_done: bool = False,
 ) -> dict:
     """Add a column at the end of a board."""
+    principal = _principal()
     async with SessionLocal() as db:
-        _, brd = await _board(db, project, board)
+        _, brd = await _board(db, principal, project, board)
         data = schemas.ColumnCreate(name=name, color=color, wip_limit=wip_limit, is_done=is_done)
-        return _dump(schemas.ColumnOut, await boards.add_column(db, brd.id, data, ACTOR))
+        return _dump(schemas.ColumnOut, await boards.add_column(db, principal, brd.id, data))
 
 
 @tool
@@ -203,13 +235,14 @@ async def update_column(
     is_done: bool | None = None,
 ) -> dict:
     """Rename or restyle a column (found by name or id). Only the values you pass change."""
+    principal = _principal()
     async with SessionLocal() as db:
-        _, brd = await _board(db, project, board)
+        _, brd = await _board(db, principal, project, board)
         col = await boards.resolve_column(db, brd.id, column)
         data = schemas.ColumnUpdate(
             **_given(name=name, color=color, wip_limit=wip_limit, is_done=is_done)
         )
-        return _dump(schemas.ColumnOut, await boards.update_column(db, col.id, data, ACTOR))
+        return _dump(schemas.ColumnOut, await boards.update_column(db, principal, col.id, data))
 
 
 @tool
@@ -225,23 +258,25 @@ async def define_field(
     type: text | number | select | date | checkbox | url. `options` are required for select.
     The field key (used in task `fields`) is derived from the label, e.g. "Skill" -> "skill".
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        proj = await projects.get_project(db, project)
+        proj = await projects.get_project(db, principal, project)
         data = schemas.FieldCreate(
             label=label,
             type=type,
             options=[schemas.FieldOption(value=o) for o in options or []],
             show_on_card=show_on_card,
         )
-        return _dump(schemas.FieldOut, await fields.create_field(db, proj.id, data, ACTOR))
+        return _dump(schemas.FieldOut, await fields.create_field(db, principal, proj.id, data))
 
 
 @tool
 async def set_tag_color(project: str, tag: str, color: str) -> dict:
     """Give a tag a colour (#rrggbb) within a project."""
+    principal = _principal()
     async with SessionLocal() as db:
-        proj = await projects.get_project(db, project)
-        return await tags.set_color(db, proj.id, tag, schemas.TagColorIn(color=color), ACTOR)
+        proj = await projects.get_project(db, principal, project)
+        return await tags.set_color(db, principal, proj.id, tag, schemas.TagColorIn(color=color))
 
 
 # --- Tasks -------------------------------------------------------------------
@@ -260,8 +295,9 @@ async def search_tasks(
 
     `board` and `column` require `project`. `fields` e.g. {"skill": "fastapi"}.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        project_id = await _project_id(db, project)
+        project_id = await _project_id(db, principal, project)
         if (board or column) and project_id is None:
             raise ValueError("`board` and `column` require `project`")
         board_id = column_id = None
@@ -272,6 +308,7 @@ async def search_tasks(
                 column_id = (await boards.resolve_column(db, brd.id, column)).id
         rows = await tasks.search_tasks(
             db,
+            principal,
             project_id,
             column_id,
             tag,
@@ -306,12 +343,14 @@ async def create_task(
 
     `fields` sets custom field values by key, e.g. {"skill": "fastapi"} (see get_board).
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        proj, brd = await _board(db, project, board)
+        proj, brd = await _board(db, principal, project, board)
         col = await boards.resolve_column(db, brd.id, column)
-        parent_id = await tasks.resolve_id(db, parent) if parent is not None else None
+        parent_id = await tasks.resolve_id(db, principal, parent) if parent is not None else None
         task = await tasks.create_task(
             db,
+            principal,
             schemas.TaskCreate(
                 project_id=proj.id,
                 board_id=brd.id,
@@ -326,7 +365,6 @@ async def create_task(
                 parent_id=parent_id,
                 source=Source.mcp,
             ),
-            ACTOR,
         )
         return _task(task)
 
@@ -360,9 +398,10 @@ async def update_task(
             fields=fields,
         )
     )
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        return _task(await tasks.update_task(db, task_id, data, ACTOR))
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        return _task(await tasks.update_task(db, principal, task_id, data))
 
 
 @tool
@@ -374,16 +413,19 @@ async def get_task(task_id: int | str) -> dict:
     Each link is described from this task's point of view, e.g. kind "blocked_by" with label
     "is blocked by" and the other task's title, board and column.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        task = await tasks.get_task_annotated(db, task_id)
-        found = await links.list_links(db, task_id)
-        notes = await comments.list_comments(db, task_id)
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        task = await tasks.get_task_annotated(db, principal, task_id)
+        found = await links.list_links(db, principal, task_id)
+        notes = await comments.list_comments(db, principal, task_id)
         return {
             **_task(task),
             "links": [link.model_dump(mode="json") for link in found],
             "comments": [_dump(schemas.CommentOut, c) for c in notes],
-            "subtasks": [s.model_dump(mode="json") for s in await tasks.list_subtasks(db, task_id)],
+            "subtasks": [
+                s.model_dump(mode="json") for s in await tasks.list_subtasks(db, principal, task_id)
+            ],
         }
 
 
@@ -394,9 +436,10 @@ async def add_comment(task_id: int | str, text: str) -> dict:
 
     `task_id` is the task's key (e.g. "TT-001") or its numeric id.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        added = await comments.add_comment(db, task_id, schemas.CommentCreate(body=text), ACTOR)
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        added = await comments.add_comment(db, principal, task_id, schemas.CommentCreate(body=text))
         return _dump(schemas.CommentOut, added)
 
 
@@ -406,9 +449,10 @@ async def add_pull_request(task_id: int | str, url: str) -> dict:
 
     Call this when you open a PR for a task, so the board shows where the work is under review.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        return _task(await tasks.add_pull_request(db, task_id, url, ACTOR))
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        return _task(await tasks.add_pull_request(db, principal, task_id, url))
 
 
 @tool
@@ -419,11 +463,12 @@ async def link_tasks(task_id: int | str, other_task_id: int | str, kind: LinkKin
     follows_up, followed_up_by. Linking once is enough: the other task shows the inverse
     ("blocks" on A reads "is blocked by" on B).
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        other = await tasks.resolve_id(db, other_task_id)
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        other = await tasks.resolve_id(db, principal, other_task_id)
         data = schemas.LinkCreate(other_id=other, kind=kind)
-        return (await links.add_link(db, task_id, data, ACTOR)).model_dump(mode="json")
+        return (await links.add_link(db, principal, task_id, data)).model_dump(mode="json")
 
 
 @tool
@@ -431,10 +476,11 @@ async def unlink_tasks(
     task_id: int | str, other_task_id: int | str, kind: LinkKind | None = None
 ) -> dict:
     """Remove the link(s) between two tasks; pass `kind` to remove only that one."""
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        other = await tasks.resolve_id(db, other_task_id)
-        removed = await links.remove_between(db, task_id, other, kind, ACTOR)
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        other = await tasks.resolve_id(db, principal, other_task_id)
+        removed = await links.remove_between(db, principal, task_id, other, kind)
         return {"removed": removed}
 
 
@@ -448,9 +494,10 @@ async def move_task(
     """
     if position not in ("top", "bottom"):
         raise ValueError("position must be 'top' or 'bottom'")
+    principal = _principal()
     async with SessionLocal() as db:
-        task_id = await tasks.resolve_id(db, task_id)
-        task = await tasks.get_task(db, task_id)
+        task_id = await tasks.resolve_id(db, principal, task_id)
+        task = await tasks.get_task(db, principal, task_id)
         board_ref = board
         if board_ref is None:
             board_ref = (await db.get(Column, task.column_id)).board_id
@@ -458,10 +505,10 @@ async def move_task(
         col = await boards.resolve_column(db, brd.id, column)
         first = None
         if position == "top":
-            others = await tasks.search_tasks(db, column_id=col.id, limit=2)
+            others = await tasks.search_tasks(db, principal, column_id=col.id, limit=2)
             first = next((t.id for t in others if t.id != task_id), None)
         moved = await tasks.move_task(
-            db, task_id, schemas.TaskMove(column_id=col.id, before_id=first), ACTOR
+            db, principal, task_id, schemas.TaskMove(column_id=col.id, before_id=first)
         )
         return _task(moved)
 
@@ -480,8 +527,9 @@ async def add_idea(
     tags: list[str] | None = None,
 ) -> dict:
     """Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high)."""
+    principal = _principal()
     async with SessionLocal() as db:
-        project_id = await _project_id(db, project)
+        project_id = await _project_id(db, principal, project)
         data = schemas.IdeaCreate(
             project_id=project_id,
             title=title,
@@ -493,7 +541,7 @@ async def add_idea(
             links=links or [],
             tags=tags or [],
         )
-        return _dump(schemas.IdeaOut, await ideas.create_idea(db, data, ACTOR))
+        return _dump(schemas.IdeaOut, await ideas.create_idea(db, principal, data))
 
 
 @tool
@@ -523,8 +571,9 @@ async def update_idea(
             status=status,
         )
     )
+    principal = _principal()
     async with SessionLocal() as db:
-        return _dump(schemas.IdeaOut, await ideas.update_idea(db, idea_id, data, ACTOR))
+        return _dump(schemas.IdeaOut, await ideas.update_idea(db, principal, idea_id, data))
 
 
 @tool
@@ -538,9 +587,10 @@ async def list_ideas(
 
     sort: newest | impact | effort | quick_wins (high impact for low effort first).
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        project_id = await _project_id(db, project)
-        rows = await ideas.list_ideas(db, project_id, status, tag, sort)
+        project_id = await _project_id(db, principal, project)
+        rows = await ideas.list_ideas(db, principal, project_id, status, tag, sort)
         return [i.model_dump(mode="json") for i in rows]
 
 
@@ -556,12 +606,13 @@ async def promote_idea(
     Without `titles` the idea becomes one task carrying its problem/outcome/notes. With `titles`
     it is split into one task per title. `board` defaults to the first board, `column` to its first.
     """
+    principal = _principal()
     async with SessionLocal() as db:
-        idea = await ideas.get_idea(db, idea_id)
+        idea = await ideas.get_idea(db, principal, idea_id)
         brd = await boards.get_board_row(db, idea.project_id, board)
         col = await boards.resolve_column(db, brd.id, column)
         data = schemas.IdeaPromote(board_id=brd.id, column_id=col.id, titles=titles)
-        _, created = await ideas.promote_idea(db, idea_id, data, ACTOR)
+        _, created = await ideas.promote_idea(db, principal, idea_id, data)
         return [_task(t) for t in created]
 
 
@@ -576,10 +627,12 @@ async def start_session(
     model: str | None = None,
 ) -> dict:
     """Register (or resume) the current Claude session. Idempotent on `external_session_id`."""
+    principal = _principal()
     async with SessionLocal() as db:
-        project_id = await _project_id(db, project)
+        project_id = await _project_id(db, principal, project)
         row = await sessions.start_session(
             db,
+            principal,
             schemas.SessionStart(
                 external_session_id=external_session_id,
                 project_id=project_id,
@@ -588,7 +641,6 @@ async def start_session(
                 git_branch=git_branch,
                 model=model,
             ),
-            ACTOR,
         )
         return _dump(schemas.SessionOut, row)
 
@@ -596,8 +648,9 @@ async def start_session(
 @tool
 async def log_session_note(session: str, text: str) -> dict:
     """Append a timestamped markdown note (decision, finding, blocker) to a session."""
+    principal = _principal()
     async with SessionLocal() as db:
-        row = await sessions.add_note(db, session, schemas.SessionNote(text=text), ACTOR)
+        row = await sessions.add_note(db, principal, session, schemas.SessionNote(text=text))
         return _dump(schemas.SessionOut, row)
 
 
@@ -606,19 +659,21 @@ async def link_task_to_session(
     session: str, task_id: int, relation: SessionRelation = SessionRelation.worked_on
 ) -> dict:
     """Link a task to a session as created | worked_on | completed."""
+    principal = _principal()
     async with SessionLocal() as db:
         await sessions.link_task(
-            db, session, schemas.SessionLink(task_id=task_id, relation=relation), ACTOR
+            db, principal, session, schemas.SessionLink(task_id=task_id, relation=relation)
         )
-        return (await sessions.detail(db, session)).model_dump(mode="json")
+        return (await sessions.detail(db, principal, session)).model_dump(mode="json")
 
 
 @tool
 async def end_session(session: str, summary: str = "") -> dict:
     """Close a session with a markdown summary of what was done and what is left."""
+    principal = _principal()
     async with SessionLocal() as db:
-        await sessions.end_session(db, session, schemas.SessionEnd(summary=summary), ACTOR)
-        return (await sessions.detail(db, session)).model_dump(mode="json")
+        await sessions.end_session(db, principal, session, schemas.SessionEnd(summary=summary))
+        return (await sessions.detail(db, principal, session)).model_dump(mode="json")
 
 
 # --- Resources & prompts -----------------------------------------------------
@@ -646,7 +701,10 @@ def plan_next_steps(project: str) -> str:
 
 # --- ASGI app ----------------------------------------------------------------
 class BearerAuth:
-    """Reject MCP HTTP requests that lack the tracker bearer token."""
+    """Reject MCP HTTP requests that do not carry a valid personal API token.
+
+    The token's owner becomes the caller of every tool: they run with that person's roles.
+    """
 
     def __init__(self, app):
         self.app = app
@@ -654,8 +712,12 @@ class BearerAuth:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             headers = dict(scope["headers"])
-            auth = headers.get(b"authorization", b"").decode()
-            if not _valid(auth.removeprefix("Bearer ").strip() or None):
+            scheme, _, value = headers.get(b"authorization", b"").decode().partition(" ")
+            found = None
+            if scheme.lower() == "bearer":
+                async with SessionLocal() as db:
+                    found = await tokens.resolve_token(db, value.strip(), channel="claude")
+            if found is None or found[1].must_change_password:
                 body = b'{"detail":"invalid or missing token"}'
                 await send(
                     {
@@ -669,6 +731,7 @@ class BearerAuth:
                 )
                 await send({"type": "http.response.body", "body": body})
                 return
+            current_principal.set(found[0])
         await self.app(scope, receive, send)
 
 

@@ -4,16 +4,26 @@ import os
 _base = os.environ.get("DATABASE_URL", "postgresql+asyncpg://tracker:tracker@db:5432/tracker")
 TEST_DB = "tracker_test"
 os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
-os.environ["TRACKER_TOKEN"] = "test-token"
+os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE="  # 32 bytes
+os.environ["TRACKER_ADMIN_USERNAME"] = ""
+os.environ["TRACKER_ADMIN_PASSWORD"] = ""
+os.environ["TRACKER_ADMIN_TOTP_SECRET"] = ""
 
 import pytest
 import pytest_asyncio
+from argon2 import PasswordHasher
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import Base, SessionLocal, engine
 from app.main import app
+from app.services import clock, passwords, users
+
+# Cheap Argon2 parameters keep the suite fast; the hashes are still Argon2id.
+passwords.hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+
+PASSWORD = "correct horse battery"
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
@@ -43,14 +53,37 @@ async def _clean():
         await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
+class Client(AsyncClient):
+    """A signed-in client. Creating a project also names its first project admin, as the API
+    requires: tests that just say {"name": ...} get the client's own user."""
+
+    username = ""
+    user = None
+
+    async def request(self, method, url, **kwargs):
+        body = kwargs.get("json")
+        if method == "POST" and str(url) == "/api/projects" and isinstance(body, dict):
+            kwargs["json"] = {"first_admin_username": self.username, **body}
+        return await super().request(method, url, **kwargs)
+
+
 @pytest_asyncio.fixture
 async def client():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(
-        transport=transport,
+    """The usual caller: an application admin signed in with a session cookie."""
+    from app.services import auth
+
+    async with SessionLocal() as session:
+        admin = await users.add_user(session, "admin.test", PASSWORD, "admin")
+        await session.commit()
+        new = await auth.create_session(session, admin)
+    c = Client(
+        transport=ASGITransport(app=app),
         base_url="http://test",
-        headers={"Authorization": "Bearer test-token"},
-    ) as c:
+        cookies={"tt_session": new.token},
+        headers={"X-CSRF-Token": new.csrf_token},
+    )
+    c.username, c.user = admin.username, admin
+    async with c:
         yield c
 
 
@@ -63,3 +96,91 @@ async def db():
 @pytest.fixture
 def anon():
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.fixture
+def frozen_clock(monkeypatch):
+    """A clock the test can move: `frozen_clock.advance(seconds=5)`."""
+    from datetime import UTC, datetime, timedelta
+
+    class Frozen:
+        value = datetime.now(UTC)
+
+        def advance(self, **kwargs):
+            self.value += timedelta(**kwargs)
+
+    frozen = Frozen()
+    monkeypatch.setattr(clock, "now", lambda: frozen.value)
+    return frozen
+
+
+@pytest_asyncio.fixture
+async def make_user(db):
+    """Create an account directly: `await make_user("alice", "auditor")`."""
+
+    async def make(username="alice.example", role="user", password=PASSWORD, **kwargs):
+        user = await users.add_user(db, username, password, role, **kwargs)
+        await db.commit()
+        return user
+
+    return make
+
+
+def totp_code(secret: str, at, offset: int = 0) -> str:
+    """The authenticator app's six digits for the 30 s step of `at` (plus `offset` steps)."""
+    import pyotp
+
+    return pyotp.TOTP(secret).at(at, counter_offset=offset)
+
+
+@pytest_asyncio.fixture
+async def give_totp(db):
+    """Give a user a confirmed authenticator; returns its base32 secret."""
+
+    async def give(user, secret="JBSWY3DPEHPK3PXP"):
+        from app.models import TotpCredential
+        from app.services import crypto
+
+        db.add(
+            TotpCredential(
+                user_id=user.id,
+                secret_encrypted=crypto.encrypt(secret),
+                confirmed_at=clock.now(),
+            )
+        )
+        await db.commit()
+        return secret
+
+    return give
+
+
+@pytest_asyncio.fixture
+async def as_user(db):
+    """A client signed in as `user` (session cookie + CSRF header): `c = await as_user(alice)`."""
+    from app.services import auth
+
+    clients = []
+
+    async def make(user):
+        new = await auth.create_session(db, user)
+        c = AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            cookies={"tt_session": new.token},
+            headers={"X-CSRF-Token": new.csrf_token},
+        )
+        clients.append(c)
+        return c
+
+    yield make
+    for c in clients:
+        await c.aclose()
+
+
+@pytest_asyncio.fixture
+async def claude_acts_as_the_admin(client):
+    """MCP tools run as the user whose personal token Claude holds: here the test admin."""
+    from app.services.principal import Principal
+    from tests import mcp_helpers
+
+    mcp_helpers._who[:] = [Principal(client.user.id, client.username, "admin", "claude")]

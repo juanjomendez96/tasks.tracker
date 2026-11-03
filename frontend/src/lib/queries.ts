@@ -3,6 +3,14 @@ import { api } from "./api";
 import type { BoardView, IdeaSort } from "./types";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
+export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
+export const useMembers = (projectId: number) =>
+  useQuery({ queryKey: ["members", projectId], queryFn: () => api.members(projectId) });
+export const useTokens = () => useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
+export const useProjectActivity = (projectId: number) =>
+  useQuery({ queryKey: ["activity", "project", projectId], queryFn: () => api.projectActivity(projectId) });
+export const useSecurityEvents = () =>
+  useQuery({ queryKey: ["security-events"], queryFn: api.securityEvents });
 export const useAllBoards = () => useQuery({ queryKey: ["boards"], queryFn: api.allBoards });
 export const useBoardView = (project: string, board: string) =>
   useQuery({

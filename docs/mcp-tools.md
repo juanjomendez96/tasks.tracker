@@ -1,8 +1,39 @@
 # MCP tools
 
 The MCP server is defined in [`backend/app/mcp_server.py`](../backend/app/mcp_server.py) and mounted at
-`http://localhost:8000/mcp`. It needs the bearer token (see [architecture.md](architecture.md#authentication)).
-Each tool is a thin wrapper over a service, and it runs as the actor `claude`.
+`http://localhost:8000/mcp`. Each tool is a thin wrapper over a service. The connection and the roles are
+described in the next section.
+
+## Connection and roles
+
+Claude Code connects with a personal API token, not with a password. Create one on the **Security** page
+(`/settings/security`), then export it in the shell that starts Claude Code:
+
+```sh
+export TRACKER_API_TOKEN=tt_...
+```
+
+The repository's [`.mcp.json`](../.mcp.json) sends it as `Authorization: Bearer ${TRACKER_API_TOKEN}`. A
+request without a valid token gets HTTP 401. See [architecture.md](architecture.md#authentication) for how
+tokens are stored.
+
+Each tool runs as the owner of the token, with that person's roles on each project (see
+[data-model.md](data-model.md#roles)). The history records each change as made by `claude` for that person.
+A revoked token stops working at once.
+
+The role each group of tools needs:
+
+| Group | Tools | Role needed |
+|---|---|---|
+| Reads | `list_projects`, `get_board`, `list_boards`, `search_tasks`, `get_task`, `list_ideas`, the board resource, `plan_next_steps` | Any role on the project. Application auditors read every project. `list_projects` lists only the projects the person can see. |
+| Comments | `add_comment` | Reviewer or above. |
+| Content | `create_task`, `update_task`, `move_task`, `add_pull_request`, `link_tasks`, `unlink_tasks`, `add_idea`, `update_idea`, `promote_idea` | Editor or above. A board role on the board replaces the project role there. |
+| Project structure | `update_project`, `create_board`, `add_column`, `update_column`, `define_field`, `set_tag_color` | Project admin. |
+| Projects | `create_project` | Application admin. |
+| Claude sessions | `start_session`, `log_session_note`, `link_task_to_session`, `end_session` | Not an application auditor. `start_session` for a project also needs editor on that project. |
+
+A project the person cannot see is reported as not found. A tool that the role does not allow fails with
+the message the REST API gives for the same request.
 
 Conventions used below:
 
@@ -23,7 +54,7 @@ Conventions used below:
 |---|---|---|
 | `list_projects` | none | List active projects (id, slug, name, description). |
 | `get_board` | `project` (str), `board` (str, default first board) | A board with its columns and tasks, the project's boards and its custom field definitions. |
-| `create_project` | `name` (str), `description` (str, `""`) | Create a project with one board ("Board") and the default columns. |
+| `create_project` | `name` (str), `description` (str, `""`), `first_admin` (str, username, default: you) | Create a project with one board ("Board") and the default columns. Application admins only. `first_admin` becomes the project's first project admin. |
 | `update_project` | `project` (str), `name` (str), `description` (str), `color` (str, `#rrggbb`), `priority_colors` (map of priority to colour) | Change a project's name, description, accent colour (#rrggbb) or priority colours. All but `project` are optional. |
 | `list_boards` | `project` (str) | List a project's boards in order. |
 | `create_board` | `project` (str), `name` (str), `copy_columns_from` (str, board), `color` (str) | Add a board to a project. It gets the default columns, or a copy of another board's. |

@@ -2,19 +2,24 @@ import { Command } from "cmdk";
 import {
   ChevronRight,
   Lightbulb,
+  LogOut,
   Moon,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ScrollText,
   Search,
+  ShieldCheck,
   Sparkles,
   SquareKanban,
   Sun,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { Dialog } from "@/components/ui/dialog";
+import { useMe, useSignOut } from "@/lib/auth";
 import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -97,6 +102,8 @@ export function Sidebar() {
   const { data: boards = [] } = useAllBoards();
   const navigate = useNavigate();
   const { dark, toggleDark, preset, setPreset } = useTheme();
+  const me = useMe();
+  const signOut = useSignOut();
   const [palette, setPalette] = useState(false);
   const [creating, setCreating] = useState(false);
   const currentSlug = useMatch("/p/:slug/*")?.params.slug;
@@ -200,13 +207,15 @@ export function Sidebar() {
             )}
           >
             {!collapsed && <Label>Projects</Label>}
-            <button
-              aria-label="New project"
-              onClick={() => setCreating(true)}
-              className="-mt-1 rounded p-1 text-ink-soft hover:bg-surface hover:text-ink"
-            >
-              <Plus size={14} />
-            </button>
+            {me?.app_role === "admin" && (
+              <button
+                aria-label="New project"
+                onClick={() => setCreating(true)}
+                className="-mt-1 rounded p-1 text-ink-soft hover:bg-surface hover:text-ink"
+              >
+                <Plus size={14} />
+              </button>
+            )}
           </div>
           {projects.map((p) => {
             const open = p.slug === currentSlug;
@@ -268,6 +277,13 @@ export function Sidebar() {
               icon: <Sparkles size={15} />,
               label: "Claude sessions",
             },
+            { to: "/settings/security", icon: <ShieldCheck size={15} />, label: "Security" },
+            ...(me?.app_role === "admin"
+              ? [{ to: "/admin/users", icon: <Users size={15} />, label: "Users" }]
+              : []),
+            ...(me?.app_role === "admin" || me?.app_role === "auditor"
+              ? [{ to: "/admin/security-events", icon: <ScrollText size={15} />, label: "Security events" }]
+              : []),
           ].map((l) => (
             <NavLink
               key={l.to}
@@ -312,6 +328,29 @@ export function Sidebar() {
           </button>
         </div>
 
+        {me && (
+          <div
+            className={cn(
+              "flex items-center gap-1 rounded-chip border border-line bg-surface p-1",
+              collapsed && "flex-col",
+            )}
+          >
+            {!collapsed && (
+              <p className="min-w-0 flex-1 truncate px-2 text-[13px]" title={`Signed in as ${me.username}`}>
+                {me.username}
+              </p>
+            )}
+            <button
+              onClick={() => signOut()}
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface-2 hover:text-ink"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        )}
+
         <Dialog open={palette} onOpenChange={setPalette} title="Jump to">
           <Command label="Jump to" className="flex flex-col gap-2">
             <Command.Input
@@ -354,15 +393,17 @@ export function Sidebar() {
                 </Command.Group>
               ))}
               <Command.Group heading="Everything">
-                <Command.Item
-                  onSelect={() => {
-                    setPalette(false);
-                    setCreating(true);
-                  }}
-                  className={item}
-                >
-                  New project…
-                </Command.Item>
+                {me?.app_role === "admin" && (
+                  <Command.Item
+                    onSelect={() => {
+                      setPalette(false);
+                      setCreating(true);
+                    }}
+                    className={item}
+                  >
+                    New project…
+                  </Command.Item>
+                )}
                 <Command.Item onSelect={() => go("/ideas")} className={item}>
                   All ideas
                 </Command.Item>
