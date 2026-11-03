@@ -268,7 +268,11 @@ export type User = {
   locked: boolean;
   mfa_enrolled: boolean;
   created_at: string;
+  removed: boolean; // disabled and a member of no project
+  projects: { project_id: number; name: string; role: MemberRole }[]; // only projects the caller can see
 };
+/** An active person who is not in a project yet (the Members picker). */
+export type Candidate = { id: number; username: string; display_name: string };
 export type ApiToken = {
   id: number;
   name: string;

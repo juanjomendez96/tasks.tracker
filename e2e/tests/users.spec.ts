@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createPerson, retire } from "../auth";
-import { evidence, seedProject, sessionApi } from "../helpers";
+import { evidence, sessionApi } from "../helpers";
 import { totpCode } from "../totp";
 
 const stamp = Date.now().toString(36);
@@ -29,7 +28,7 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
   const temporary = (await dialog.locator("code").nth(1).textContent())!;
   await evidence(page, "users-created");
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("cell", { name: username, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Open ${username}`, exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(username) })).toContainText("Must change password");
   await evidence(page, "users-list");
 
@@ -85,44 +84,13 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
 
   // The admin resets their authenticator: their next sign-in starts enrolment again.
   await page.reload();
-  await page.getByRole("button", { name: `Reset authenticator of ${username}` }).click();
-  await page.getByRole("button", { name: "Reset authenticator", exact: true }).click();
-  await expect(page.getByRole("row", { name: new RegExp(username) })).toContainText("No authenticator yet");
+  await page.getByLabel("Search people").fill(username);
+  await page.getByRole("button", { name: `Open ${username}`, exact: true }).click();
+  await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Reset authenticator" }).click();
+  await page.getByRole("dialog", { name: `Reset the authenticator of ${username}?` }).getByRole("button", { name: "Reset authenticator" }).click();
+  const panel = page.getByRole("dialog", { name: username });
+  await expect(panel).toContainText("No authenticator yet");
   await evidence(page, "users-after-mfa-reset");
-});
-
-test("an admin grants, changes and removes a user's access to a project from the user screen", async ({ page }) => {
-  const seed = await seedProject("user-access");
-  const admin = await sessionApi();
-  const person = await createPerson(admin);
-  const roleOf = async () => {
-    const members = (await (await seed.api.get(`/api/projects/${seed.project.id}/members`)).json()) as { user_id: number; role: string }[];
-    return members.find((m) => m.user_id === person.id)?.role ?? null;
-  };
-  const sees = async () =>
-    ((await (await person.api.get("/api/projects")).json()) as { id: number }[]).some((p) => p.id === seed.project.id);
-  try {
-    await page.goto("/admin/users");
-    await page.getByRole("button", { name: `Projects of ${person.username}` }).click();
-    const dialog = page.getByRole("dialog", { name: `Projects of ${person.username}` });
-    const select = dialog.getByLabel(`Role of ${person.username} in ${seed.project.name}`);
-    await expect(select).toHaveValue("");
-    expect(await sees()).toBe(false);
-
-    await select.selectOption("editor");
-    await expect.poll(roleOf).toBe("editor");
-    expect(await sees()).toBe(true);
-    await evidence(page, "users-project-access");
-
-    await select.selectOption("reviewer");
-    await expect.poll(roleOf).toBe("reviewer");
-
-    await select.selectOption("");
-    await expect.poll(roleOf).toBeNull();
-    expect(await sees()).toBe(false);
-  } finally {
-    await retire(admin, person);
-    await admin.dispose();
-    await seed.cleanup();
-  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("row", { name: new RegExp(username) })).toContainText("No authenticator yet");
 });

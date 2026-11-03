@@ -15,7 +15,7 @@ const AFFECTS: Record<string, string[]> = {
   tag: ["board", "tags"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
-  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates"],
   idea: ["ideas", "idea", "activity", "roadmap"],
   session: ["sessions", "session"],
 };

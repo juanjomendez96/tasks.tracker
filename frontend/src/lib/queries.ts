@@ -6,6 +6,8 @@ export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
 export const useMembers = (projectId: number) =>
   useQuery({ queryKey: ["members", projectId], queryFn: () => api.members(projectId) });
+export const useCandidates = (projectId: number, enabled: boolean) =>
+  useQuery({ queryKey: ["candidates", projectId], queryFn: () => api.memberCandidates(projectId), enabled });
 export const useTokens = () => useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
 export const useProjectActivity = (projectId: number) =>
   useQuery({ queryKey: ["activity", "project", projectId], queryFn: () => api.projectActivity(projectId) });

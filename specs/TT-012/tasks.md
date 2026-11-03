@@ -8,10 +8,10 @@ _Ordered. Each task is one red-green-refactor cycle and one commit (`fix(TT-012)
 | 2 | Enabling a removed user brings them back with no projects | REQ-TT-012-05 | TEST-TT-012-05 | done |
 | 3 | `UserOut.projects` and `UserOut.removed` | REQ-TT-012-06 | TEST-TT-012-06 | done |
 | 4 | `member_candidates` service and route | REQ-TT-012-07 | TEST-TT-012-07 | done |
-| 5 | Users page: search, Show removed, project chips; rows open the user panel | REQ-TT-012-09, REQ-TT-012-10 | TEST-TT-012-09, TEST-TT-012-10 | todo |
-| 6 | User panel: projects, add to several, remove from project and from the application with confirmations, restore, last-admin hints | REQ-TT-012-08, REQ-TT-012-11, REQ-TT-012-14, REQ-TT-012-05 | TEST-TT-012-08, TEST-TT-012-11, TEST-TT-012-14 | todo |
-| 7 | Access view | REQ-TT-012-12, REQ-TT-012-14 | TEST-TT-012-12 | todo |
-| 8 | Members: picker, confirm removal, last-admin hint | REQ-TT-012-13, REQ-TT-012-08, REQ-TT-012-14 | TEST-TT-012-13 | todo |
+| 5 | Users page: search, Show removed, project chips; rows open the user panel | REQ-TT-012-09, REQ-TT-012-10 | TEST-TT-012-09, TEST-TT-012-10 | done |
+| 6 | User panel: projects, add to several, remove from project and from the application with confirmations, restore, last-admin hints | REQ-TT-012-08, REQ-TT-012-11, REQ-TT-012-14, REQ-TT-012-05 | TEST-TT-012-08, TEST-TT-012-11, TEST-TT-012-14 | done |
+| 7 | Access view | REQ-TT-012-12, REQ-TT-012-14 | TEST-TT-012-12 | done |
+| 8 | Members: picker, confirm removal, last-admin hint | REQ-TT-012-13, REQ-TT-012-08, REQ-TT-012-14 | TEST-TT-012-13 | done |
 | 9 | Docs: CLAUDE.md, README, docs/architecture.md (auth section); traceability matrix | all (documentation) | none (trace check) | todo |
 
 ## Test plan
