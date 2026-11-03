@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import path from "node:path";
 import { AUTH_DIR } from "../auth";
-import { type Seed, evidence, seedProject } from "../helpers";
+import { type Seed, evidence, runAccount, seedProject } from "../helpers";
 
 const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
 
@@ -383,5 +383,103 @@ test.describe("groups", () => {
     const left = await notesOf(seed);
     expect(left).toHaveLength(3); // no note was deleted
     expect(left.every((n) => n.group_id === null)).toBe(true);
+  });
+});
+
+/** Adds a note the way Claude does: through the MCP tool, with the run account's personal token. */
+async function claudeAddsNote(s: Seed, text: string) {
+  const base = process.env.E2E_API_URL ?? "http://localhost:8000";
+  const res = await s.api.post(`${base}/mcp`, {
+    headers: { Authorization: `Bearer ${runAccount().token}`, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "add_note", arguments: { project: s.project.slug, text } } },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  expect(await res.text()).not.toContain('"isError":true');
+}
+
+test.describe("converting notes, authors and comments", () => {
+  test.beforeEach(async () => {
+    await clearCanvas(seed);
+  });
+
+  test("make idea and make task from a note, and the note shows what it became", async ({ page }) => {
+    // TEST-TT-011-27 verifies REQ-TT-011-14, REQ-TT-011-15 and REQ-TT-011-16.
+    const made = await addNote(seed, "Onboarding checklist for new hires\nWith a buddy for week one", 120, 140);
+    await openCanvas(page);
+    const card = note(page, "Onboarding checklist");
+    await card.hover();
+    await card.getByRole("button", { name: "Make idea" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Title")).toHaveValue("Onboarding checklist for new hires");
+    await expect(dialog.getByLabel("Problem")).toHaveValue("Onboarding checklist for new hires\nWith a buddy for week one");
+    await dialog.getByLabel("Title").fill("Onboarding checklist");
+    await evidence(page, "canvas-convert");
+    await dialog.getByRole("button", { name: "Make idea" }).click();
+    await expect(dialog).toHaveCount(0);
+    const ideas = (await (await seed.api.get(`/api/ideas?project=${seed.project.id}`)).json()) as { id: number; title: string; status: string }[];
+    expect(ideas.map((i) => [i.title, i.status])).toEqual([["Onboarding checklist", "new"]]);
+    await expect(card.getByRole("link", { name: `Idea #${ideas[0].id}` })).toBeVisible();
+
+    await card.hover();
+    await card.getByRole("button", { name: "Make task" }).click();
+    await expect(page.getByRole("dialog").getByLabel("Board")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Make task" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const seen = await noteById(seed, made.id);
+    const full = ((await (await seed.api.get(`/api/projects/${seed.project.id}/canvas`)).json()) as { notes: { id: number; became_task_key: string; became_task_id: number }[] }).notes[0];
+    expect(full.became_task_key).toMatch(/-001$/);
+    await expect(card.getByRole("link", { name: full.became_task_key })).toBeVisible();
+    const task = (await (await seed.api.get(`/api/tasks/${full.became_task_id}`)).json()) as { title: string; description: string };
+    expect(task.title).toBe("Onboarding checklist for new hires");
+    expect(task.description).toContain("With a buddy");
+    expect(seen.id).toBe(made.id);
+    await evidence(page, "canvas-converted");
+    // the link opens the task
+    await card.getByRole("link", { name: full.became_task_key }).click();
+    await expect(page.getByRole("dialog").getByText("Onboarding checklist for new hires").first()).toBeVisible();
+  });
+
+  test("a note Claude wrote carries a Claude badge and a note written by a person does not", async ({ page }) => {
+    // TEST-TT-011-28 verifies REQ-TT-011-17.
+    await addNote(seed, "From a person", 100, 100);
+    await claudeAddsNote(seed, "From Claude");
+    await openCanvas(page);
+    await expect(note(page, "From Claude").getByText("Claude", { exact: true })).toBeVisible();
+    await expect(note(page, "From a person").getByText("Claude", { exact: true })).toHaveCount(0);
+    await expect(note(page, "From a person").getByText("User", { exact: true })).toBeVisible();
+    expect((await (await seed.api.get(`/api/projects/${seed.project.id}/canvas`)).json()).notes.map((n: { author: string }) => n.author).sort()).toEqual(["claude", "user"]);
+    await evidence(page, "canvas-claude-note");
+  });
+
+  test("comment on a note: count on the card, thread of its own, deleting comments", async ({ page }) => {
+    // TEST-TT-011-29 verifies REQ-TT-011-18.
+    const a = await addNote(seed, "Talk about pricing", 100, 100);
+    await addNote(seed, "Another note", 400, 100);
+    const task = await seed.task("A task with a comment", "Todo");
+    await seed.api.post(`/api/tasks/${task}/comments`, { data: { body: "Only on the task" } });
+    await openCanvas(page);
+    const card = note(page, "Talk about pricing");
+    await card.hover();
+    await card.getByRole("button", { name: "Comments", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const thread = dialog.getByRole("region", { name: "Comments" });
+    await thread.getByLabel("Write a comment").fill("Let us ask **sales**");
+    await thread.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(thread.locator("strong", { hasText: "sales" })).toBeVisible();
+    await expect(thread.getByText("Only on the task")).toHaveCount(0);
+    await evidence(page, "canvas-note-thread");
+    await page.keyboard.press("Escape");
+    await expect(card.getByRole("button", { name: "1 comments" })).toBeVisible();
+    await expect(note(page, "Another note").getByRole("button", { name: /comments/ })).toHaveCount(0);
+
+    // another page adds one: the count follows live
+    await seed.api.post(`/api/notes/${a.id}/comments`, { data: { body: "Second" } });
+    await expect(card.getByRole("button", { name: "2 comments" })).toBeVisible();
+    await card.getByRole("button", { name: "2 comments" }).click();
+    const items = page.getByRole("dialog").getByRole("listitem");
+    await expect(items).toHaveCount(2);
+    await items.first().getByRole("button", { name: "Delete comment" }).click();
+    await expect(items).toHaveCount(1);
+    expect(((await (await seed.api.get(`/api/tasks/${task}/comments`)).json()) as unknown[]).length).toBe(1);
   });
 });

@@ -10,6 +10,7 @@ import type { Canvas, Note, NoteGroup, NoteGroupPatch, NotePatch } from "@/lib/t
 import { CanvasContext, type CanvasActions } from "./actions";
 import { GroupArea } from "./GroupArea";
 import { NoteCard } from "./NoteCard";
+import { MakeIdeaDialog, MakeTaskDialog, NoteThreadDialog } from "./NoteDialogs";
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
@@ -39,6 +40,9 @@ export function CanvasPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [deletingGroup, setDeletingGroup] = useState<NoteGroup | null>(null);
+  const [thread, setThread] = useState<number | null>(null);
+  const [idea, setIdea] = useState<Note | null>(null);
+  const [task, setTask] = useState<Note | null>(null);
   const own = useRef(new Set<string>());
   const lastDrag = useRef(0);
 
@@ -162,9 +166,9 @@ export function CanvasPage() {
       reload: () => live().reload(),
       askDelete: (note) => setDeleting(note),
       askDeleteGroup: (group) => setDeletingGroup(group),
-      openThread: () => {},
-      makeIdea: () => {},
-      makeTask: () => {},
+      openThread: (id) => setThread(id),
+      makeIdea: (note) => setIdea(note),
+      makeTask: (note) => setTask(note),
     };
   }, []);
   const latest = useRef<Pick<CanvasActions, "moveStart" | "resizeStart" | "saveNote" | "saveGroup" | "reload">>({
@@ -384,6 +388,14 @@ export function CanvasPage() {
       >
         <p>The notes in this group stay on the canvas, without a group.</p>
       </ConfirmDialog>
+      <MakeIdeaDialog note={idea} onClose={() => setIdea(null)} />
+      <MakeTaskDialog note={task} onClose={() => setTask(null)} />
+      <NoteThreadDialog
+        note={canvas.notes.find((n) => n.id === thread) ?? null}
+        canComment={canComment}
+        canWrite={canWrite}
+        onClose={() => setThread(null)}
+      />
     </CanvasContext.Provider>
   );
 }
