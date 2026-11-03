@@ -312,8 +312,9 @@ async def test_forecast_lists_export_as_csv_for_their_target(client, project, se
 
 
 async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, seed, db):
-    """TEST-TT-021-10 verifies REQ-TT-021-10: open-task and milestone forecasts within 1 s on
-    1,000 tasks with 9 moves each (about 10,000 activity rows)."""
+    """TEST-TT-021-10 verifies REQ-TT-021-10 (server side): open-task and milestone forecasts on
+    1,000 tasks with 9 moves each (about 10,000 activity rows) stay within a 3 s guard; the 1 s
+    budget itself is checked by the browser timing test."""
     import time
 
     m = Milestone(project_id=project["id"], name="v1", target_date=TODAY + timedelta(days=30))
@@ -337,20 +338,18 @@ async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, s
 
     db.expunge_all()
     gc.collect()
-    # The median of three: shared CI runners now and then stall one request for seconds (typical
-    # CI times are 0.1-0.4 s), and a single stall must not fail the budget; a slow forecast still does.
+    # A regression guard, not the 1 s evidence: shared CI runners sometimes run this whole process
+    # several times slower (1.6-4 s), while typical CI times are 0.1-0.4 s. REQ-TT-021-10's 1 s is
+    # shown by the browser timing test (maintainer decision, 2026-11-03).
     for path, params in (
         (FORECAST, {}),
         (FORECAST, {"by": str(TODAY + timedelta(days=60))}),
         (MILESTONES, {}),
     ):
-        times = []
-        for _ in range(3):
-            started = time.perf_counter()
-            await get(client, project, path, **params)
-            times.append(time.perf_counter() - started)
-        took = sorted(times)[1]
-        print(f"forecast {path.rsplit('/', 1)[-1]} {params} took {times} s")
-        assert took < 1.0, (path, params, times)
+        started = time.perf_counter()
+        await get(client, project, path, **params)
+        took = time.perf_counter() - started
+        print(f"forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s")
+        assert took < 3.0, (path, params, took)
     rows = await get(client, project)
     assert rows["enough_history"] and rows["remaining"] == 900

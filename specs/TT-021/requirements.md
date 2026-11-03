@@ -82,6 +82,7 @@ done column (as in TT-009). **Today** is the local date in the caller's time zon
 - **Acceptance criteria:**
   - The response says how many runs were used.
   - The e2e timing test of the Dates tab stays within its budget.
+- **Verification note (maintainer, 2026-11-03):** the 1 s budget is evidenced by the browser timing test (TEST-TT-021-10 in `e2e/tests/analytics.spec.ts`); the backend test of the same id is a 3 s regression guard, because shared CI runners sometimes run the backend tests several times slower.
 
 ### REQ-TT-021-11: Forecast on the Dates tab
 - **Statement:** WHILE the Dates tab is open, the UI shall show a Forecast card with a target picker (open tasks under the filters, or a milestone), the three dates with their confidence, the history used, a "how many by" date field, and the 85 % date with a late mark on each milestone row.
