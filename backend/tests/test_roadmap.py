@@ -516,3 +516,18 @@ def test_routers_and_tools_hold_no_roadmap_query():
         text = path.read_text()
         for query in ("select(", ".execute(", ".scalars(", ".scalar("):
             assert query not in text, f"{path.name} runs a query ({query})"
+
+
+async def test_bars_carry_their_status_colour_and_rank(client, project, seed):
+    """TEST-TT-029-01 verifies REQ-TT-029-01: the column's colour (or none) and its place on the board."""
+    cols = await seed.columns()
+    order = [c.name for c in sorted(cols.values(), key=lambda c: c.position)]
+    await seed.task("In third", column=order[2], due="2026-11-10")
+    await seed.task("In first", column=order[0], due="2026-11-10")
+    await seed.save()
+    r = await client.patch(f"/api/columns/{cols[order[2]].id}", json={"color": "#123456"})
+    assert r.status_code == 200, r.text
+    got = {b["task"]["title"]: b for b in bars(await roadmap(client, project))}
+    assert (got["In third"]["status_rank"], got["In third"]["status_color"]) == (2, "#123456")
+    assert (got["In first"]["status_rank"], got["In first"]["status_color"]) == (0, None)
+    assert got["In third"]["task"]["column_name"] == order[2]
