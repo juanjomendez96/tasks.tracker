@@ -11,6 +11,7 @@ import { Milestones } from "./Milestones";
 import { Panels } from "./Panels";
 import { Timeline, type Reschedule } from "./Timeline";
 import { DEFAULT_MONTHS, MONTHS, readParams, useRoadmap, ZOOMS } from "./useRoadmap";
+import { useSetSearchParam } from "@/lib/searchParams";
 
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
 
@@ -46,7 +47,8 @@ const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
 /** /p/:slug/roadmap, for project admins. Zoom, board, tag and window live in the URL. */
 export function RoadmapPage() {
   const { slug = "" } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const set = useSetSearchParam();
   const qc = useQueryClient();
   const { data: projects } = useProjects();
   const project = projects?.find((p) => p.slug === slug);
@@ -64,12 +66,6 @@ export function RoadmapPage() {
   if (!project) return null;
   if (!allowed) return <p className="p-8 text-ink-soft">The roadmap is for project admins.</p>;
 
-  const set = (name: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
-    setParams(next, { replace: true });
-  };
   const refresh = () => qc.invalidateQueries({ queryKey: ["roadmap"] });
   const reschedule = async ({ bar, start_date, due_date }: Reschedule) => {
     await api.updateTask(bar.task.id, { ...(start_date ? { start_date } : {}), ...(due_date ? { due_date } : {}) });
