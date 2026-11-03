@@ -153,13 +153,21 @@ def _filters(period: int, board, tag: str | None, tz: str) -> Filters:
 
 
 async def _context(
-    db: AsyncSession, principal: Principal, project_ref: int | str, filters: Filters
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    filters: Filters,
+    *,
+    admin: bool = True,
 ) -> Ctx:
-    """Check the person may see analytics here, then load what every KPI needs."""
+    """Check the person may see analytics here, then load what every KPI needs.
+
+    `admin=False` is only for `services/people.py`, which makes its own, narrower check first."""
     project = await projects.get_project(db, principal, project_ref)
-    await permissions.authorize(
-        db, principal, project.id, "administer", missing=f"project {project_ref!r} not found"
-    )
+    if admin:
+        await permissions.authorize(
+            db, principal, project.id, "administer", missing=f"project {project_ref!r} not found"
+        )
     board_id = None
     if filters.board is not None:
         board_id = (await boards.get_board_row(db, project.id, filters.board)).id
@@ -1099,8 +1107,17 @@ async def tasks_for(
     bucket: str | None = None,
     milestone: int | None = None,
     review: int | None = None,
+    person: str | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
+    from app.services import people  # it builds on this module
+
+    if kpi in people.PERSON_KPIS:  # People tab lists: its own access rules (TT-024)
+        ctx, items = await people.items_for(
+            db, principal, project_ref, kpi, person=person, period=period, board=board,
+            tag=tag, tz=tz, review=review,
+        )  # fmt: skip
+        return drill_rows(ctx, items)
     filters = _filters(period, board, tag, tz)
     try:
         monday = date.fromisoformat(week) if week else None
@@ -1112,6 +1129,10 @@ async def tasks_for(
     items = await _drill_items(
         db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review
     )
+    return drill_rows(ctx, items)
+
+
+def drill_rows(ctx: Ctx, items: list[Item]) -> list[schemas.DrillRow]:
     return [
         schemas.DrillRow(
             task_id=i.task.id,

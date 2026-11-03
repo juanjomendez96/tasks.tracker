@@ -5,6 +5,7 @@ from app import schemas
 from app.auth import WHO
 from app.db import get_session
 from app.services import analytics as svc
+from app.services import people as people_svc
 from app.services.principal import Principal
 
 router = APIRouter(tags=["analytics"])
@@ -53,6 +54,7 @@ async def analytics_tasks(
     bucket: str | None = None,
     milestone: int | None = None,
     review: int | None = None,
+    person: str | None = None,
     period: int = 30,
     board: str | None = None,
     tag: str | None = None,
@@ -67,5 +69,22 @@ async def analytics_tasks(
     return await svc.tasks_for(
         db, who, ref, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
         column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
-        review=review,
+        review=review, person=person,
     )  # fmt: skip
+
+
+@router.get("/projects/{ref}/analytics/people", response_model=schemas.PeopleOut)
+async def analytics_people(
+    ref: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """The People tab: project admins see everyone, other members only themselves (TT-024)."""
+    return await people_svc.people(
+        db, who, ref, period=period, board=board, tag=tag, tz=tz, review=review
+    )

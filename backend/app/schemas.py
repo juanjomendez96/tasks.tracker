@@ -884,6 +884,39 @@ class ScatterOut(BaseModel):
     p85_days: float | None
 
 
+class PersonRow(BaseModel):
+    """One person's numbers on the People tab (TT-024); `person` is a user id or "claude"."""
+
+    person: str
+    username: str
+    display_name: str
+    status: str  # active, disabled or removed
+    is_claude: bool
+    done: int
+    created: int
+    commented: int
+    reviews_passed: int | None  # None: no review column
+    reviews_sent_back: int | None
+    lead_median_days: float | None
+    cycle_median_days: float | None
+    open_created: int
+    via_claude: int  # their figures made through Claude (counted on Claude's row)
+
+
+class PeopleOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    scope: str  # all (project admins) or self
+    review_column_id: int | None
+    has_review_column: bool
+    rows: list[PersonRow]
+
+
 class FlowOut(BaseModel):
     project_id: int
     period: int
