@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.7](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.6...v0.0.7) - 2026-11-03
+
+3 commits: 1 fix, 2 other changes.
+
+### Bug fixes
+
+- sign-in with MFA and role-based access for projects and boards (TT-007) ([`ce212b6`](https://github.com/juanjomendez96/tasks.tracker/commit/ce212b66ed033b1c4454555045a1418bbc44879e)) ([#7](https://github.com/juanjomendez96/tasks.tracker/pull/7)) - Juan José Méndez Torrero, 2026-11-03
+
+### Other changes
+
+- make the sidebar collapsible for phone screens ([`7827bdb`](https://github.com/juanjomendez96/tasks.tracker/commit/7827bdb211d35d7ef98cb2e003178cd939aaa6cb)) - Juanjo Méndez, 2026-11-02
+- show the task key in the right rail of the task dialog ([`e0e31f6`](https://github.com/juanjomendez96/tasks.tracker/commit/e0e31f6386e4f6e33af56638740f317bdafc9714)) - Juanjo Méndez, 2026-11-02
+
 ## [0.0.6](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.5...v0.0.6) - 2026-11-02
 
 1 commit: 1 fix.
