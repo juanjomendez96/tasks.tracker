@@ -1,7 +1,7 @@
 # Design: TT-011
 
 _Status: draft for gate G3 (for Class A, G2 and G3 are one approval; pending maintainer approval).
-Class A: a few lines per item. ADRs are listed below; ADR-0003 is Proposed until G3 is approved._
+Class A: a few lines per item. ADRs are listed below; ADR-0007 is Proposed until G3 is approved._
 
 ## Approach
 A canvas is a set of notes and groups that belong to one project. The page draws each note and group as an
@@ -21,7 +21,7 @@ optional target.
 | Group membership is stored on the note (`group_id`), set by the client on drop | One PATCH, one field, one history row | Server computes membership from geometry: duplicates layout logic in the server |  |
 | A group move shifts member notes on the server, in one transaction | No partial moves (RISK-TT-011-11) | Client sends one request per note: N requests and partial failure |  |
 | One SSE event per change; clients reload the canvas | Simple and correct; a 300-note reload is small | Patch each note in the client cache: more code, more ways to drift |  |
-| Comments generalised: optional `note_id`, check constraint for exactly one target | Reuses the thread, count, endpoints and history of tasks (D2) | Separate `note_comments` table: duplicates the comment code and routes. Recorded in ADR-0003 |  |
+| Comments generalised: optional `note_id`, check constraint for exactly one target | Reuses the thread, count, endpoints and history of tasks (D2) | Separate `note_comments` table: duplicates the comment code and routes. Recorded in [ADR-0007](../../docs/adr/0007-comments-attach-to-a-task-or-a-note.md) |  |
 | Converted links as two nullable FKs on the note (`became_idea_id`, `became_task_id`) | Two kinds, one link each; `SET NULL` on delete | A generic links table: YAGNI for two kinds |  |
 | Role checks in the service layer; 404 for non-members, 403 for wrong role | Server enforces what the UI hides; "not visible" is not leaked | Hide in the UI only: not a control; a single 403 for all: leaks that the project exists |  |
 | Author stored as `user` or `claude` | Same convention as comments | A user table link: TT-007 identity is not needed for display in the first version |  |
@@ -180,7 +180,7 @@ digraph canvas {
 ## Architecture decision records
 | ADR | Title | Status | Why |
 |---|---|---|---|
-| ADR-0003 | Comments attach to a task or a note | Proposed (Accepted at G3 approval) | Changes how comment data is stored (`task_id` nullable, `note_id` added, check constraint). Rule 9 of the sdd skill. |
+| [ADR-0007](../../docs/adr/0007-comments-attach-to-a-task-or-a-note.md) | Comments attach to a task or a note | Proposed (Accepted at G3 approval) | Changes how comment data is stored (`task_id` nullable, `note_id` added, check constraint). Rule 9 of the sdd skill. |
 
 No ADR for the canvas technology: no new software item and no third-party component is added (D1).
 

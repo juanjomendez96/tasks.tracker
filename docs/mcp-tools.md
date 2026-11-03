@@ -32,6 +32,8 @@ The role each group of tools needs:
 | Projects | `create_project` | Application admin. |
 | Claude sessions | `start_session`, `log_session_note`, `link_task_to_session`, `end_session` | Not an application auditor. `start_session` for a project also needs editor on that project. |
 | Analytics and roadmap | `get_kpis`, `get_roadmap` | Project admin. |
+| Canvas | `list_notes` | Any role on the project. |
+| Canvas | `add_note`, `update_note`, `note_to_idea` | Editor or above. |
 
 A project the person cannot see is reported as not found. A tool that the role does not allow fails with
 the message the REST API gives for the same request.
@@ -102,6 +104,23 @@ Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplic
 | `promote_idea` | `idea_id` (int), `board` (str), `column` (str), `titles` (list of str) | Turn an idea into tasks on a board of its project; returns the created tasks. Without `titles` the idea becomes one task carrying its problem, outcome and notes. With `titles` it is split into one task per title. `board` defaults to the first board, `column` to its first. |
 
 Idea statuses: `new`, `exploring`, `promoted`, `discarded`.
+
+## Canvas
+
+The canvas is one per project (see the README). These tools work on its notes. Notes are addressed by id.
+`add_note` and `update_note` write the note's text, colour, position and size, and `update_note` also moves a
+note in or out of a group. The author of a note made through MCP is `claude`, and the name shown is the owner of
+the token. Converting a note to a task is only in the UI.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `list_notes` | `project` (str) | The project's notes, with their ids, text, colour, position, size, group and link to an idea or task. |
+| `add_note` | `project` (str), `text` (str, 1 to 500 characters), `color` (str, `yellow`), `group` (int, group id) | Add a note. `color` is `yellow`, `blue`, `green`, `pink` or `grey`. Without a position the note goes below the lowest note on the canvas. `group`, when given, must be a group of the same project. |
+| `update_note` | `note` (int), `text` (str), `color` (str), `group` (int, `0` removes the note from its group), `x` (float), `y` (float), `width` (int, 120 to 480), `height` (int, 80 to 400) | Change a note. Only the values you pass change. The position is in canvas units. |
+| `note_to_idea` | `note` (int) | Make an idea from the note, with the default title and problem. The note keeps a link to the idea. Returns the idea. |
+
+Canvas tools refuse a project the person cannot see as not found, and a role that is too low as forbidden, as
+for every other tool.
 
 ## Analytics
 

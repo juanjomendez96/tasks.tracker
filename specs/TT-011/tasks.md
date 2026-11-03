@@ -18,7 +18,7 @@ listed here gets built. Status: tasks 1 to 12 `done` (built overnight, gates G1 
 | 10 | 5 MCP | `list_notes`, `add_note`, `update_note`, `note_to_idea` over the service; ToolError on failure; author `claude` | REQ-TT-011-26, REQ-TT-011-17 | TEST-TT-011-21, TEST-TT-011-12 | done |
 | 11 | 6 roles | Role checks in the service for every write, 404 for non-members, 403 for wrong role, comment rule for auditors, Canvas tab hidden for non-members | REQ-TT-011-21, REQ-TT-011-22, REQ-TT-011-23, REQ-TT-011-24, REQ-TT-011-25 | TEST-TT-011-16, TEST-TT-011-17, TEST-TT-011-18, TEST-TT-011-19, TEST-TT-011-30 | done |
 | 12 | 6 roles | Sanitised markdown check and the `prefers-reduced-motion` check covered by the UI tests; screenshots for the PR | REQ-TT-011-29, REQ-TT-011-30 | TEST-TT-011-32, TEST-TT-011-33 | done |
-| 13 | docs | Phase 6: update `docs/data-model.md`, `docs/mcp-tools.md`, README and CLAUDE.md data-model paragraph; write `docs/adr/0003-comments-attach-to-a-task-or-a-note.md` (Proposed, then Accepted at G3) | all (documentation) | none (trace check) | todo (left to the documentation change) |
+| 13 | docs | Phase 6: update `docs/data-model.md`, `docs/mcp-tools.md`, README and CLAUDE.md data-model paragraph; write `docs/adr/0007-comments-attach-to-a-task-or-a-note.md` (Proposed, then Accepted at G3) | all (documentation) | none (trace check) | todo (left to the documentation change) |
 
 Note on the table: slice 6 (roles, tasks 11 and 12) is built last because it needs TT-007. Tasks 1 to 10 may be built
 on a branch before TT-007 is merged, but none is merged to `main` before it. Each PR's screenshots come from the UI

@@ -19,7 +19,7 @@ built without intervention, so each proposal is adopted as the decision below. E
 | # | Question | Adopted decision |
 |---|---|---|
 | D1 | Canvas technology | Absolutely positioned notes inside a pannable, zoomable area. Dragging uses dnd-kit, which the board already uses. No new third-party dependency, so no library ADR. |
-| D2 | Comments on notes | Generalise comments: a comment has an optional `note_id` next to `task_id`. Exactly one of the two is set, enforced by a database check constraint. The change is recorded in ADR-0003. |
+| D2 | Comments on notes | Generalise comments: a comment has an optional `note_id` next to `task_id`. Exactly one of the two is set, enforced by a database check constraint. The change is recorded in ADR-0007. |
 | D3 | Who sees the canvas | Every member of the project, in any role. Non-members see nothing. |
 | D4 | Simultaneous moves | Last move wins. Other open canvases update live. No locking. |
 | D5 | Canvases per project | One canvas per project. No canvas table. Notes and groups belong to the project. |

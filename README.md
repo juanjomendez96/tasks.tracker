@@ -102,6 +102,7 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
 - Analytics (project admins only): `get_kpis`
 - Roadmap and milestones (project admins only): `get_roadmap`, `create_milestone`. `create_task` and
   `update_task` also take `start_date` and `milestone`; setting a milestone needs project admin.
+- Canvas notes: `list_notes`, `add_note`, `update_note`, `note_to_idea` (see [Canvas](#canvas))
 
 `board` arguments default to the project's first board. Deleting projects, boards, columns and fields is
 only possible in the UI.
@@ -248,6 +249,33 @@ its due date. Drag a task from **Unscheduled** onto the timeline to give it a du
 open its task dialog.
 
 The board and tag filters and the zoom are in the URL, so a view can be linked.
+
+### Canvas
+
+Each project has one **Canvas** tab: a shared space for the early, messy part of planning, before anything
+goes into Ideas or onto a board. Every member of the project sees the same canvas, and changes appear live
+on other open screens.
+
+- **Notes** are short sticky notes (up to 500 characters, with markdown) in five colours. Double-click an
+  empty spot, or use the button, to add one. Drag a note to move it, use its handle to resize it, and click
+  its text to edit it in place.
+- **Groups** are labelled areas. Drag a group's header to move it with the notes inside, and drop notes into
+  or out of it.
+- **Make idea** and **Make task** turn a note into an idea or a task. The note keeps a link to the result.
+- **Comments**: each note has its own short thread, like a task.
+- Pan by dragging the background, and zoom with the mouse wheel or the buttons. The view is not saved.
+
+Who can do what:
+
+- **Admins and editors** add, change, move, group and delete notes and groups, and make ideas or tasks.
+- **Reviewers** read the canvas and comment on notes.
+- **Auditors** read the canvas only.
+- Non-members do not see the canvas at all.
+
+When two people move the same note at once, the last move wins, and nobody is warned. Notes move with the
+pointer only: the keyboard can edit, recolour, comment on and convert a note, but not move or resize it yet.
+
+Claude can list, add, update and convert notes too (`list_notes`, `add_note`, `update_note`, `note_to_idea`).
 
 ### Customisation
 
