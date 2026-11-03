@@ -1,6 +1,6 @@
 """TT-023: scheduled analytics reports (schedules, runs, the runner, webhooks)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -184,6 +184,16 @@ def dns(monkeypatch):
 SECRET_URL = "https://hooks.example.com/services/T000/B000/s3cr3t-token"
 
 
+async def _runs(db) -> list[ReportRun]:
+    db.expire_all()
+    return list((await db.scalars(select(ReportRun).order_by(ReportRun.id))).all())
+
+
+async def _schedule_row(db, schedule_id: int) -> ReportSchedule:
+    db.expire_all()
+    return await db.get(ReportSchedule, schedule_id)
+
+
 async def test_webhooks_must_be_safe_https_urls(client, project, db, dns):
     """TEST-TT-023-11 verifies REQ-TT-023-11 at save: https only, no local or private address."""
     dns["inside.example.com"] = ["10.1.2.3"]
@@ -219,3 +229,77 @@ async def test_webhooks_must_be_safe_https_urls(client, project, db, dns):
 
     cleared = await client.patch(_url(project, "schedules", out["id"]), json={"webhook_url": None})
     assert cleared.json()["webhook"] is None
+
+
+def test_due_times_follow_the_schedule_time_zone_across_dst():
+    """TEST-TT-023-03 verifies REQ-TT-023-03: 09:00 Madrid stays 09:00 local across DST changes."""
+    from app.services.reports import next_due
+
+    def utc(*a):
+        return datetime(*a, tzinfo=UTC)
+
+    # Autumn: 2026-10-25 Madrid goes from CEST (+2) to CET (+1).
+    assert next_due("weekly", 1, None, 9, "Europe/Madrid", utc(2026, 10, 19, 7)) == utc(
+        2026, 10, 26, 8
+    )
+    # Spring: 2027-03-28 Madrid goes from CET (+1) to CEST (+2).
+    assert next_due("weekly", 1, None, 9, "Europe/Madrid", utc(2027, 3, 22, 8)) == utc(
+        2027, 3, 29, 7
+    )
+    # Monthly on the 28th, and strictly after: a run at the due moment itself moves to next month.
+    assert next_due("monthly", None, 28, 0, "UTC", utc(2026, 11, 28)) == utc(2026, 12, 28)
+    # An hour skipped by the spring change falls on the next real local time.
+    assert next_due("weekly", 7, None, 2, "Europe/Madrid", utc(2027, 3, 27)) == utc(2027, 3, 28, 1)
+
+
+async def test_a_tick_makes_a_due_run_once(client, project, db, frozen_clock):
+    """TEST-TT-023-03 verifies REQ-TT-023-03: the first tick at or after the due time makes it."""
+    from app.services import scheduler
+
+    s = (await client.post(_url(project, "schedules"), json=_body())).json()
+    due = datetime.fromisoformat(s["next_due_at"])
+    frozen_clock.value = due - timedelta(minutes=1)
+    assert await scheduler.tick() == 0
+    frozen_clock.value = due + timedelta(seconds=30)
+    assert await scheduler.tick() == 1
+    assert await scheduler.tick() == 0
+    # The clock moved on, so the test's sign-in has expired: read the rows themselves.
+    runs = await _runs(db)
+    assert len(runs) == 1 and runs[0].status == "ok" and runs[0].due_at == due
+    assert (await _schedule_row(db, s["id"])).next_due_at == due + timedelta(days=7)
+
+
+async def test_two_runners_at_once_make_one_run(client, project, db, frozen_clock):
+    """TEST-TT-023-04 verifies REQ-TT-023-04: concurrent ticks claim each due run once."""
+    import asyncio
+
+    from app.services import scheduler
+
+    s = (await client.post(_url(project, "schedules"), json=_body())).json()
+    frozen_clock.value = datetime.fromisoformat(s["next_due_at"]) + timedelta(seconds=5)
+    made = await asyncio.gather(scheduler.tick(), scheduler.tick(), scheduler.tick())
+    assert sum(made) == 1
+    assert len(await _runs(db)) == 1
+
+
+async def test_after_downtime_only_the_latest_missed_run_is_made(client, project, db, frozen_clock):
+    """TEST-TT-023-05 verifies REQ-TT-023-05: three missed weekly runs give one late run."""
+    from app.services import scheduler
+
+    s = (await client.post(_url(project, "schedules"), json=_body())).json()
+    first = datetime.fromisoformat(s["next_due_at"])
+    frozen_clock.value = first + timedelta(days=14, hours=3)  # due times passed: +0, +7, +14 days
+    assert await scheduler.tick() == 1
+    runs = await _runs(db)
+    assert len(runs) == 1 and runs[0].status == "late"
+    assert runs[0].due_at == first + timedelta(days=14)
+    assert (await _schedule_row(db, s["id"])).next_due_at == first + timedelta(days=21)
+
+
+async def test_paused_schedules_do_not_run(client, project, frozen_clock):
+    """TEST-TT-023-01 verifies REQ-TT-023-01: a paused schedule makes no runs."""
+    from app.services import scheduler
+
+    s = (await client.post(_url(project, "schedules"), json=_body(active=False))).json()
+    frozen_clock.value = datetime.fromisoformat(s["next_due_at"]) + timedelta(minutes=1)
+    assert await scheduler.tick() == 0
