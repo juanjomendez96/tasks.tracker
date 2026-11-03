@@ -181,6 +181,15 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
       for (const m of list) await big.api.post(`/api/tasks/${m.id}/move`, { data: { column_id: m.column_id } });
     });
 
+    // The server alone, so a slow run shows whether the API or the page is to blame.
+    const apiStarted = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics?days=30`)).ok()).toBe(true);
+    console.log(`analytics API after ${Date.now() - apiStarted} ms`);
+
+    // Warm up: on CI the Vite dev server compiles the page's modules on their first visit,
+    // which is not what a user of a running app waits for. Time the second visit.
+    await page.goto(`/p/${big.project.slug}/analytics`);
+    await expect(tile(page, "Throughput").locator("strong")).toHaveText(/^[1-9]\d*$/);
     await page.goto(`/p/${big.project.slug}`);
     await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
     const started = Date.now();
