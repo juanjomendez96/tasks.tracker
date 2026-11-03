@@ -254,3 +254,30 @@ async def test_rows_of_activity_are_never_written(client, project, seed, db):
     after = await db.scalar(select(ActivityLog.id).order_by(ActivityLog.id.desc()).limit(1))
     assert before == after
     assert NOW  # the frozen clock is in use
+
+
+async def test_blockers_lists_export_as_csv_with_the_days_blocked(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01 for the Blockers tab's lists (TT-019): the CSV holds
+    the drill-down's rows, and its days column is the days blocked."""
+    import csv
+    import io
+
+    a, b = (
+        await seed.task("2026-10-01T00:00:00", title="A"),
+        await seed.task("2026-10-01T00:00:00", title="B"),
+    )
+    await link(seed, b, a, "2026-10-10T00:00:00")
+    await seed.done(a, "2026-10-14T00:00:00")  # blocked 4 days
+    c = await seed.task("2026-10-01T00:00:00", title="C")
+    await link(seed, c, b, "2026-10-20T00:00:00")  # C blocks B now
+    await seed.save()
+    for kind in ("blocked_time", "top_blockers"):
+        r = await client.get(
+            f"/api/projects/{project['id']}/analytics/export.csv", params={"kind": kind}
+        )
+        assert r.status_code == 200, (kind, r.text)
+        rows = list(csv.DictReader(io.StringIO(r.text[1:], newline="")))
+        listed = await drill(client, project, kind)
+        assert [row["key"] for row in rows] == [d["key"] for d in listed], kind
+        assert [float(row["days"]) for row in rows] == [d["blocked_days"] for d in listed], kind
+    assert len(listed) == 1

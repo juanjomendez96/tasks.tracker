@@ -237,3 +237,33 @@ h3 {
     transition: none !important;
   }
 }
+
+/* Paper (Print / Save as PDF, TT-022): the page grows to its content instead of scrolling inside a
+   container, nothing animates, and a chart or a list row is never cut across two pages. */
+@media print {
+  html,
+  body,
+  #root,
+  main,
+  .h-full {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .overflow-y-auto,
+  .overflow-x-auto,
+  .overflow-auto {
+    overflow: visible !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  [role="img"],
+  section,
+  li,
+  tr {
+    break-inside: avoid;
+  }
+}

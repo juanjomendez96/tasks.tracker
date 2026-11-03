@@ -247,6 +247,16 @@ It has its own tabs:
   - Planned days (start to due) against actual days (start to done)
   - Each milestone's progress, marked **at risk** when tasks are still open and its target date is within
     7 days or past
+- **Flow**: where the work spends its time.
+  - Time in each column (median and 85th percentile days) for the tasks finished in the period, and how
+    many tasks wait in each column now
+  - **Reviewed**: tasks that passed through the review column, with the median time there. The review
+    column is the one named Review; pick another in the tab (it is kept in the URL)
+  - **Sent back**: tasks moved to an earlier column of the same board, and the rework rate (sent back of
+    the tasks done)
+  - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
+  - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
+  - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
 - **Blockers**: how long work waits on other tasks.
   - Time blocked: the median days the tasks finished in the period spent blocked, and how many were ever
     blocked. A task is blocked while another task blocks it and that task is still open.
@@ -258,6 +268,13 @@ The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and 
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.
+
+**Export** (top right) downloads any list behind a number as a CSV file, with the filters you chose in
+the file name; an open list also has its own **Download CSV** link. The file holds exactly the rows the
+list shows, opens in any spreadsheet (UTF-8, ISO dates), and text that a spreadsheet could run as a
+formula is written with a leading `'`. Each download is recorded in the security events. **Print / Save
+as PDF** opens your browser's print dialog: the printed page shows the project, the filters and the date,
+without the sidebar and the controls.
 
 ### Roadmap
 

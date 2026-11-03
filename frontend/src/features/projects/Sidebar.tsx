@@ -130,7 +130,7 @@ export function Sidebar() {
     // On a phone the collapsed rail keeps its place and the open sidebar floats over the page.
     <div
       className={cn(
-        "relative shrink-0",
+        "relative shrink-0 print:hidden",
         collapsed ? "w-14" : "w-60 max-md:w-14",
       )}
     >
@@ -144,7 +144,7 @@ export function Sidebar() {
       <aside
         aria-label="Sidebar"
         className={cn(
-          "flex h-full flex-col gap-5 overflow-y-auto border-r border-line bg-surface-2/60",
+          "flex h-full print:hidden flex-col gap-5 overflow-y-auto border-r border-line bg-surface-2/60",
           collapsed
             ? "w-14 items-center px-2 py-3"
             : "w-full p-3 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-64 max-md:bg-surface-2 max-md:shadow-xl",
