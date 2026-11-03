@@ -826,6 +826,7 @@ class DrillRow(BaseModel):
     days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
     from_column: str | None = None  # sent back: the column it left (TT-018)
     to_column: str | None = None  # sent back: the column it went to
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
 
 
 # --- Flow (TT-018) -------------------------------------------------------------
@@ -899,6 +900,30 @@ class FlowOut(BaseModel):
     cycle_scatter: ScatterOut
     age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
     open_total: int
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------

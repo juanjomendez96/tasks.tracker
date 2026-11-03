@@ -6,7 +6,7 @@ import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
-import { DATES_EXPORTS, ExportMenu, type ExportItem, FLOW_EXPORTS, OVERVIEW_EXPORTS } from "./ExportMenu";
+import { DATES_EXPORTS, ExportMenu, BLOCKERS_EXPORTS, type ExportItem, FLOW_EXPORTS, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
@@ -14,6 +14,7 @@ import { useKpis } from "./useAnalytics";
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
 const FlowTab = lazy(() => import("./FlowTab"));
+const BlockersTab = lazy(() => import("./BlockersTab"));
 
 type Pick = DrillQuery & { label: string };
 /** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
@@ -59,6 +60,16 @@ const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabP
     render: (props) => (
       <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
         <FlowTab {...props} />
+      </Suspense>
+    ),
+  },
+  {
+    id: "blockers",
+    label: "Blockers",
+    exports: BLOCKERS_EXPORTS,
+    render: (props) => (
+      <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
+        <BlockersTab {...props} />
       </Suspense>
     ),
   },

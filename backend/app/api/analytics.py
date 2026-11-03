@@ -42,6 +42,20 @@ async def analytics_flow(
     return await svc.flow(db, who, ref, period=period, board=board, tag=tag, tz=tz, review=review)
 
 
+@router.get("/projects/{ref}/analytics/blockers", response_model=schemas.BlockersOut)
+async def analytics_blockers(
+    ref: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """Time spent blocked, blocked tasks per week and top blockers; project admins only."""
+    return await svc.blockers(db, who, ref, period=period, board=board, tag=tag, tz=tz)
+
+
 @router.get("/projects/{ref}/analytics/tasks", response_model=list[schemas.DrillRow])
 async def analytics_tasks(
     ref: str,

@@ -76,6 +76,7 @@ export function DrillDown({
                     {row.days > 0 && !PLAIN_DAYS.has(pick.kpi) ? `+${row.days}` : row.days} d
                   </span>
                 )}
+                {row.blocked_days != null && <span className="shrink-0 text-xs font-medium text-ink-soft">{row.blocked_days} d blocked</span>}
                 <span className="shrink-0 text-xs text-ink-soft">
                   {row.from_column ? `${row.from_column} → ${row.to_column}` : row.column_name}
                 </span>

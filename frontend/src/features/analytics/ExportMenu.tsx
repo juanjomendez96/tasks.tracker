@@ -114,3 +114,9 @@ export const FLOW_EXPORTS: ExportItem[] = [
   { label: "Open tasks 31–90 days old", query: { kpi: "age", bucket: "31-90" } },
   { label: "Open tasks over 90 days old", query: { kpi: "age", bucket: "90+" } },
 ];
+
+/** The Blockers tab's lists (TT-019); a CSV's days column is the days blocked. */
+export const BLOCKERS_EXPORTS: ExportItem[] = [
+  { label: "Finished tasks that were blocked", query: { kpi: "blocked_time" } },
+  { label: "Open tasks that block others", query: { kpi: "top_blockers" } },
+];

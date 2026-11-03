@@ -397,6 +397,7 @@ export interface DrillRow {
   days: number | null; // days late or overdue, actual minus planned, or days in a column
   from_column?: string | null; // sent_back: the column it left
   to_column?: string | null; // sent_back: the column it went to
+  blocked_days?: number | null; // TT-019: days blocked, or the longest current block
 }
 
 // --- Flow tab (TT-018) ----------------------------------------------------------
@@ -431,6 +432,25 @@ export interface Flow {
   };
   age: GroupCount[];
   open_total: number;
+}
+/** The Blockers tab (TT-019). */
+export interface TopBlocker {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  blocks: number;
+  longest_days: number;
+}
+export interface Blockers {
+  sample: number;
+  blocked_count: number;
+  median_blocked_days: number | null;
+  share_blocked: number | null;
+  weeks: { week: string; count: number }[];
+  top: TopBlocker[];
+  top_total: number;
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------

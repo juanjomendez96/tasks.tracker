@@ -121,3 +121,14 @@ test("the Flow tab's Export menu lists its lists, with the picked review column"
   const [download] = await Promise.all([page.waitForEvent("download"), reviewed.click()]);
   expect(download.suggestedFilename()).toMatch(/reviewed/);
 });
+
+test("the Blockers tab's Export menu lists its lists", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 on the Blockers tab (TT-019).
+  await page.goto(`/p/${seed.project.slug}/analytics?tab=blockers`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Finished tasks that were blocked/ })).toBeVisible();
+  const top = menu.getByRole("menuitem", { name: /Download CSV: Open tasks that block others/ });
+  const [download] = await Promise.all([page.waitForEvent("download"), top.click()]);
+  expect(download.suggestedFilename()).toMatch(/top_blockers/);
+});

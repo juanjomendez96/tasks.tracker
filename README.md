@@ -257,6 +257,12 @@ It has its own tabs:
   - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
   - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
   - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
+- **Blockers**: how long work waits on other tasks.
+  - Time blocked: the median days the tasks finished in the period spent blocked, and how many were ever
+    blocked. A task is blocked while another task blocks it and that task is still open.
+  - Blocked tasks at the end of each week
+  - Top blockers: the open tasks that block the most open tasks now, and the longest block they cause; a
+    row opens the blocker. A blocker counts wherever it sits, even outside the board or tag filter.
 
 The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
