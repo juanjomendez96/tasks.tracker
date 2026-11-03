@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useAllBoards, useBoardView, useProjects } from "@/lib/queries";
+import { useAllBoards, useProjects, useTags } from "@/lib/queries";
 import type { DrillQuery, KpiFilters } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DrillDown } from "./DrillDown";
@@ -22,7 +22,8 @@ export function AnalyticsPage() {
   const project = projects?.find((p) => p.slug === slug);
   const { data: allBoards = [] } = useAllBoards();
   const boards = allBoards.filter((b) => b.project_id === project?.id);
-  const { data: view } = useBoardView(slug, boards[0]?.slug ?? "");
+  // Only the tag names: loading a board here would fetch every task of it.
+  const { data: tags = [] } = useTags(project?.id);
   const [pick, setPick] = useState<(DrillQuery & { label: string }) | null>(null);
 
   const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
@@ -72,7 +73,7 @@ export function AnalyticsPage() {
           Tag
           <select value={filters.tag ?? ""} onChange={(e) => set("tag", e.target.value)} className={field}>
             <option value="">Any tag</option>
-            {(view?.tags ?? []).map((t) => (
+            {tags.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
               </option>

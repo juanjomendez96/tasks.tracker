@@ -194,7 +194,14 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
     const started = Date.now();
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
-    await expect(tile(page, "Throughput").locator("strong")).toHaveText(/^[1-9]\d*$/);
+    // A plain DOM check, not a role locator: while the 1,000 cards are still on the page, each
+    // role-locator poll walks the whole accessibility tree and, on a slow CI CPU, takes more
+    // time than the page itself.
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "Throughput" && /^[1-9]\d*$/.test(s.textContent ?? ""),
+      ),
+    );
     const took = Date.now() - started;
     console.log(`analytics tiles after ${took} ms`);
     expect(took).toBeLessThan(1000);
