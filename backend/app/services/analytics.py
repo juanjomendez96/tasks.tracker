@@ -23,7 +23,10 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
+    "due_soon", "overdue_age", "no_due",
 )  # fmt: skip
+SOON_DAYS = (7, 14)
+OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
 PRIORITIES = ("low", "medium", "high", "urgent")
 NO_TAG = "No tag"
 DELETED_COLUMN = "deleted column"
@@ -588,6 +591,49 @@ def planned(ctx: Ctx) -> schemas.PlannedOut:
     )
 
 
+def due_soon_items(ctx: Ctx, days: int) -> list[Item]:
+    """Open tasks due from today to today + days − 1 (REQ-TT-017-07); the period does not apply."""
+    last = ctx.today + timedelta(days=days - 1)
+    soon = [t for t in open_tasks(ctx) if t.due_date and ctx.today <= t.due_date <= last]
+    soon.sort(key=lambda t: (t.due_date, t.created_at))
+    return [Item(t, ctx.local_midnight(t.due_date)) for t in soon]
+
+
+def overdue_age_items(ctx: Ctx, bucket: str) -> list[Item]:
+    """Overdue tasks whose days late fall in the bucket (REQ-TT-017-08)."""
+    found = next((b for b in OVERDUE_BUCKETS if b[0] == bucket), None)
+    if found is None:
+        raise Invalid(f"bucket must be one of {', '.join(b[0] for b in OVERDUE_BUCKETS)}")
+    _, low, high = found
+    out = []
+    for t in overdue_tasks(ctx):
+        late = (ctx.today - t.due_date).days
+        if late >= low and (high is None or late <= high):
+            out.append(Item(t, ctx.local_midnight(t.due_date), days=late))
+    return out
+
+
+def no_due_items(ctx: Ctx) -> list[Item]:
+    return [Item(t, t.created_at) for t in oldest_open_tasks(ctx) if not t.due_date]
+
+
+def dates(ctx: Ctx) -> schemas.DatesOut:
+    open_total = len(open_tasks(ctx))
+    no_due = len(no_due_items(ctx))
+    return schemas.DatesOut(
+        due_soon_7=len(due_soon_items(ctx, 7)),
+        due_soon_14=len(due_soon_items(ctx, 14)),
+        overdue_age=[
+            schemas.GroupCount(key=key, label=f"{key} days", count=len(overdue_age_items(ctx, key)))
+            for key, _, _ in OVERDUE_BUCKETS
+        ],
+        no_due=no_due,
+        open_total=open_total,
+        no_due_share=round(100 * no_due / open_total, 1) if open_total else None,
+        planned=planned(ctx),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -659,7 +705,7 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
         done_by=done_by(ctx),
         lead_trend=lead_trend(ctx),
         on_time=on_time(ctx),
-        dates=schemas.DatesOut(planned=planned(ctx)),
+        dates=dates(ctx),
     )
 
 
@@ -685,6 +731,8 @@ async def _drill_items(
     column: int | None,
     actor: str | None,
     group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -727,6 +775,14 @@ async def _drill_items(
         return late_items(ctx)
     if kpi == "planned":
         return planned_items(ctx)
+    if kpi == "due_soon":
+        if (days or 7) not in SOON_DAYS:
+            raise Invalid("days must be 7 or 14")
+        return due_soon_items(ctx, days or 7)
+    if kpi == "overdue_age":
+        return overdue_age_items(ctx, bucket or "")
+    if kpi == "no_due":
+        return no_due_items(ctx)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -744,6 +800,8 @@ async def tasks_for(
     column: int | None = None,
     actor: str | None = None,
     group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -754,7 +812,7 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor, group)
+    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket)
     return [
         schemas.DrillRow(
             task_id=i.task.id,

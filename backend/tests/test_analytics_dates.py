@@ -2,6 +2,7 @@
 # ruff: noqa: F811  (the fixtures are imported from test_analytics)
 
 from datetime import date
+from urllib.parse import urlencode
 
 from tests.test_analytics import (  # noqa: F401  (fixtures)
     NOW,
@@ -17,8 +18,7 @@ DRILL = "/api/projects/{id}/analytics/tasks"
 
 
 async def drill(client, project, kpi, **params):
-    query = "&".join(f"{k}={v}" for k, v in {"kpi": kpi, **params}.items())
-    r = await client.get(DRILL.format(id=project["id"]) + "?" + query)
+    r = await client.get(DRILL.format(id=project["id"]) + "?" + urlencode({"kpi": kpi, **params}))
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -169,3 +169,39 @@ async def test_planned_against_actual_days(client, project, seed):
     assert sorted((r["key"], r["days"]) for r in rows) == sorted(
         [(t2_key(p1), 5), (t2_key(p2), -12), (t2_key(p3), 2)]
     )
+
+
+async def test_due_soon_overdue_by_age_and_no_due_date(client, project, seed):
+    """TEST-TT-017-07, TEST-TT-017-08, TEST-TT-017-09 verify REQ-TT-017-07, -08, -09 and -12."""
+    empty = (await kpis(client, project))["dates"]
+    assert empty["no_due_share"] is None and empty["due_soon_7"] == 0
+    old = "2026-01-05T09:00:00"  # long before the window: the period does not apply
+    for due in ("2026-11-04", "2026-11-10", "2026-11-11", "2026-11-17", "2026-11-18"):
+        await seed.task(old, due=due)  # today, +6, +7, +13, +14
+    for due in ("2026-11-03", "2026-10-28", "2026-10-27", "2026-10-05", "2026-10-04"):
+        await seed.task(old, due=due)  # 1, 7, 8, 30 and 31 days late
+    await seed.task(old)  # open, no due date
+    finished = await seed.task(old, due="2026-11-05")
+    await seed.done(finished, "2026-10-20T09:00:00")
+    gone = await seed.task(old)
+    await seed.done(gone, "2026-10-21T09:00:00")  # done and without a due date: not counted
+    await seed.save()
+
+    data = await kpis(client, project)
+    dates = data["dates"]
+    assert (dates["due_soon_7"], dates["due_soon_14"]) == (2, 4)
+    assert [(g["key"], g["count"]) for g in dates["overdue_age"]] == [
+        ("1-7", 2), ("8-30", 2), ("31+", 1),
+    ]  # fmt: skip
+    assert sum(g["count"] for g in dates["overdue_age"]) == data["overdue"]["count"]
+    assert (dates["no_due"], dates["open_total"], dates["no_due_share"]) == (1, 11, 9.1)
+
+    assert len(await drill(client, project, "due_soon")) == 2
+    assert len(await drill(client, project, "due_soon", days=14)) == 4
+    young = await drill(client, project, "overdue_age", bucket="1-7")
+    assert sorted(r["days"] for r in young) == [1, 7]
+    assert len(await drill(client, project, "overdue_age", bucket="8-30")) == 2
+    assert len(await drill(client, project, "overdue_age", bucket="31+")) == 1
+    assert len(await drill(client, project, "no_due")) == 1
+    bad = f"/api/projects/{project['id']}/analytics/tasks?kpi=due_soon&days=10"
+    assert (await client.get(bad)).status_code == 422

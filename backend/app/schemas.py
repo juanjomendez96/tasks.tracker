@@ -769,6 +769,12 @@ class PlannedOut(BaseModel):
 
 
 class DatesOut(BaseModel):
+    due_soon_7: int  # open, due today .. today + 6
+    due_soon_14: int  # open, due today .. today + 13
+    overdue_age: list[GroupCount]  # keys 1-7, 8-30, 31+ (days late)
+    no_due: int  # open tasks without a due date
+    open_total: int
+    no_due_share: float | None  # percent of open tasks; None when nothing is open
     planned: PlannedOut
 
 
