@@ -1,6 +1,6 @@
 # Tasks: TT-017
 
-_Ordered; one red-green-refactor cycle and one commit each. Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
@@ -12,7 +12,7 @@ _Ordered; one red-green-refactor cycle and one commit each. Status: waiting for 
 | 6 | Tabs and URL state | REQ-TT-017-01 | TEST-TT-017-01 | done |
 | 7 | Overview and Dates tiles, charts, drill-downs | REQ-TT-017-13 | TEST-TT-017-13 | done |
 | 8 | Performance check on 1,000 tasks / 10,000 rows | REQ-TT-017-14 | TEST-TT-017-14 | done |
-| 9 | Docs: README Analytics section, CLAUDE.md (tabs owned here) | all (documentation) | none (trace check) | todo |
+| 9 | Docs: README Analytics section, CLAUDE.md (tabs owned here) | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |

@@ -173,7 +173,8 @@ async def test_planned_against_actual_days(client, project, seed):
 
 
 async def test_due_soon_overdue_by_age_and_no_due_date(client, project, seed):
-    """TEST-TT-017-07, TEST-TT-017-08, TEST-TT-017-09 verify REQ-TT-017-07, -08, -09 and -12."""
+    """TEST-TT-017-07 verifies REQ-TT-017-07, TEST-TT-017-08 REQ-TT-017-08, TEST-TT-017-09
+    REQ-TT-017-09; all with REQ-TT-017-12."""
     empty = (await kpis(client, project))["dates"]
     assert empty["no_due_share"] is None and empty["due_soon_7"] == 0
     old = "2026-01-05T09:00:00"  # long before the window: the period does not apply
