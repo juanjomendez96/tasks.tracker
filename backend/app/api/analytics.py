@@ -32,6 +32,7 @@ async def analytics_tasks(
     week: str | None = None,
     column: int | None = None,
     actor: str | None = None,
+    group: str | None = None,
     period: int = 30,
     board: str | None = None,
     tag: str | None = None,
@@ -40,8 +41,9 @@ async def analytics_tasks(
     who: Principal = WHO,
 ):
     """The tasks behind one KPI number. week: the Monday of a weekly point; column: for wip;
-    actor (claude or user): for created and activity."""
+    actor (claude or user): for created and activity; group (board:<slug>, tag:<name>, tag: for
+    no tag, priority:<p>): for done_by."""
     return await svc.tasks_for(
         db, who, ref, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
-        column=column, actor=actor,
+        column=column, actor=actor, group=group,
     )  # fmt: skip

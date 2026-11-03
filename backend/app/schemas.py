@@ -730,6 +730,31 @@ class IdeasFunnelOut(BaseModel):
     tasks_from_ideas: int
 
 
+class CompletionOut(BaseModel):
+    rate: float | None  # done entries ÷ tasks created × 100; None when none were created
+    done: int
+    created: int
+
+
+class GroupCount(BaseModel):
+    key: str  # what the drill-down takes as `group`: board:<slug>, tag:<name> (tag: = none), priority:<p>
+    label: str
+    count: int
+
+
+class DoneByOut(BaseModel):
+    board: list[GroupCount]
+    tag: list[GroupCount]
+    priority: list[GroupCount]
+
+
+class LeadWeek(BaseModel):
+    week: str
+    median_days: float | None
+    p85_days: float | None
+    count: int
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -748,6 +773,9 @@ class KpisOut(BaseModel):
     created_vs_completed: CreatedCompletedOut
     claude_share: ClaudeShareOut
     ideas_funnel: IdeasFunnelOut
+    completion: CompletionOut
+    done_by: DoneByOut
+    lead_trend: list[LeadWeek]
 
 
 class DrillRow(BaseModel):

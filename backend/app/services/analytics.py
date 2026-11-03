@@ -22,8 +22,10 @@ PERIODS = (7, 30, 90, 180, 365)
 LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
-    "oldest_open", "activity", "ideas",
+    "oldest_open", "activity", "ideas", "done_by", "lead_week",
 )  # fmt: skip
+PRIORITIES = ("low", "medium", "high", "urgent")
+NO_TAG = "No tag"
 DELETED_COLUMN = "deleted column"
 
 
@@ -58,6 +60,9 @@ class TaskRow:
     due_date: date | None
     column_id: int
     idea_id: int | None
+    priority: str = "medium"
+    start_date: date | None = None
+    milestone_id: int | None = None
 
 
 @dataclass
@@ -178,6 +183,9 @@ async def _context(
             Task.due_date,
             Task.column_id,
             Task.idea_id,
+            Task.priority,
+            Task.start_date,
+            Task.milestone_id,
         ).where(Task.project_id == project.id)
     )
     everything = [
@@ -190,6 +198,9 @@ async def _context(
             t.due_date,
             t.column_id,
             t.idea_id,
+            t.priority,
+            t.start_date,
+            t.milestone_id,
         )
         for t in task_rows.all()
     ]
@@ -450,6 +461,80 @@ async def ideas_funnel(db: AsyncSession, ctx: Ctx) -> schemas.IdeasFunnelOut:
     return schemas.IdeasFunnelOut(**counts, tasks_from_ideas=len(produced))
 
 
+def completion(ctx: Ctx) -> schemas.CompletionOut:
+    """Done entries in the period against tasks created in it (REQ-TT-017-03)."""
+    done, created = len(throughput_items(ctx)), len(created_items(ctx))
+    rate = round(100 * done / created, 1) if created else None
+    return schemas.CompletionOut(rate=rate, done=done, created=created)
+
+
+def _group_keys(ctx: Ctx, item: Item, kind: str) -> list[str]:
+    """The groups one done entry belongs to (a task with several tags is in each)."""
+    if kind == "board":
+        return [f"board:{ctx.columns[item.task.column_id].board_slug}"]
+    if kind == "tag":
+        return [f"tag:{t}" for t in item.task.tags] or ["tag:"]
+    return [f"priority:{item.task.priority}"]
+
+
+def done_by_items(ctx: Ctx, group: str) -> list[Item]:
+    kind = group.split(":", 1)[0]
+    if kind not in ("board", "tag", "priority"):
+        raise Invalid(f"group must start with board:, tag: or priority:, not {group!r}")
+    return [i for i in throughput_items(ctx) if group in _group_keys(ctx, i, kind)]
+
+
+def done_by(ctx: Ctx) -> schemas.DoneByOut:
+    """The period's done entries per board (current board), tag and priority (REQ-TT-017-05)."""
+    items = throughput_items(ctx)
+
+    def count(kind: str) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for item in items:
+            for key in _group_keys(ctx, item, kind):
+                out[key] = out.get(key, 0) + 1
+        return out
+
+    boards_seen: dict[str, tuple[float, str]] = {}
+    for col in ctx.columns.values():
+        if ctx.board_id is None or col.board_id == ctx.board_id:
+            boards_seen[f"board:{col.board_slug}"] = (col.board_position, col.board_name)
+    by_board, by_tag, by_priority = count("board"), count("tag"), count("priority")
+    return schemas.DoneByOut(
+        board=[
+            schemas.GroupCount(key=k, label=name, count=by_board.get(k, 0))
+            for k, (_, name) in sorted(boards_seen.items(), key=lambda kv: kv[1])
+        ],
+        tag=[
+            schemas.GroupCount(key=k, label=k[4:] or NO_TAG, count=n)
+            for k, n in sorted(by_tag.items(), key=lambda kv: (kv[0] == "tag:", kv[0]))
+        ],
+        priority=[
+            schemas.GroupCount(
+                key=f"priority:{p}", label=p.capitalize(), count=by_priority.get(f"priority:{p}", 0)
+            )
+            for p in PRIORITIES
+        ],
+    )
+
+
+def lead_week_items(ctx: Ctx, week: date | None) -> list[Item]:
+    return [i for i in lead_items(ctx) if week is None or ctx.week_of(i.at) == week]
+
+
+def lead_trend(ctx: Ctx) -> list[schemas.LeadWeek]:
+    """Weekly median and p85 lead time of the tasks first done that week (REQ-TT-017-06)."""
+    out = []
+    for week in ctx.weeks:
+        d = _duration(lead_week_items(ctx, week), lambda i: i.task.created_at)
+        out.append(
+            schemas.LeadWeek(
+                week=week.isoformat(), median_days=d.median_days, p85_days=d.p85_days, count=d.count
+            )
+        )
+    return out
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -517,6 +602,9 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
                 for w in ctx.weeks
             ]
         ),
+        completion=completion(ctx),
+        done_by=done_by(ctx),
+        lead_trend=lead_trend(ctx),
     )
 
 
@@ -535,7 +623,13 @@ async def kpis(
 
 
 async def _drill_items(
-    db: AsyncSession, ctx: Ctx, kpi: str, week: date | None, column: int | None, actor: str | None
+    db: AsyncSession,
+    ctx: Ctx,
+    kpi: str,
+    week: date | None,
+    column: int | None,
+    actor: str | None,
+    group: str | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -566,6 +660,12 @@ async def _drill_items(
         return plain(oldest_open_tasks(ctx))
     if kpi == "ideas":
         return plain(tasks_from_ideas(ctx, {i for i, _ in await _ideas(db, ctx)}))
+    if kpi == "done_by":
+        if not group:
+            raise Invalid("done_by needs a group, e.g. board:<slug>, tag:<name> or priority:high")
+        return done_by_items(ctx, group)
+    if kpi == "lead_week":
+        return lead_week_items(ctx, week)
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -582,6 +682,7 @@ async def tasks_for(
     week: str | None = None,
     column: int | None = None,
     actor: str | None = None,
+    group: str | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -592,7 +693,7 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor)
+    items = await _drill_items(db, ctx, kpi, monday, column, actor, group)
     return [
         schemas.DrillRow(
             task_id=i.task.id,
