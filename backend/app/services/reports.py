@@ -7,7 +7,10 @@ lists as CSV files (TT-022's builder), and the Reports tab lists them. Everythin
 the routes and the runner only call these functions.
 """
 
+import ipaddress
+import socket
 from datetime import UTC, datetime, time, timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -16,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import MemberRole, Project, ProjectMembership, ReportRun, ReportSchedule, User
-from app.services import analytics, audit, boards, clock, export, permissions, projects
+from app.services import analytics, audit, boards, clock, crypto, export, permissions, projects
 from app.services.errors import Forbidden, Invalid, NotFound
 from app.services.principal import Principal
 
@@ -137,8 +140,59 @@ async def _out(db: AsyncSession, row: ReportSchedule) -> schemas.ReportScheduleO
     )
 
 
-def webhook_url(row: ReportSchedule) -> str | None:  # replaced by the encrypted field in task 3
-    return None
+def webhook_url(row: ReportSchedule) -> str | None:
+    return crypto.decrypt(row.webhook_url_encrypted) if row.webhook_url_encrypted else None
+
+
+# --- Webhooks -----------------------------------------------------------------------------
+def _resolve(host: str) -> list[str]:
+    """The addresses a host name resolves to (a function, so tests can fake it)."""
+    return [info[4][0] for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)]
+
+
+def _blocked(address: str) -> bool:
+    ip = ipaddress.ip_address(address.split("%", 1)[0])
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_loopback
+        or ip.is_private
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_unspecified
+        or ip.is_reserved
+    )
+
+
+def check_webhook(url: str) -> None:
+    """Refuse anything but https to a public address (REQ-TT-023-11). Called when a URL is saved
+    and again before each call, since a name can start resolving elsewhere. Messages never repeat
+    the URL: it often carries a secret token."""
+    parts = urlsplit(url.strip())
+    if parts.scheme != "https" or not parts.hostname:
+        raise Invalid("a webhook must be an https:// URL")
+    if parts.username or parts.password:
+        raise Invalid("a webhook URL must not carry a user name or password")
+    host = parts.hostname
+    try:
+        addresses = [str(ipaddress.ip_address(host))]
+    except ValueError:
+        try:
+            addresses = _resolve(host)
+        except OSError as exc:
+            raise Invalid("the webhook's host name does not resolve") from exc
+    if not addresses or any(_blocked(a) for a in addresses):
+        raise Invalid(
+            "a webhook must reach a public address, not this machine or a private network"
+        )
+
+
+def _set_webhook(row: ReportSchedule, url: str | None) -> None:
+    if url is None or not url.strip():
+        row.webhook_url_encrypted = None
+        return
+    check_webhook(url)
+    row.webhook_url_encrypted = crypto.encrypt(url.strip())
 
 
 def _run_out(run: ReportRun, schedule: ReportSchedule) -> schemas.ReportRunOut:
@@ -192,6 +246,7 @@ async def create_schedule(
             data.frequency, data.weekday, data.day_of_month, data.hour, data.timezone, clock.now()
         ),
     )
+    _set_webhook(row, data.webhook_url)
     db.add(row)
     await db.flush()
     audit.security_event(
@@ -212,9 +267,14 @@ async def update_schedule(
     project = await _admin_project(db, principal, ref)
     row = await _schedule(db, project, schedule_id)
     changes = data.model_dump(exclude_unset=True)
+    if "webhook_url" in changes:
+        _set_webhook(row, changes.pop("webhook_url"))
+        changes["webhook"] = True  # recorded by name only
     if "filters" in changes and changes["filters"] is not None:
         changes["filters"] = data.filters.model_dump()
     for key, value in changes.items():
+        if key == "webhook":
+            continue
         if value is not None or key in ("weekday", "day_of_month"):
             setattr(row, key, value)
     _check_rules(row.frequency, row.weekday, row.day_of_month, row.timezone, row.tab)

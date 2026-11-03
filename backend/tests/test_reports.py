@@ -163,3 +163,59 @@ async def test_only_project_admins_reach_reports(client, project, make_user, as_
         for method, path, body in calls:
             r = await getattr(member, method)(path, **({"json": body} if body else {}))
             assert r.status_code == 403, (role, method, path, r.status_code)
+
+
+@pytest.fixture
+def dns(monkeypatch):
+    """Fake name lookups for webhook hosts: `dns["hooks.example.com"] = ["93.184.216.34"]`."""
+    from app.services import reports
+
+    table: dict[str, list[str]] = {"hooks.example.com": ["93.184.216.34"]}
+
+    def resolve(host: str) -> list[str]:
+        if host not in table:
+            raise OSError("unknown host")
+        return table[host]
+
+    monkeypatch.setattr(reports, "_resolve", resolve)
+    return table
+
+
+SECRET_URL = "https://hooks.example.com/services/T000/B000/s3cr3t-token"
+
+
+async def test_webhooks_must_be_safe_https_urls(client, project, db, dns):
+    """TEST-TT-023-11 verifies REQ-TT-023-11 at save: https only, no local or private address."""
+    dns["inside.example.com"] = ["10.1.2.3"]
+    refused = [
+        "http://hooks.example.com/x",
+        "https://127.0.0.1/x",
+        "https://10.0.0.5/x",
+        "https://[::1]/x",
+        "https://169.254.169.254/latest/meta-data",
+        "https://localhost/x",
+        "https://inside.example.com/x",
+        "https://user:pass@hooks.example.com/x",
+        "ftp://hooks.example.com/x",
+    ]
+    dns["localhost"] = ["127.0.0.1"]
+    for url in refused:
+        r = await client.post(_url(project, "schedules"), json=_body(webhook_url=url))
+        assert r.status_code == 422, (url, r.text)
+        assert "s3cr3t" not in r.text and url not in r.text
+
+    made = await client.post(_url(project, "schedules"), json=_body(webhook_url=SECRET_URL))
+    assert made.status_code == 201, made.text
+    out = made.json()
+    assert out["webhook"] == "https://hooks.example.com/…"
+    assert "s3cr3t" not in made.text
+
+    row = await db.get(ReportSchedule, out["id"])
+    await db.refresh(row)
+    assert row.webhook_url_encrypted and b"s3cr3t" not in row.webhook_url_encrypted
+
+    events = (await client.get("/api/security-events")).json()
+    assert "s3cr3t" not in str(events) and "hooks.example.com" not in str(events)
+
+    cleared = await client.patch(_url(project, "schedules", out["id"]), json={"webhook_url": None})
+    assert cleared.json()["webhook"] is None

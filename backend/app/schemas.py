@@ -844,6 +844,7 @@ class ReportScheduleIn(BaseModel):
     filters: ReportFilters = ReportFilters()
     retention: int = Field(default=12, ge=1, le=52)
     active: bool = True
+    webhook_url: str | None = Field(default=None, max_length=2000)  # https only; stored encrypted
 
 
 class ReportScheduleUpdate(BaseModel):
@@ -857,6 +858,7 @@ class ReportScheduleUpdate(BaseModel):
     filters: ReportFilters | None = None
     retention: int | None = Field(default=None, ge=1, le=52)
     active: bool | None = None
+    webhook_url: str | None = Field(default=None, max_length=2000)  # null clears it
 
 
 class ReportScheduleOut(BaseModel):
