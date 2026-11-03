@@ -39,6 +39,7 @@ class EchartsSoup(unittest.TestCase):
             "LineChart",
             "BarChart",
             "PieChart",
+            "CustomChart",
             "GridComponent",
             "TooltipComponent",
             "LegendComponent",

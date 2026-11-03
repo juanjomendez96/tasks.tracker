@@ -1,0 +1,109 @@
+import type { Roadmap, RoadmapBar, RoadmapLane, Zoom } from "@/lib/types";
+
+/** Geometry shared by the DOM rail, the sticky header and the canvas: one row, one scale. */
+export const ROW = 28;
+export const RAIL = 232;
+export const BAR_H = 16;
+export const EDGE = 6;
+
+export const PX_PER_DAY: Record<Zoom, number> = { week: 16, month: 6, quarter: 2.4 };
+
+const DAY_MS = 86_400_000;
+
+/** Whole days since 1970-01-01 for an ISO date: the unit of the chart's x axis. */
+export const dayOf = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
+};
+export const isoOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const shortDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+};
+
+export interface Tick {
+  day: number;
+  label: string;
+  major: boolean;
+}
+
+/** Gridlines and header labels for a zoom level: weeks, months or quarters are the labelled ones. */
+export function ticksFor(zoom: Zoom, first: number, last: number): Tick[] {
+  const ticks: Tick[] = [];
+  for (let day = first; day <= last; day++) {
+    const date = new Date(day * DAY_MS);
+    const dom = date.getUTCDate();
+    const month = date.getUTCMonth();
+    const monday = date.getUTCDay() === 1;
+    const monthStart = dom === 1;
+    const quarterStart = monthStart && month % 3 === 0;
+    const year = date.getUTCFullYear();
+    if (zoom === "week") {
+      if (monday) ticks.push({ day, label: `${dom} ${MONTHS[month]}`, major: true });
+      else ticks.push({ day, label: "", major: false });
+    } else if (zoom === "month") {
+      if (monthStart) ticks.push({ day, label: `${MONTHS[month]} ${year}`, major: true });
+      else if (monday) ticks.push({ day, label: "", major: false });
+    } else if (quarterStart) ticks.push({ day, label: `Q${month / 3 + 1} ${year}`, major: true });
+    else if (monthStart) ticks.push({ day, label: "", major: false });
+  }
+  return ticks;
+}
+
+export type Row =
+  | { kind: "lane"; lane: RoadmapLane }
+  | { kind: "bar"; lane: RoadmapLane; bar: RoadmapBar };
+
+/** The lanes as one list of rows: a header row per board, then its bars. */
+export function flatten(roadmap: Roadmap): Row[] {
+  return roadmap.lanes.flatMap((lane) => [
+    { kind: "lane", lane } as Row,
+    ...lane.rows.map((bar) => ({ kind: "bar", lane, bar }) as Row),
+  ]);
+}
+
+export interface Layout {
+  startDay: number;
+  endDay: number; // exclusive
+  pxPerDay: number;
+  width: number;
+}
+
+export function layoutFor(roadmap: Roadmap, zoom: Zoom): Layout {
+  const startDay = dayOf(roadmap.window.start);
+  const endDay = dayOf(roadmap.window.end) + 1;
+  const pxPerDay = PX_PER_DAY[zoom];
+  return { startDay, endDay, pxPerDay, width: Math.round((endDay - startDay) * pxPerDay) };
+}
+
+export const xOf = (layout: Layout, day: number) => (day - layout.startDay) * layout.pxPerDay;
+export const dayAt = (layout: Layout, x: number) => layout.startDay + Math.floor(x / layout.pxPerDay);
+
+export type DragMode = "move" | "start" | "end";
+
+/** What a drag of `delta` days does to a bar, never leaving a bar with its start after its end. */
+export function dragged(bar: Pick<RoadmapBar, "start" | "end">, mode: DragMode, delta: number) {
+  let start = dayOf(bar.start);
+  let end = dayOf(bar.end);
+  if (mode === "move") {
+    start += delta;
+    end += delta;
+  } else if (mode === "start") start = Math.min(start + delta, end);
+  else end = Math.max(end + delta, start);
+  return { start, end };
+}
+
+/** Milestone chips share rows in the header so close dates do not hide each other. */
+export function chipRows(items: { id: number; x: number; width: number }[]): Map<number, number> {
+  const rowEnds: number[] = [];
+  const rows = new Map<number, number>();
+  for (const item of [...items].sort((a, b) => a.x - b.x)) {
+    let row = rowEnds.findIndex((end) => end + 4 <= item.x);
+    if (row === -1) row = rowEnds.length;
+    rowEnds[row] = item.x + item.width;
+    rows.set(item.id, row);
+  }
+  return rows;
+}

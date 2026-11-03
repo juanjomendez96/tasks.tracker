@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
+import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Flag, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
-import { useInvalidating, useTaskActivity, useTaskParent } from "@/lib/queries";
+import { useInvalidating, useMilestones, useTaskActivity, useTaskParent } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
@@ -159,6 +159,54 @@ function InlineField({
   );
 }
 
+/** A date shown as a badge: click it to pick another day, the cross clears it. */
+function DateProperty({
+  label,
+  value,
+  overdue = false,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  overdue?: boolean;
+  onChange: (next: string | null) => void;
+}) {
+  return (
+    <span className="relative inline-flex items-center gap-0.5">
+      <span className="relative inline-flex">
+        {value ? (
+          <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
+            {overdue ? "Overdue · " : ""}
+            {formatDay(value)}
+          </Badge>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
+            <CalendarDays size={12} /> Set date
+          </span>
+        )}
+        <input
+          type="date"
+          aria-label={label}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value || null)}
+          onClick={(e) => e.currentTarget.showPicker?.()}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </span>
+      {value && (
+        <button
+          type="button"
+          aria-label={`Clear ${label.toLowerCase()}`}
+          onClick={() => onChange(null)}
+          className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
+        >
+          <X size={12} />
+        </button>
+      )}
+    </span>
+  );
+}
+
 function TaskDetails({
   task,
   view,
@@ -173,7 +221,7 @@ function TaskDetails({
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
-  const keys = ["board", "idea", "links", "activity"];
+  const keys = ["board", "idea", "links", "activity", "roadmap"];
   const patch = useInvalidating((data: Parameters<typeof api.updateTask>[1]) => api.updateTask(task.id, data), keys);
   const moveColumn = useInvalidating((columnId: number) => api.moveTask(task.id, { column_id: columnId }), keys);
   const moveBoard = useInvalidating(async (slug: string) => {
@@ -184,6 +232,8 @@ function TaskDetails({
   const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links"]);
 
   const { data: parent } = useTaskParent(task.id, task.parent_id !== null);
+  const isAdmin = view.project.my_role === "admin";
+  const { data: milestones = [] } = useMilestones(view.project.id, isAdmin);
   const column = view.columns.find((c) => c.id === task.column_id);
   const tagColors = Object.fromEntries(view.tags.map((t) => [t.name, t.color]));
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
@@ -296,39 +346,34 @@ function TaskDetails({
               {sentenceCase(task.priority)}
             </PickBadge>
           </Fact>
+          <Fact label="Start">
+            <DateProperty label="Start date" value={task.start_date} onChange={(start_date) => patch.mutate({ start_date })} />
+          </Fact>
           <Fact label="Due">
-            <span className="relative inline-flex items-center gap-0.5">
-              <span className="relative inline-flex">
-                {task.due_date ? (
-                  <Badge tone={overdue ? "danger" : "neutral"} icon={<CalendarDays size={12} />} className="cursor-pointer">
-                    {overdue ? "Overdue · " : ""}
-                    {formatDay(task.due_date)}
-                  </Badge>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-0.5 text-xs text-ink-soft">
-                    <CalendarDays size={12} /> Set date
-                  </span>
-                )}
-                <input
-                  type="date"
-                  aria-label="Due date"
-                  value={task.due_date ?? ""}
-                  onChange={(e) => patch.mutate({ due_date: e.target.value || null })}
-                  onClick={(e) => e.currentTarget.showPicker?.()}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                />
+            <DateProperty label="Due date" value={task.due_date} overdue={overdue} onChange={(due_date) => patch.mutate({ due_date })} />
+          </Fact>
+          <Fact label="Milestone">
+            {isAdmin ? (
+              <PickBadge
+                label="Milestone"
+                value={String(task.milestone_id ?? "")}
+                options={[
+                  { value: "", label: "No milestone" },
+                  ...milestones.map((m) => ({ value: String(m.id), label: `${m.name} · ${formatDay(m.target_date)}` })),
+                ]}
+                onChange={(v) => patch.mutate({ milestone_id: v ? Number(v) : null })}
+                color={task.milestone ? "var(--accent)" : "var(--ink-soft)"}
+                icon={<Flag size={12} />}
+              >
+                {task.milestone?.name ?? "None"}
+              </PickBadge>
+            ) : task.milestone ? (
+              <span title="Only project admins can change the milestone">
+                {task.milestone.name} · {formatDay(task.milestone.target_date)}
               </span>
-              {task.due_date && (
-                <button
-                  type="button"
-                  aria-label="Clear due date"
-                  onClick={() => patch.mutate({ due_date: null })}
-                  className="rounded-full p-0.5 text-ink-soft hover:bg-surface-2 hover:text-ink"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </span>
+            ) : (
+              <span className="text-ink-soft">None</span>
+            )}
           </Fact>
           {task.blocked && (
             <Fact label="Blocked">

@@ -192,6 +192,9 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     await expect(tile(page, "Throughput").locator("strong")).toHaveText(/^[1-9]\d*$/);
     await page.goto(`/p/${big.project.slug}`);
     await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
+    // Time the analytics page, not the board: wait until the 1,000 cards are drawn and the page is idle.
+    await page.waitForFunction(() => document.body.textContent?.includes("Task 999"));
+    await page.evaluate(() => new Promise((done) => requestIdleCallback(done, { timeout: 5000 })));
     const started = Date.now();
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
     // A plain DOM check, not a role locator: while the 1,000 cards are still on the page, each

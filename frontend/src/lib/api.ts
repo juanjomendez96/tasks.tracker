@@ -37,6 +37,9 @@ import type {
   LinkKind,
   Kpis,
   KpiFilters,
+  Milestone,
+  Roadmap,
+  RoadmapFilters,
   DrillQuery,
   DrillRow,
 } from "./types";
@@ -90,6 +93,17 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
+
+  // roadmap (project admins)
+  roadmap: (project: string, f: RoadmapFilters) => request<Roadmap>(`/projects/${project}/roadmap${qs({ ...f })}`),
+
+  // milestones (project admins)
+  milestones: (project: string | number) => request<Milestone[]>(`/projects/${project}/milestones`),
+  createMilestone: (project: string | number, data: { name: string; target_date: string; description?: string }) =>
+    request<Milestone>(`/projects/${project}/milestones`, send("POST", data)),
+  updateMilestone: (id: number, data: { name?: string; target_date?: string; description?: string }) =>
+    request<Milestone>(`/milestones/${id}`, send("PATCH", data)),
+  deleteMilestone: (id: number) => request<void>(`/milestones/${id}`, send("DELETE")),
 
   // signing in
   me: () => request<Me>("/auth/me").catch((e) => (e instanceof ApiError && e.status === 401 ? null : Promise.reject(e))),
@@ -202,13 +216,14 @@ export const api = {
     description?: string;
     priority?: Priority;
     due_date?: string;
+    start_date?: string;
     tags?: string[];
   }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
     data: Partial<
-      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date">
+      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date" | "start_date" | "milestone_id">
     > & {
       fields?: Record<string, FieldValue | null>;
     },

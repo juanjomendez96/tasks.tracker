@@ -1,16 +1,22 @@
 import re
+from datetime import date
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
-from app.services import boards, events, fields, links, permissions, projects
+from app.services import boards, events, fields, links, milestones, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
 
 STEP = projects.STEP
+DATE_KEYS = ("start_date", "due_date")
+
+
+def _day(value: date | None) -> str | None:
+    return value.isoformat() if value else None
 
 
 async def _row(db: AsyncSession, task_id: int) -> Task:
@@ -170,8 +176,15 @@ async def get_parent(
     return (await links.refs(db, {task.parent_id}))[task.parent_id]
 
 
+def _check_dates(start: date | None, due: date | None) -> None:
+    """A task cannot start after it is due (the roadmap would draw a bar of negative length)."""
+    if start is not None and due is not None and start > due:
+        raise Invalid(f"the start date {start} is after the due date {due}")
+
+
 async def create_task(db: AsyncSession, principal: Principal, data: schemas.TaskCreate) -> Task:
     project = await projects.get_project(db, principal, data.project_id)
+    _check_dates(data.start_date, data.due_date)
     if data.parent_id is not None:
         await _check_parent(db, principal, project.id, data.parent_id)
     board_ref = data.board_id
@@ -190,6 +203,9 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
     )
     column = await boards.resolve_column(db, board.id, data.column_id)
     values = fields.validate_values(await fields.list_defs(db, project.id), data.fields)
+    milestone = None
+    if data.milestone_id is not None:
+        milestone = await milestones.for_task(db, principal, project.id, data.milestone_id)
     # Hand out the next number atomically, so concurrent creates never share one.
     number = await db.scalar(
         update(Project)
@@ -210,6 +226,8 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
         priority=data.priority.value,
         tags=data.tags,
         due_date=data.due_date,
+        start_date=data.start_date,
+        milestone=milestone,
         source=data.source.value,
         fields=values,
         idea_id=data.idea_id,
@@ -231,6 +249,23 @@ async def update_task(
     changes = data.model_dump(exclude_unset=True)
     if changes.get("parent_id") is not None:
         await _check_parent(db, principal, task.project_id, changes["parent_id"], task)
+    _check_dates(
+        changes.get("start_date", task.start_date),
+        changes.get("due_date", task.due_date),
+    )
+    milestone_set = False
+    milestone = None
+    if "milestone_id" in changes:
+        wanted = changes.pop("milestone_id")
+        if wanted != task.milestone_id:  # sending the same milestone again is no change
+            milestone_set = True
+            if wanted is not None:
+                milestone = await milestones.for_task(db, principal, task.project_id, wanted)
+            else:  # taking a task out of its milestone is the admin's call too
+                await permissions.authorize(
+                    db, principal, task.project_id, "administer",
+                    missing=f"task {task_id} not found",
+                )  # fmt: skip
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -241,8 +276,16 @@ async def update_task(
     apply_changes(task, changes)
     # The edit form sends every field, so record only the ones that really changed.
     changed = [key for key in before if getattr(task, key) != before[key]]
+    values = {k: _day(getattr(task, k)) for k in DATE_KEYS if k in changed}
+    if milestone_set:
+        task.milestone = milestone
+        changed.append("milestone")
+        values["milestone"] = milestone.name if milestone else None
     if changed:
-        events.record(db, "task", task.id, "updated", principal, {"changed": changed})
+        payload = {"changed": changed}
+        if values:
+            payload["values"] = values  # what they became, so the history can say it
+        events.record(db, "task", task.id, "updated", principal, payload)
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
     return task
@@ -377,6 +420,33 @@ async def user_names(db: AsyncSession, ids: set[int]) -> dict[int, str]:
     return dict((await db.execute(select(User.id, User.username).where(User.id.in_(ids)))).all())
 
 
+def _updated_sentence(payload: dict) -> str:
+    """ "Set the start date to X and the due date to Y", then "edited title" for the rest."""
+    values = payload.get("values", {})
+    parts = []
+    set_dates = []
+    for key in DATE_KEYS:
+        if key not in payload.get("changed", []) or key not in values:
+            continue
+        label = key.replace("_", " ")
+        if values[key] is None:
+            parts.append(f"cleared the {label}")
+        else:
+            set_dates.append(f"the {label} to {values[key]}")
+    if set_dates:
+        parts.insert(0, "set " + " and ".join(set_dates))
+    if "milestone" in payload.get("changed", []):
+        name = values.get("milestone")
+        parts.append(f"moved to milestone “{name}”" if name else "removed from its milestone")
+    other = [c.replace("_", " ") for c in payload.get("changed", []) if c not in values]
+    if other:
+        parts.append(f"edited {', '.join(other)}")
+    if not parts:
+        return "Edited the task"
+    sentence = " and ".join(parts)
+    return sentence[0].upper() + sentence[1:]
+
+
 def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) -> str:
     payload = row.payload
     other = f"“{titles.get(payload.get('other'), 'a deleted task')}”"
@@ -386,8 +456,7 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
         case "commented":
             return "Added a comment"
         case "updated":
-            changed = [c.replace("_", " ") for c in payload.get("changed", [])]
-            return f"Edited {', '.join(changed)}" if changed else "Edited the task"
+            return _updated_sentence(payload)
         case "moved":
             old = columns.get(payload.get("from"), "another column")
             new = columns.get(payload.get("to"), "another column")

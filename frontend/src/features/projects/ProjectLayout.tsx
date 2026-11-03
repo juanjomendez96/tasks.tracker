@@ -1,4 +1,4 @@
-import { BarChart3, Lightbulb, Plus, Settings } from "lucide-react";
+import { BarChart3, GanttChart, Lightbulb, Plus, Settings } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { readableInk } from "@/lib/color";
 import { useAllBoards, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { usePreloadRoadmap } from "@/features/roadmap/RoadmapRoute";
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -23,6 +24,7 @@ export function ProjectLayout() {
   const [creating, setCreating] = useState(false);
   const project = projects?.find((p) => p.slug === slug);
   const boards = allBoards.filter((b) => b.project_id === project?.id);
+  usePreloadRoadmap(project?.my_role === "admin");
 
   if (!projects) return <p className="p-8 text-ink-soft">Loading…</p>;
   if (!project)
@@ -75,6 +77,11 @@ export function ProjectLayout() {
           <NavLink to={`/p/${slug}/ideas`} className={tab}>
             <Lightbulb size={14} /> Ideas
           </NavLink>
+          {project.my_role === "admin" && (
+            <NavLink to={`/p/${slug}/roadmap`} className={tab}>
+              <GanttChart size={14} /> Roadmap
+            </NavLink>
+          )}
           {project.my_role === "admin" && (
             <NavLink to={`/p/${slug}/analytics`} className={tab}>
               <BarChart3 size={14} /> Analytics

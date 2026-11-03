@@ -10,6 +10,9 @@ export interface Palette {
   claude: string;
   danger: string;
   surface: string;
+  surface2: string;
+  ok: string;
+  prio: Record<string, string>;
 }
 
 const readPalette = (el: HTMLElement): Palette => {
@@ -23,10 +26,15 @@ const readPalette = (el: HTMLElement): Palette => {
     claude: get("--claude"),
     danger: get("--prio-urgent"),
     surface: get("--surface"),
+    surface2: get("--surface-2"),
+    ok: get("--ok"),
+    prio: Object.fromEntries(["low", "medium", "high", "urgent"].map((p) => [p, get(`--prio-${p}`)])),
   };
 };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export type ChartInstance = ReturnType<typeof echarts.init>;
 
 export interface PointClick {
   seriesName?: string;
@@ -42,17 +50,28 @@ export function Chart({
   label,
   build,
   onPoint,
+  onInit,
   height = 240,
+  width,
+  lowRes = false,
 }: {
   label: string;
   build: (palette: Palette) => ChartOption;
   onPoint?: (point: PointClick) => void;
+  /** Called once with the chart instance, for pages that handle the pointer themselves. */
+  onInit?: (chart: ChartInstance) => void;
   height?: number;
+  /** Fixed width in px; omitted, the chart fills its container. */
+  width?: number;
+  /** Draw at one canvas pixel per CSS pixel: very tall charts would otherwise need a huge canvas. */
+  lowRes?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const chart = useRef<ReturnType<typeof echarts.init> | null>(null);
+  const chart = useRef<ChartInstance | null>(null);
   const click = useRef(onPoint);
   click.current = onPoint;
+  const init = useRef(onInit);
+  init.current = onInit;
   const [theme, setTheme] = useState(0);
   const [animated, setAnimated] = useState(!reducedMotion());
   const [ready, setReady] = useState(false);
@@ -60,8 +79,12 @@ export function Chart({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const instance = echarts.init(el, undefined, { renderer: "canvas" });
+    const instance = echarts.init(el, undefined, {
+      renderer: "canvas",
+      ...(lowRes ? { devicePixelRatio: 1 } : {}),
+    });
     chart.current = instance;
+    init.current?.(instance);
     instance.on("click", (p) => click.current?.(p as unknown as PointClick));
     const resize = new ResizeObserver(() => instance.resize());
     resize.observe(el);
@@ -77,7 +100,7 @@ export function Chart({
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [lowRes]);
 
   useEffect(() => {
     if (!chart.current || !box.current) return;
@@ -92,8 +115,8 @@ export function Chart({
       aria-label={label}
       data-animation={animated ? "on" : "off"}
       data-ready={ready}
-      style={{ height }}
-      className="w-full"
+      style={{ height, width }}
+      className={width ? undefined : "w-full"}
     />
   );
 }

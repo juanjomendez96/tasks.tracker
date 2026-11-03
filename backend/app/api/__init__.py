@@ -10,7 +10,9 @@ from app.api import (
     events,
     ideas,
     links,
+    milestones,
     projects,
+    roadmap,
     sessions,
     tasks,
     tokens,
@@ -28,6 +30,7 @@ for module in (
     customise,
     tasks,
     links,
+    milestones,
     comments,
     ideas,
     sessions,
@@ -36,6 +39,7 @@ for module in (
     tokens,
     activity,
     analytics,
+    roadmap,
 ):
     protected.include_router(module.router)
 router.include_router(protected)

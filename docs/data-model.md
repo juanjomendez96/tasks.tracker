@@ -11,11 +11,12 @@ migrations disagree.
 | **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas and ProjectMemberships; has many ClaudeSessions (optional link) |
 | **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
 | **Column** (`columns`) | A lane on a board: name, position, optional WIP limit, "counts as done" flag, colour. | belongs to a Board; has many Tasks |
-| **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, due date, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`) |
+| **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, start and due dates, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`); optional Milestone (`milestone_id`) |
 | **TaskLink** (`task_links`) | A typed relationship between two tasks, stored once. | `source_id` and `target_id` both point at Tasks |
 | **Comment** (`comments`) | A markdown note on a task, by `user` or `claude`. | belongs to a Task |
 | **FieldDefinition** (`field_definitions`) | A custom field of a project: key, label, type, options, whether it shows on cards. Shared by all boards of the project. | belongs to a Project; its values sit in `Task.fields` |
 | **Tag** (`tags`) | A colour for a tag name within a project. | belongs to a Project. Tasks keep their tags as plain text, not as foreign keys |
+| **Milestone** (`milestones`) | A named target in a project, such as a release: name (1 to 120 characters), target date and an optional description. | belongs to a Project; has many Tasks through `Task.milestone_id` |
 | **SavedView** (`saved_views`) | A named set of board filters, shown as a tab. | belongs to a Board |
 | **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. | belongs to a Project; a promoted idea's tasks point back with `Task.idea_id` |
 | **ClaudeSession** (`claude_sessions`) | A Claude Code session: its external id, title, summary, notes, working directory, branch and model. | optional Project; linked to Tasks through SessionTask |
@@ -34,6 +35,10 @@ Analytics adds no entity. It reads `activity_log`, `tasks`, `columns`, `boards`,
 Done flags and WIP limits are read as they are now, and a move into a deleted column never counts as done
 (see [architecture.md](architecture.md#analytics)).
 
+The roadmap adds one table, `milestones`, and two columns on `tasks`. It reads `boards`, `columns`, `tasks`,
+`task_links`, `ideas` and `milestones`. Nothing else is stored for it
+(see [architecture.md](architecture.md#roadmap)).
+
 The diagram below shows the same entities. Solid arrows are foreign keys. Dashed arrows are links by
 value, not by key.
 
@@ -46,7 +51,8 @@ digraph entities {
   project  [label="Project\nkey, name, settings"];
   board    [label="Board\nslug (unique per project)"];
   column   [label="Column\nposition, wip_limit, is_done"];
-  task     [label="Task\nnumber, column, parent_id,\nidea_id, fields, tags"];
+  task     [label="Task\nnumber, column, parent_id,\nidea_id, milestone_id,\nstart_date, due_date, fields, tags"];
+  milestone [label="Milestone\nname, target_date"];
   link     [label="TaskLink\nsource_id, target_id, type"];
   comment  [label="Comment\nauthor, body"];
   field    [label="FieldDefinition\nkey, type, options"];
@@ -74,6 +80,8 @@ digraph entities {
   project -> tag     [label="1..n, cascade"];
   project -> task    [label="1..n, cascade"];
   project -> idea    [label="1..n, cascade"];
+  project -> milestone [label="0..n, cascade"];
+  milestone -> task  [label="milestone_id, set null"];
   project -> session [label="0..n, set null"];
   board   -> column  [label="1..n, cascade"];
   board   -> view    [label="1..n, cascade"];
@@ -183,6 +191,23 @@ A subtask is a task whose `parent_id` points at another task. The rules are enfo
 - Deleting the parent does not delete its subtasks. `parent_id` is set to null, and they become normal tasks.
 - Nothing completes the parent automatically. The parent shows `subtasks_done` of `subtask_count`, where a
   subtask counts as done when its column is marked "counts as done".
+
+## Milestones and dates
+
+A milestone is a named target of one project, such as a release. Migration `0011_roadmap` creates the
+`milestones` table and adds `tasks.start_date` and `tasks.milestone_id`. It changes no existing row.
+
+- `Task.start_date` is optional. The roadmap starts a task's bar there, or on the day the task was created
+  when there is no start date. A start date cannot be after the due date (the service answers 422, naming
+  both dates).
+- `Task.milestone_id` points at a milestone of the same project, or is null. A task has at most one
+  milestone. The database enforces the foreign key, and the service enforces the project.
+- Deleting a milestone keeps its tasks: `milestone_id` is set to null (`ON DELETE SET NULL`).
+- Deleting a project removes its milestones.
+- Only project admins create, change or delete milestones, and only project admins set a task's milestone.
+  Every reader of the task sees the milestone it has. Editors can still set start dates.
+- Each change to a start date, a due date or a milestone is one history entry. A milestone's name is what
+  the history shows.
 
 ## Links
 

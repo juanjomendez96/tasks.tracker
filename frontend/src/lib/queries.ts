@@ -18,6 +18,9 @@ export const useBoardView = (project: string, board: string) =>
     queryFn: () => api.boardView(project, board),
     enabled: !!project && !!board,
   });
+/** The project's milestones; only project admins may ask, so pass `enabled` = false for others. */
+export const useMilestones = (project: string | number, enabled = true) =>
+  useQuery({ queryKey: ["milestones", project], queryFn: () => api.milestones(project), enabled });
 /** Every tag of the project (all boards), without loading any board. */
 export const useTags = (projectId: number | undefined) =>
   useQuery({

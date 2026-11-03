@@ -19,7 +19,9 @@ from app.services import (
     fields,
     ideas,
     links,
+    milestones,
     projects,
+    roadmap,
     sessions,
     tags,
     tasks,
@@ -304,6 +306,46 @@ async def get_kpis(
         return result.model_dump(mode="json")
 
 
+@tool
+async def get_roadmap(
+    project: str, board: str | None = None, months: int = 6, tag: str | None = None
+) -> dict:
+    """The project's plan, the same data as its Roadmap page (project admins only).
+
+    `lanes` has one lane per board with a bar for each task that has a due date and falls in
+    the window (start, end, done, overdue, conflict, parent_id, milestone_id); `dependencies`
+    are the blocking links between those tasks (`conflict` when the blocker is due after the
+    blocked task starts); `unscheduled` are open tasks without a due date, urgent first;
+    `later` are open ideas, best impact for least effort first; `milestones` carry done and
+    total task counts and `late`. `months` (1 to 24) is the window length, starting at the
+    first day of last month; `board` (slug or id) and `tag` narrow the tasks.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        result = await roadmap.build_roadmap(
+            db, principal, project, board=board, months=months, tag=tag
+        )
+        return result.model_dump(mode="json")
+
+
+@tool
+async def create_milestone(project: str, name: str, date: str, description: str = "") -> dict:
+    """Add a milestone (a release or a deadline) to a project (project admins only).
+
+    `date` is the target date, YYYY-MM-DD. Put tasks in it with the `milestone` argument of
+    create_task and update_task.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await milestones.create_milestone(
+            db,
+            principal,
+            project,
+            schemas.MilestoneIn(name=name, target_date=date, description=description),
+        )
+        return _dump(schemas.MilestoneOut, found)
+
+
 # --- Tasks -------------------------------------------------------------------
 @tool
 async def search_tasks(
@@ -359,8 +401,13 @@ async def create_task(
     tags: list[str] | None = None,
     fields: dict | None = None,
     parent: int | str | None = None,
+    start_date: str | None = None,
+    milestone: str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    `start_date` (YYYY-MM-DD) is when work starts; it cannot be after the due date.
+    `milestone` is a milestone's name or id (project admins only; see create_milestone).
 
     Pass `parent` (a task key like "TT-001", or its id) to create a subtask of that task.
 
@@ -373,6 +420,9 @@ async def create_task(
         proj, brd = await _board(db, principal, project, board)
         col = await boards.resolve_column(db, brd.id, column)
         parent_id = await tasks.resolve_id(db, principal, parent) if parent is not None else None
+        milestone_id = None
+        if milestone:
+            milestone_id = (await milestones.resolve(db, principal, proj.id, milestone)).id
         task = await tasks.create_task(
             db,
             principal,
@@ -388,6 +438,8 @@ async def create_task(
                 tags=tags or [],
                 fields=fields or {},
                 parent_id=parent_id,
+                start_date=start_date or None,
+                milestone_id=milestone_id,
                 source=Source.mcp,
             ),
         )
@@ -404,29 +456,43 @@ async def update_task(
     priority: Priority | None = None,
     tags: list[str] | None = None,
     fields: dict | None = None,
+    start_date: str | None = None,
+    milestone: str | None = None,
 ) -> dict:
     """Update a task. Only values you pass change; tags and pull_requests replace the list.
+
+    `start_date` is YYYY-MM-DD, or "" to clear it; it cannot be after the due date.
+    `milestone` is a milestone's name or id, or "" to take the task out of its milestone
+    (project admins only).
 
     Write the result of the work into `output` (markdown) when finishing a task.
 
     `fields` is merged into the custom field values; a null value clears that field.
     `task_id` is the task's key (e.g. "TT-001") or its numeric id.
     """
-    data = schemas.TaskUpdate(
-        **_given(
-            title=title,
-            description=description,
-            output=output,
-            pull_requests=pull_requests,
-            priority=priority,
-            tags=tags,
-            fields=fields,
-        )
+    given = _given(
+        title=title,
+        description=description,
+        output=output,
+        pull_requests=pull_requests,
+        priority=priority,
+        tags=tags,
+        fields=fields,
     )
+    if start_date is not None:  # "" clears it
+        given["start_date"] = start_date or None
     principal = _principal()
     async with SessionLocal() as db:
         task_id = await tasks.resolve_id(db, principal, task_id)
-        return _task(await tasks.update_task(db, principal, task_id, data))
+        if milestone is not None:  # "" takes the task out of its milestone
+            if milestone == "":
+                given["milestone_id"] = None
+            else:
+                project_id = (await tasks.get_task(db, principal, task_id)).project_id
+                given["milestone_id"] = (
+                    await milestones.resolve(db, principal, project_id, milestone)
+                ).id
+        return _task(await tasks.update_task(db, principal, task_id, schemas.TaskUpdate(**given)))
 
 
 @tool

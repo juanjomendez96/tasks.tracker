@@ -13,11 +13,13 @@ import { Ideas } from "@/features/ideas/Ideas";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
 import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
+import { RoadmapRoute } from "@/features/roadmap/RoadmapRoute";
 import { Sessions } from "@/features/sessions/Sessions";
 import { Settings } from "@/features/settings/Settings";
 import { useMe } from "@/lib/auth";
 import { useProjects } from "@/lib/queries";
 import { useLiveUpdates } from "@/lib/sse";
+
 
 function Home() {
   const { data: projects } = useProjects();
@@ -70,6 +72,7 @@ function Workspace() {
             <Route path="b/:board" element={<Board />} />
             <Route path="ideas" element={<Ideas />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="roadmap" element={<RoadmapRoute />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="/ideas" element={<Ideas />} />

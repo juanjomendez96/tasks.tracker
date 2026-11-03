@@ -191,6 +191,35 @@ class ViewOut(ORM):
     position: float
 
 
+# --- Milestones --------------------------------------------------------------
+class MilestoneIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    target_date: date
+    description: str = ""
+
+
+class MilestoneUpdate(BaseModel):
+    name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
+    target_date: date | None = None
+    description: str | None = None
+
+
+class MilestoneRef(ORM):
+    """What a task shows of its milestone."""
+
+    id: int
+    name: str
+    target_date: date
+
+
+class MilestoneOut(MilestoneRef):
+    project_id: int
+    description: str
+
+
 # --- Tasks -------------------------------------------------------------------
 class TaskCreate(BaseModel):
     project_id: int
@@ -203,6 +232,8 @@ class TaskCreate(BaseModel):
     priority: Priority = Priority.medium
     tags: list[str] = []
     due_date: date | None = None
+    start_date: date | None = None  # must not be after due_date
+    milestone_id: int | None = None  # project admins only
     source: Source = Source.ui
     fields: dict[str, Any] = {}
     idea_id: int | None = None
@@ -219,6 +250,8 @@ class TaskUpdate(BaseModel):
     priority: Priority | None = None
     tags: list[str] | None = None
     due_date: date | None = None
+    start_date: date | None = None  # null clears it
+    milestone_id: int | None = None  # null clears it; project admins only
     parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
@@ -249,6 +282,9 @@ class TaskOut(ORM):
     tags: list[str]
     position: float
     due_date: date | None
+    start_date: date | None
+    milestone_id: int | None
+    milestone: MilestoneRef | None
     source: str
     fields: dict[str, Any]
     idea_id: int | None
@@ -696,3 +732,73 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
+
+
+# --- Roadmap -----------------------------------------------------------------
+class RoadmapLaneBoard(BaseModel):
+    slug: str
+    name: str
+    color: str | None = None
+
+
+class RoadmapBar(BaseModel):
+    """One dated task: drawn from `start` to `end` (both days included) in the row `row`."""
+
+    task: TaskRef
+    priority: str
+    start: date  # start date, else creation date; never after `end`
+    end: date  # the due date
+    row: int  # position in the lane; a subtask follows its parent
+    done: bool
+    overdue: bool  # open and due before today
+    conflict: bool  # a blocker is due after this task starts
+    parent_id: int | None = None
+    milestone_id: int | None = None
+
+
+class RoadmapLane(BaseModel):
+    board: RoadmapLaneBoard
+    rows: list[RoadmapBar]
+
+
+class RoadmapDependency(BaseModel):
+    from_id: int  # the blocking task
+    to_id: int  # the task it blocks
+    conflict: bool
+
+
+class RoadmapUnscheduled(BaseModel):
+    task: TaskRef
+    priority: str
+    start_date: date | None = None
+
+
+class RoadmapIdea(ORM):
+    id: int
+    project_id: int
+    title: str
+    impact: int | None
+    effort: int | None
+    status: str
+    tags: list[str]
+
+
+class RoadmapMilestone(MilestoneOut):
+    done: int  # tasks in a done column
+    total: int
+    late: bool  # target date passed and a task is still open
+
+
+class RoadmapWindow(BaseModel):
+    start: date
+    end: date
+
+
+class RoadmapOut(BaseModel):
+    today: date  # the server's UTC date: one clock for the today line, overdue and creation dates
+    window: RoadmapWindow
+    lanes: list[RoadmapLane]
+    dependencies: list[RoadmapDependency]
+    unscheduled: list[RoadmapUnscheduled]
+    later: list[RoadmapIdea]
+    milestones: list[RoadmapMilestone]

@@ -75,4 +75,4 @@ on the chart container, so a test can check it.
 - **Verification:** `tests/test_echarts_soup.py` guards the pin, the release age and the import list.
   The Playwright test for reduced motion checks `data-animation="off"` on every chart (`e2e/tests/analytics.spec.ts`).
 - **TT-010:** reuses this wrapper (`features/analytics/Chart.tsx`) and the `echarts.ts` import list. A new
-  chart type needs a new `use(...)` line there, and nothing else in the app imports ECharts.
+  chart type needs a new `use(...)` line there, and nothing else in the app imports ECharts. TT-010's timeline uses the ECharts custom series (`CustomChart`), registered in the same file.
