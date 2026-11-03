@@ -852,6 +852,37 @@ class SubtasksOut(BaseModel):
     ready_to_close: int  # fully done, but the parent itself is still open
 
 
+class ForecastOut(BaseModel):
+    """When the open tasks of a target are likely done (TT-021). Dates are null when there is too
+    little history, nothing left, or the percentile lies beyond the two-year horizon."""
+
+    target: str  # "open" (under the board and tag filters) or "milestone:<id>"
+    remaining: int
+    enough_history: bool
+    history_start: date
+    history_end: date
+    history: list[int]  # tasks first done on each day, oldest first (42 days)
+    history_done: int
+    p50: date | None = None
+    p85: date | None = None
+    p95: date | None = None
+    beyond_horizon: bool = False
+    by: date | None = None
+    by_count: int | None = None  # done by the end of `by` in at least 85 % of runs
+    runs: int = 0
+
+
+class MilestoneForecastOut(BaseModel):
+    milestone_id: int
+    name: str
+    target_date: date
+    remaining: int  # open tasks of the milestone on any board
+    enough_history: bool
+    p85: date | None = None
+    beyond_horizon: bool = False
+    late: bool | None = None  # the 85 % date is after the target; null without a forecast
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int

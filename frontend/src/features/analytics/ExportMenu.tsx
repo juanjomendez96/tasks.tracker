@@ -22,6 +22,7 @@ export function exportUrl(project: string, filters: KpiFilters, query: DrillQuer
   if (query.bucket) params.set("bucket", query.bucket);
   if (query.milestone !== undefined) params.set("milestone", String(query.milestone));
   if (query.review !== undefined) params.set("review", String(query.review));
+  if (query.target) params.set("target", query.target);
   return `/api/projects/${encodeURIComponent(project)}/analytics/export.csv?${params}`;
 }
 
@@ -107,6 +108,8 @@ export const DATES_EXPORTS: ExportItem[] = [
   { label: "Overdue 31+ days", query: { kpi: "overdue_age", bucket: "31+" } },
   { label: "Open tasks without a due date", query: { kpi: "no_due" } },
   { label: "Planned against actual days", query: { kpi: "planned" } },
+  { label: "Forecast: open tasks left", query: { kpi: "forecast_remaining" } },
+  { label: "Forecast: done in the last 42 days", query: { kpi: "forecast_history" } },
 ];
 
 /** The Flow tab's lists (TT-018). "Reviewed" uses the review column picked on the page. */

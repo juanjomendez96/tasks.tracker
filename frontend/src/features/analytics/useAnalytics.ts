@@ -21,6 +21,23 @@ export const useFlow = (project: string, filters: KpiFilters, review: number | u
     placeholderData: keepPreviousData,
   });
 
+/** The forecast card (TT-021): the target and the "how many by" date come from the URL. */
+export const useForecast = (project: string, f: { board?: string; tag?: string }, target?: string, by?: string) =>
+  useQuery({
+    queryKey: ["analytics-forecast", project, f.board, f.tag, target, by],
+    queryFn: () => api.forecast(project, f, browserTimeZone(), target, by),
+    enabled: project !== "",
+    placeholderData: keepPreviousData,
+  });
+
+/** The 85 % date of every milestone; the filters do not apply to milestones. */
+export const useMilestoneForecasts = (project: string) =>
+  useQuery({
+    queryKey: ["analytics-forecast-milestones", project],
+    queryFn: () => api.milestoneForecasts(project, browserTimeZone()),
+    enabled: project !== "",
+  });
+
 export const useDrill = (project: string, filters: KpiFilters, query: DrillQuery | null) =>
   useQuery({
     queryKey: ["analytics-tasks", project, filters, query],

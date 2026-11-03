@@ -145,3 +145,14 @@ test("the Overview's Export menu lists the subtask progress lists", async ({ pag
   const [download] = await Promise.all([page.waitForEvent("download"), ready.click()]);
   expect(download.suggestedFilename()).toMatch(/ready_to_close/);
 });
+
+test("the Dates tab's forecast exports carry the chosen forecast target", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 for the forecast lists (TT-021).
+  await page.goto(`/p/${seed.project.slug}/analytics?tab=dates&forecast=open`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  const left = menu.getByRole("menuitem", { name: /Download CSV: Forecast: open tasks left/ });
+  expect(new URL((await left.getAttribute("href"))!, page.url()).searchParams.get("target")).toBe("open");
+  const [download] = await Promise.all([page.waitForEvent("download"), left.click()]);
+  expect(download.suggestedFilename()).toMatch(/forecast_remaining/);
+});

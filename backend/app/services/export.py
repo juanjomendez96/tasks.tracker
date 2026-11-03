@@ -72,6 +72,7 @@ async def analytics_csv(
     bucket: str | None = None,
     milestone: int | None = None,
     review: int | None = None,
+    target: str | None = None,
 ) -> tuple[str, str]:
     """(file name, CSV text) of one drill-down list; same access and rows as the page."""
     if kind not in analytics.DRILL_KPIS:
@@ -79,7 +80,7 @@ async def analytics_csv(
     ctx, items = await analytics.drill(
         db, principal, project_ref, kind, period=period, board=board, tag=tag, tz=tz,
         week=week, column=column, actor=actor, group=group, days=days, bucket=bucket,
-        milestone=milestone, review=review,
+        milestone=milestone, review=review, target=target,
     )  # fmt: skip
     rows = [
         [

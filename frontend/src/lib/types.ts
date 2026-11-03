@@ -401,6 +401,33 @@ export interface GroupCount {
   label: string;
   count: number;
 }
+/** When the open tasks of a target are likely done (TT-021); dates are null without a forecast. */
+export interface Forecast {
+  target: string;
+  remaining: number;
+  enough_history: boolean;
+  history_start: string;
+  history_end: string;
+  history: number[];
+  history_done: number;
+  p50: string | null;
+  p85: string | null;
+  p95: string | null;
+  beyond_horizon: boolean;
+  by: string | null;
+  by_count: number | null;
+  runs: number;
+}
+export interface MilestoneForecast {
+  milestone_id: number;
+  name: string;
+  target_date: string;
+  remaining: number;
+  enough_history: boolean;
+  p85: string | null;
+  beyond_horizon: boolean;
+  late: boolean | null;
+}
 export interface KpiFilters {
   period: number;
   board?: string;
@@ -435,6 +462,7 @@ export interface DrillQuery {
   bucket?: string; // overdue_age: 1-7, 8-30, 31+
   milestone?: number; // milestone
   review?: number; // reviewed: the review column (TT-018)
+  target?: string; // forecast_remaining, forecast_history: open or milestone:<id>
 }
 export interface DrillRow {
   task_id: number;

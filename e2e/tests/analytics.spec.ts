@@ -231,6 +231,11 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const datesTook = Date.now() - datesStarted;
     console.log(`analytics dates tab after ${datesTook} ms`);
     expect(datesTook).toBeLessThan(1000);
+    // TEST-TT-021-10 verifies REQ-TT-021-10 in the browser: the Forecast card answers within a second too.
+    await page.waitForFunction(() => /open tasks? left/.test(document.querySelector("#forecast-title")?.closest("section")?.textContent ?? ""));
+    const forecastTook = Date.now() - datesStarted;
+    console.log(`analytics forecast card after ${forecastTook} ms`);
+    expect(forecastTook).toBeLessThan(1000);
 
     // TEST-TT-018-11 verifies REQ-TT-018-11: the flow numbers within a second, server and page.
     const flowApi = Date.now();

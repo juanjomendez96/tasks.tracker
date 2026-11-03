@@ -9,6 +9,7 @@ import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
 import { DATES_EXPORTS, ExportMenu, BLOCKERS_EXPORTS, type ExportItem, FLOW_EXPORTS, OVERVIEW_EXPORTS } from "./ExportMenu";
 import { PrintHeader } from "./PrintHeader";
+import { Forecast } from "./Forecast";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -54,6 +55,7 @@ const TABS: { id: string; label: string; exports: ExportItem[]; render: (p: TabP
     render: ({ kpis, onPick, drill }) => (
       <>
         <DatesTab kpis={kpis} onPick={onPick} />
+        <Forecast kpis={kpis} onPick={onPick} />
         {drill}
       </>
     ),
@@ -95,9 +97,16 @@ export function AnalyticsPage() {
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
   const [pick, setPick] = useState<Pick | null>(null);
-  // The Flow tab's picked review column (TT-018) goes with its "Reviewed" export.
+  // The Flow tab's picked review column (TT-018) goes with its "Reviewed" export, and
   const review = Number(params.get("review")) || undefined;
-  const withReview = (i: ExportItem) => (i.query.kpi === "reviewed" ? { ...i, query: { ...i.query, review } } : i);
+  // the Dates tab's forecast target (TT-021) with its forecast exports.
+  const target = params.get("forecast") || undefined;
+  const withPage = (i: ExportItem) =>
+    i.query.kpi === "reviewed"
+      ? { ...i, query: { ...i.query, review } }
+      : i.query.kpi.startsWith("forecast_")
+        ? { ...i, query: { ...i.query, target } }
+        : i;
   const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
 
   const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
@@ -152,7 +161,7 @@ export function AnalyticsPage() {
             ))}
           </select>
         </label>
-        <ExportMenu project={slug} filters={filters} items={tab.exports.map(withReview)} />
+        <ExportMenu project={slug} filters={filters} items={tab.exports.map(withPage)} />
       </div>
 
       <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">
