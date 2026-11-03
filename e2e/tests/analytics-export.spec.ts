@@ -106,3 +106,29 @@ test("each tab's Export menu lists that tab's lists, with their parameters", asy
   const late31 = menu.getByRole("menuitem", { name: /Download CSV: Overdue 31\+ days/ });
   expect(new URL((await late31.getAttribute("href"))!, page.url()).searchParams.get("bucket")).toBe("31+");
 });
+
+test("the Flow tab's Export menu lists its lists, with the picked review column", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 on the Flow tab (TT-018).
+  const review = seed.columns["In Progress"];
+  await page.goto(`/p/${seed.project.slug}/analytics?tab=flow&review=${review}`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  const reviewed = menu.getByRole("menuitem", { name: /Download CSV: Reviewed/ });
+  expect(new URL((await reviewed.getAttribute("href"))!, page.url()).searchParams.get("review")).toBe(String(review));
+  const old = menu.getByRole("menuitem", { name: /Download CSV: Open tasks 31–90 days old/ });
+  expect(new URL((await old.getAttribute("href"))!, page.url()).searchParams.get("bucket")).toBe("31-90");
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Moves back/ })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), reviewed.click()]);
+  expect(download.suggestedFilename()).toMatch(/reviewed/);
+});
+
+test("the Blockers tab's Export menu lists its lists", async ({ page }) => {
+  // TEST-TT-022-06 verifies REQ-TT-022-06 on the Blockers tab (TT-019).
+  await page.goto(`/p/${seed.project.slug}/analytics?tab=blockers`);
+  await page.locator("summary", { hasText: "Export" }).click();
+  const menu = page.getByRole("menu", { name: "Export" });
+  await expect(menu.getByRole("menuitem", { name: /Download CSV: Finished tasks that were blocked/ })).toBeVisible();
+  const top = menu.getByRole("menuitem", { name: /Download CSV: Open tasks that block others/ });
+  const [download] = await Promise.all([page.waitForEvent("download"), top.click()]);
+  expect(download.suggestedFilename()).toMatch(/top_blockers/);
+});

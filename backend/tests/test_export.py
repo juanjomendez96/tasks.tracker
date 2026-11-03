@@ -227,3 +227,23 @@ async def test_csv_rows_match_the_drill_down_for_the_tt017_lists(client, project
         assert r.status_code == 200, (case, r.text)
         listed = await drill(client, project, kpi=case["kind"], **params)
         assert [row["key"] for row in rows_of(r.text)] == [d["key"] for d in listed], case
+
+
+async def test_csv_rows_match_the_drill_down_for_the_tt018_flow_lists(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01 for the Flow tab's lists (TT-018), with `review`."""
+    await _some_work(seed)
+    picked = seed.columns["In Progress"].id
+    cases = [
+        {"kind": "reviewed", "review": picked},
+        {"kind": "sent_back"},
+        {"kind": "age", "bucket": "0-7"},
+        {"kind": "age", "bucket": "31-90"},
+    ]
+    for case in cases:
+        params = {k: v for k, v in case.items() if k != "kind"}
+        r = await export(client, project, **case)
+        assert r.status_code == 200, (case, r.text)
+        listed = await drill(client, project, kpi=case["kind"], **params)
+        assert [row["key"] for row in rows_of(r.text)] == [d["key"] for d in listed], case
+    reviewed = rows_of((await export(client, project, kind="reviewed", review=picked)).text)
+    assert len(reviewed) == 1  # the picked column, not a column named Review (there is none)

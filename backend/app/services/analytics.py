@@ -23,14 +23,18 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
-    "due_soon", "overdue_age", "no_due", "milestone",
+    "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
+    "reviewed", "sent_back", "age", "blocked_time", "blocked_week", "top_blockers",
 )  # fmt: skip
+TOP_BLOCKERS_SHOWN = 20
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
 OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
 PRIORITIES = ("low", "medium", "high", "urgent")
 NO_TAG = "No tag"
 DELETED_COLUMN = "deleted column"
+AGE_BUCKETS = (("0-7", 0, 7), ("8-30", 8, 30), ("31-90", 31, 90), ("90+", 91, None))
+DAILY_UP_TO = 90  # longer periods get one cumulative-flow point per week
 
 
 @dataclass
@@ -85,7 +89,13 @@ class Item:
     column_id: int | None = None
     actor: str | None = None
     started_at: datetime | None = None  # cycle time: when the work left the first column
-    days: int | None = None  # days late / overdue, or actual minus planned (TT-017)
+    days: float | None = (
+        None  # days late / overdue, actual minus planned, days in a column, tasks blocked
+    )
+    from_column: int | None = None  # sent back: the column it left (TT-018)
+    blocked_days: float | None = None  # days blocked, or the longest current block (TT-019)
+    blocks: int | None = None  # top blockers: how many open tasks it blocks (TT-019)
+    blocked_seconds: float = 0.0  # unrounded, so a short block still counts as blocked (TT-019)
 
 
 @dataclass
@@ -671,6 +681,242 @@ async def milestone_progress(db: AsyncSession, ctx: Ctx) -> list[schemas.Milesto
     return out
 
 
+# --- Flow (TT-018): every number below comes from one replay of each task's moves ----------
+@dataclass
+class Visit:
+    """A stay of a task in one column: from the move (or creation) that put it there to the next
+    move out, or `None` while it is still there."""
+
+    task: TaskRow
+    column_id: int | None
+    entered: datetime
+    left: datetime | None
+
+
+def visits(ctx: Ctx, task: TaskRow) -> list[Visit]:
+    moves = ctx.moves.get(task.id, [])
+    column, entered, out = (moves[0].src if moves else task.column_id), task.created_at, []
+    for m in moves:
+        out.append(Visit(task, column, entered, m.at))
+        column, entered = m.dst, m.at
+    out.append(Visit(task, column, entered, None))
+    return out
+
+
+def _flow_sample(ctx: Ctx) -> dict[int, tuple[TaskRow, datetime]]:
+    """Tasks first done in the period, with that first done entry (the lead-time sample)."""
+    return {i.task.id: (i.task, i.at) for i in lead_items(ctx)}
+
+
+def column_seconds(ctx: Ctx) -> dict[int | None, list[tuple[TaskRow, float]]]:
+    """Per column, each sample task's total seconds there before its first done entry (B1)."""
+    out: dict[int | None, dict[int, tuple[TaskRow, float]]] = {}
+    for task, done_at in _flow_sample(ctx).values():
+        for v in visits(ctx, task):
+            if v.entered >= done_at:
+                break
+            seconds = (min(v.left or ctx.now, done_at) - v.entered).total_seconds()
+            per_task = out.setdefault(v.column_id, {})
+            previous = per_task.get(task.id, (task, 0.0))[1]
+            per_task[task.id] = (task, previous + seconds)
+    return {c: list(per_task.values()) for c, per_task in out.items()}
+
+
+def time_in_column_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    rows = column_seconds(ctx).get(column_id, [])
+    return [Item(t, t.created_at, column_id, days=_days(s)) for t, s in rows]
+
+
+def waiting_now_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    """Open tasks in the column now, with the days of their current visit (REQ-TT-018-02)."""
+    out = []
+    for task in open_tasks(ctx):
+        current = visits(ctx, task)[-1]
+        if column_id is None or current.column_id == column_id:
+            days = _days((ctx.now - current.entered).total_seconds())
+            out.append(Item(task, current.entered, current.column_id, days=days))
+    return sorted(out, key=lambda i: i.at)
+
+
+def _flow_columns(ctx: Ctx, extra_ids: set[int | None]) -> list[tuple[int, ColumnRow | None]]:
+    """Columns of the boards in view in board order, then deleted columns seen in the history."""
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    gone = sorted(i for i in extra_ids if i is not None and i not in ctx.columns)
+    return [(c.id, c) for c in shown] + [(i, None) for i in gone]
+
+
+def column_times(ctx: Ctx) -> list[schemas.ColumnTime]:
+    seconds = column_seconds(ctx)
+    waiting: dict[int, int] = {}
+    for item in waiting_now_items(ctx, None):
+        waiting[item.column_id] = waiting.get(item.column_id, 0) + 1
+    out = []
+    for column_id, col in _flow_columns(ctx, set(seconds)):
+        values = [s for _, s in seconds.get(column_id, [])]
+        out.append(
+            schemas.ColumnTime(
+                column_id=column_id,
+                name=col.name if col else DELETED_COLUMN,
+                board_id=col.board_id if col else None,
+                board_name=col.board_name if col else None,
+                is_done=bool(col and col.is_done),
+                median_days=_days(percentile(values, 0.5)),
+                p85_days=_days(percentile(values, 0.85)),
+                count=len(values),
+                waiting=waiting.get(column_id, 0),
+            )
+        )
+    return out
+
+
+def review_column(ctx: Ctx, review: int | None) -> ColumnRow | None:
+    """The picked column, else the first column named "Review" of the board in view (or of the
+    first board that has one), else none (REQ-TT-018-04)."""
+    if review is not None:
+        if review not in ctx.columns:
+            raise Invalid("review must be the id of a column of this project")
+        return ctx.columns[review]
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    return next((c for c in shown if c.name.strip().lower() == "review"), None)
+
+
+def reviewed(ctx: Ctx, col: ColumnRow | None) -> schemas.DurationOut | None:
+    if col is None:
+        return None
+    seconds = [s for _, s in column_seconds(ctx).get(col.id, [])]
+    return schemas.DurationOut(
+        median_days=_days(percentile(seconds, 0.5)),
+        p85_days=_days(percentile(seconds, 0.85)),
+        count=len(seconds),
+    )
+
+
+def sent_back_items(ctx: Ctx) -> list[Item]:
+    """Every move in the period to a column of the same board with a lower position (REQ-TT-018-06).
+    Positions are today's; a move across boards or with a deleted column is not backward."""
+    out = []
+    for task in ctx.tasks:
+        for m in ctx.moves.get(task.id, []):
+            src, dst = ctx.columns.get(m.src), ctx.columns.get(m.dst)
+            if not (src and dst and ctx.in_window(m.at)):
+                continue
+            if src.board_id == dst.board_id and dst.position < src.position:
+                out.append(Item(task, m.at, dst.id, from_column=src.id))
+    return sorted(out, key=lambda i: i.at)
+
+
+def sent_back(ctx: Ctx) -> schemas.SentBackOut:
+    moves = sent_back_items(ctx)
+    tasks = len({i.task.id for i in moves})
+    done = len({i.task.id for i in throughput_items(ctx)})
+    rate = round(100 * tasks / done, 1) if done else None
+    return schemas.SentBackOut(tasks=tasks, moves=len(moves), done=done, rate=rate)
+
+
+def cumulative_flow(ctx: Ctx) -> schemas.CumulativeFlowOut:
+    """Tasks in each column at the end of each day, or week (REQ-TT-018-07)."""
+    shown = [col for _, col in _flow_columns(ctx, set())]
+    shown.sort(key=lambda c: not c.is_done)  # stable: done columns first, board order kept
+    index = {c.id: n for n, c in enumerate(shown)}
+    first_day = ctx.today - timedelta(days=ctx.filters.period - 1)
+    if ctx.filters.period <= DAILY_UP_TO:
+        days = [first_day + timedelta(days=n) for n in range(ctx.filters.period)]
+    else:
+        days = [min(w + timedelta(days=6), ctx.today) for w in ctx.weeks]
+    stays = [v for t in ctx.tasks for v in visits(ctx, t) if v.column_id in index]
+    points = []
+    for day in days:
+        moment = min(ctx.local_midnight(day + timedelta(days=1)), ctx.now)
+        counts = [0] * len(shown)
+        for v in stays:
+            if v.entered <= moment and (v.left is None or v.left > moment):
+                counts[index[v.column_id]] += 1
+        points.append(schemas.FlowPoint(day=day, counts=counts))
+    return schemas.CumulativeFlowOut(
+        columns=[
+            schemas.FlowColumn(
+                column_id=c.id, name=c.name, board_name=c.board_name, is_done=c.is_done
+            )
+            for c in shown
+        ],
+        points=points,
+    )
+
+
+def cycle_scatter(ctx: Ctx) -> schemas.ScatterOut:
+    """One dot per task of the cycle-time sample, with the tile's median and p85 (REQ-TT-018-08)."""
+    items = cycle_items(ctx)
+    tile = _duration(items, lambda i: i.started_at)
+    return schemas.ScatterOut(
+        points=[
+            schemas.ScatterPoint(
+                task_id=i.task.id,
+                key=i.task.key,
+                title=i.task.title,
+                board_slug=ctx.columns[i.task.column_id].board_slug,
+                done_at=i.at,
+                days=_days((i.at - i.started_at).total_seconds()),
+            )
+            for i in items
+        ],
+        median_days=tile.median_days,
+        p85_days=tile.p85_days,
+    )
+
+
+def age_items(ctx: Ctx, bucket: str) -> list[Item]:
+    """Open tasks whose whole days since creation fall in the bucket (REQ-TT-018-09)."""
+    found = next((b for b in AGE_BUCKETS if b[0] == bucket), None)
+    if found is None:
+        raise Invalid(f"bucket must be one of {', '.join(b[0] for b in AGE_BUCKETS)}")
+    _, low, high = found
+    out = []
+    for t in oldest_open_tasks(ctx):
+        age = (ctx.today - _local_day(ctx, t.created_at)).days
+        if age >= low and (high is None or age <= high):
+            out.append(Item(t, t.created_at, days=float(age)))
+    return out
+
+
+async def flow(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+) -> schemas.FlowOut:
+    """The Flow tab: where the work spends its time (project admins only, like every KPI)."""
+    ctx = await _context(db, principal, project_ref, _filters(period, board, tag, tz))
+    col = review_column(ctx, review)
+    return schemas.FlowOut(
+        project_id=ctx.project_id,
+        period=ctx.filters.period,
+        board=str(ctx.filters.board) if ctx.filters.board is not None else None,
+        tag=ctx.filters.tag,
+        tz=ctx.filters.tz,
+        window_start=ctx.start,
+        window_end=ctx.now,
+        columns=column_times(ctx),
+        review_column_id=col.id if col else None,
+        review_column_name=col.name if col else None,
+        reviewed=reviewed(ctx, col),
+        sent_back=sent_back(ctx),
+        cumulative_flow=cumulative_flow(ctx),
+        cycle_scatter=cycle_scatter(ctx),
+        age=[
+            schemas.GroupCount(key=key, label=f"{key} days", count=len(age_items(ctx, key)))
+            for key, _, _ in AGE_BUCKETS
+        ],
+        open_total=len(open_tasks(ctx)),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -747,6 +993,230 @@ async def summary(db: AsyncSession, ctx: Ctx) -> schemas.KpisOut:
     )
 
 
+# --- Blocked (TT-019) ---------------------------------------------------------------------
+# A task is blocked by B while a `blocks` link B -> task exists, B is open and not deleted, and the
+# task itself is open. The spans are replayed from the activity log (REQ-TT-019-01).
+
+Span = tuple[datetime, datetime]
+
+
+def _clip(spans: list[Span], start: datetime, end: datetime) -> list[Span]:
+    return [(max(a, start), min(b, end)) for a, b in spans if min(b, end) > max(a, start)]
+
+
+def _merge(spans: list[Span]) -> list[Span]:
+    out: list[Span] = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _minus(spans: list[Span], holes: list[Span]) -> list[Span]:
+    """`spans` without the parts covered by `holes`."""
+    out = []
+    for a, b in spans:
+        cursor = a
+        for h0, h1 in sorted(holes):
+            if h1 <= cursor or h0 >= b:
+                continue
+            if h0 > cursor:
+                out.append((cursor, h0))
+            cursor = max(cursor, h1)
+        if cursor < b:
+            out.append((cursor, b))
+    return out
+
+
+def _done_spans(ctx: Ctx, task: TaskRow) -> list[Span]:
+    """When the task sat in a done column, from its moves (open spans end now)."""
+    moves = ctx.moves.get(task.id, [])
+    column = moves[0].src if moves else task.column_id
+    spans, since = [], task.created_at if ctx.is_done(column) else None
+    for m in moves:
+        if since is None and ctx.is_done(m.dst):
+            since = m.at
+        elif since is not None and not ctx.is_done(m.dst):
+            spans.append((since, m.at))
+            since = None
+    if since is not None:
+        spans.append((since, ctx.now))
+    return spans
+
+
+def _total_days(spans: list[Span]) -> float:
+    return _days(sum((b - a).total_seconds() for a, b in spans)) or 0.0
+
+
+@dataclass
+class Blocking:
+    intervals: dict[int, list[Span]]  # blocked task id -> merged blocked intervals
+    pairs: dict[tuple[int, int], list[Span]]  # (blocker, blocked) -> its own blocked spans
+    current: set[tuple[int, int]]  # pairs whose link exists now
+
+
+async def _blocking(db: AsyncSession, ctx: Ctx) -> Blocking:
+    """Replay link and deletion history into blocked intervals per task (REQ-TT-019-01)."""
+    rows = await db.execute(
+        select(
+            ActivityLog.entity_id, ActivityLog.action, ActivityLog.created_at, ActivityLog.payload
+        )
+        .join(Task, Task.id == ActivityLog.entity_id)
+        .where(
+            Task.project_id == ctx.project_id,
+            ActivityLog.entity_type == "task",
+            ActivityLog.action.in_(("linked", "unlinked")),
+        )
+        .order_by(ActivityLog.created_at, ActivityLog.id)
+    )
+    events: dict[tuple[int, int], list[tuple[datetime, bool]]] = {}
+    for task_id, action, when, payload in rows.all():
+        other = payload.get("other")
+        if action == "linked" and payload.get("kind") == "blocked_by":
+            events.setdefault((other, task_id), []).append((when, True))
+        elif action == "unlinked":  # the row has no kind: any unlink ends the pair (C4)
+            events.setdefault((other, task_id), []).append((when, False))
+    links = await db.execute(
+        select(TaskLink.source_id, TaskLink.target_id, TaskLink.created_at)
+        .join(Task, Task.id == TaskLink.target_id)
+        .where(Task.project_id == ctx.project_id, TaskLink.type == "blocks")
+    )
+    current = set()
+    for source, target, made in links.all():
+        current.add((source, target))
+        if not any(on for _, on in events.get((source, target), [])):
+            events.setdefault((source, target), []).insert(0, (made, True))  # before history
+    deleted_rows = await db.execute(
+        select(ActivityLog.entity_id, ActivityLog.created_at).where(
+            ActivityLog.entity_type == "task",
+            ActivityLog.action == "deleted",
+            ActivityLog.payload["project_id"].as_integer() == ctx.project_id,
+        )
+    )
+    deleted = {task_id: when for task_id, when in deleted_rows.all()}
+    by_id = {t.id: t for t in ctx.everything}
+    done = {t.id: _done_spans(ctx, t) for t in ctx.everything}
+
+    pairs: dict[tuple[int, int], list[Span]] = {}
+    for (blocker, blocked), changes in events.items():
+        if blocked not in by_id:
+            continue
+        spans, since = [], None
+        for when, on in sorted(changes, key=lambda c: c[0]):
+            if on and since is None:
+                since = when
+            elif not on and since is not None:
+                spans.append((since, when))
+                since = None
+        if since is not None:
+            spans.append((since, ctx.now))
+        end = deleted.get(blocker, ctx.now) if blocker not in by_id else ctx.now
+        spans = _clip(spans, by_id[blocked].created_at, end)
+        spans = _minus(spans, done.get(blocker, []) + done[blocked])
+        if spans:
+            pairs[(blocker, blocked)] = spans
+    intervals: dict[int, list[Span]] = {}
+    for (_, blocked), spans in pairs.items():
+        intervals.setdefault(blocked, []).extend(spans)
+    return Blocking({k: _merge(v) for k, v in intervals.items()}, pairs, current)
+
+
+def blocked_time_items(ctx: Ctx, b: Blocking) -> list[Item]:
+    """The sample (first done in the period) with how long each was blocked (REQ-TT-019-03)."""
+    out = []
+    for i in lead_items(ctx):
+        spans = _clip(b.intervals.get(i.task.id, []), i.task.created_at, i.at)
+        seconds = sum((e - s).total_seconds() for s, e in spans)
+        out.append(
+            Item(
+                i.task, i.at, i.column_id, blocked_days=_total_days(spans), blocked_seconds=seconds
+            )
+        )
+    return out
+
+
+def _week_end(ctx: Ctx, week: date) -> datetime:
+    return min(ctx.local_midnight(week + timedelta(days=7)), ctx.now)
+
+
+def blocked_week_items(ctx: Ctx, b: Blocking, week: date) -> list[Item]:
+    """Tasks blocked (and open) at the end of the week (REQ-TT-019-04)."""
+    end = _week_end(ctx, week)
+    out = []
+    for task in ctx.tasks:
+        hit = next((s for s in b.intervals.get(task.id, []) if s[0] <= end <= s[1]), None)
+        if hit and task.created_at <= end:
+            out.append(Item(task, hit[0], blocked_days=_total_days([(hit[0], end)])))
+    return sorted(out, key=lambda i: i.at)
+
+
+def top_blocker_items(ctx: Ctx, b: Blocking) -> list[Item]:
+    """Open tasks that block open, filtered tasks now; most blocked first (REQ-TT-019-05)."""
+    open_here = {t.id for t in open_tasks(ctx)}
+    by_id = {t.id: t for t in ctx.everything}
+    found: dict[int, list[float]] = {}
+    for blocker, blocked in b.current:
+        if blocked not in open_here or blocker not in by_id or not ctx.is_open(by_id[blocker]):
+            continue
+        now_span = next((s for s in b.pairs.get((blocker, blocked), []) if s[1] >= ctx.now), None)
+        length = _total_days([now_span]) if now_span else 0.0
+        found.setdefault(blocker, []).append(length)
+    ranked = sorted(found.items(), key=lambda kv: (-len(kv[1]), -max(kv[1]), kv[0]))
+    return [
+        Item(by_id[i], by_id[i].created_at, blocked_days=max(lengths), blocks=len(lengths))
+        for i, lengths in ranked
+    ]
+
+
+async def blockers_summary(db: AsyncSession, ctx: Ctx) -> schemas.BlockersOut:
+    b = await _blocking(db, ctx)
+    sample = blocked_time_items(ctx, b)
+    values = [i.blocked_days for i in sample]
+    ever = sum(1 for i in sample if i.blocked_seconds > 0)
+    median = percentile(values, 0.5)
+    top = top_blocker_items(ctx, b)
+    return schemas.BlockersOut(
+        sample=len(sample),
+        blocked_count=ever,
+        median_blocked_days=None if median is None else round(median, 1),
+        share_blocked=round(100 * ever / len(sample), 1) if sample else None,
+        weeks=[
+            schemas.WeekCount(week=w.isoformat(), count=len(blocked_week_items(ctx, b, w)))
+            for w in ctx.weeks
+        ],
+        top=[
+            schemas.TopBlocker(
+                task_id=i.task.id,
+                key=i.task.key,
+                title=i.task.title,
+                board_name=ctx.columns[i.task.column_id].board_name,
+                board_slug=ctx.columns[i.task.column_id].board_slug,
+                blocks=i.blocks,
+                longest_days=i.blocked_days,
+            )
+            for i in top[:TOP_BLOCKERS_SHOWN]
+        ],
+        top_total=len(top),
+    )
+
+
+async def blockers(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> schemas.BlockersOut:
+    """The Blockers tab (TT-019); project admins only, like every KPI."""
+    filters = _filters(period, board, tag, tz)
+    return await blockers_summary(db, await _context(db, principal, project_ref, filters))
+
+
 async def kpis(
     db: AsyncSession,
     principal: Principal,
@@ -772,6 +1242,7 @@ async def _drill_items(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -822,10 +1293,29 @@ async def _drill_items(
         return overdue_age_items(ctx, bucket or "")
     if kpi == "no_due":
         return no_due_items(ctx)
+    if kpi == "time_in_column":
+        return time_in_column_items(ctx, column)
+    if kpi == "waiting_now":
+        return waiting_now_items(ctx, column)
+    if kpi == "age":
+        return age_items(ctx, bucket or "")
+    if kpi == "sent_back":
+        return sent_back_items(ctx)
+    if kpi == "reviewed":
+        col = review_column(ctx, review)
+        return time_in_column_items(ctx, col.id) if col else []
     if kpi == "milestone":
         if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
             raise Invalid("milestone must be the id of a milestone of this project")
         return milestone_items(ctx, milestone)
+    if kpi == "blocked_time":
+        return [i for i in blocked_time_items(ctx, await _blocking(db, ctx)) if i.blocked_seconds]
+    if kpi == "blocked_week":
+        if week is None:
+            raise Invalid("blocked_week needs week=<monday>")
+        return blocked_week_items(ctx, await _blocking(db, ctx), week)
+    if kpi == "top_blockers":
+        return top_blocker_items(ctx, await _blocking(db, ctx))
     raise Invalid(f"unknown KPI {kpi!r}: use one of {', '.join(DRILL_KPIS)}")
 
 
@@ -846,6 +1336,7 @@ async def drill(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
 ) -> tuple[Ctx, list[Item]]:
     """The items behind one number: what the drill-down and the CSV export both list."""
     filters = _filters(period, board, tag, tz)
@@ -856,7 +1347,9 @@ async def drill(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket, milestone)
+    items = await _drill_items(
+        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review
+    )
     return ctx, items
 
 
@@ -866,6 +1359,8 @@ def item_days(ctx: Ctx, kpi: str, item: Item) -> float | int | None:
         item.days is not None
     ):  # set by the KPI itself (TT-017: days late, overdue, planned vs actual)
         return item.days
+    if item.blocked_days is not None:  # TT-019: days blocked, or the longest current block
+        return item.blocked_days
     if kpi == "lead_time":
         return _days((item.at - item.task.created_at).total_seconds())
     if kpi == "cycle_time" and item.started_at is not None:
@@ -896,6 +1391,9 @@ async def tasks_for(
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
             days=i.days,
+            from_column=ctx.column_name(i.from_column) if i.from_column else None,
+            to_column=ctx.column_name(i.column_id) if i.from_column else None,
+            blocked_days=i.blocked_days,
         )
         for i in items
     ]

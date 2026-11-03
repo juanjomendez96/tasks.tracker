@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.20](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.19...v0.0.20) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- Blockers analytics: time blocked, blocked per week and top blockers (TT-019) ([`ba66306`](https://github.com/juanjomendez96/tasks.tracker/commit/ba663069c5213f97cf4da36efcb2c5467673fdb2)) ([#20](https://github.com/juanjomendez96/tasks.tracker/pull/20)) - Juan José Méndez Torrero, 2026-11-03
+
+## [0.0.19](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.18...v0.0.19) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- Flow analytics: time in columns, review, rework and age (TT-018) ([`1c1d50a`](https://github.com/juanjomendez96/tasks.tracker/commit/1c1d50a52d5887e36137751207b879c81777d613)) ([#19](https://github.com/juanjomendez96/tasks.tracker/pull/19)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.18](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.17...v0.0.18) - 2026-11-03
 
 1 commit: 1 fix.

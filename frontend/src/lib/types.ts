@@ -392,6 +392,7 @@ export interface DrillQuery {
   days?: 7 | 14; // due_soon
   bucket?: string; // overdue_age: 1-7, 8-30, 31+
   milestone?: number; // milestone
+  review?: number; // reviewed: the review column (TT-018)
 }
 export interface DrillRow {
   task_id: number;
@@ -401,7 +402,63 @@ export interface DrillRow {
   board_slug: string;
   column_name: string;
   at: string;
-  days: number | null; // days late or overdue, or actual minus planned days
+  days: number | null; // days late or overdue, actual minus planned, or days in a column
+  from_column?: string | null; // sent_back: the column it left
+  to_column?: string | null; // sent_back: the column it went to
+  blocked_days?: number | null; // TT-019: days blocked, or the longest current block
+}
+
+// --- Flow tab (TT-018) ----------------------------------------------------------
+export interface ColumnTime {
+  column_id: number;
+  name: string;
+  board_id: number | null;
+  board_name: string | null;
+  is_done: boolean;
+  median_days: number | null;
+  p85_days: number | null;
+  count: number;
+  waiting: number;
+}
+export interface Flow {
+  period: number;
+  window_start: string;
+  window_end: string;
+  columns: ColumnTime[];
+  review_column_id: number | null;
+  review_column_name: string | null;
+  reviewed: Duration | null;
+  sent_back: { tasks: number; moves: number; done: number; rate: number | null };
+  cumulative_flow: {
+    columns: { column_id: number; name: string; board_name: string; is_done: boolean }[];
+    points: { day: string; counts: number[] }[];
+  };
+  cycle_scatter: {
+    points: { task_id: number; key: string; title: string; board_slug: string; done_at: string; days: number }[];
+    median_days: number | null;
+    p85_days: number | null;
+  };
+  age: GroupCount[];
+  open_total: number;
+}
+/** The Blockers tab (TT-019). */
+export interface TopBlocker {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  blocks: number;
+  longest_days: number;
+}
+export interface Blockers {
+  sample: number;
+  blocked_count: number;
+  median_blocked_days: number | null;
+  share_blocked: number | null;
+  weeks: { week: string; count: number }[];
+  top: TopBlocker[];
+  top_total: number;
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------
