@@ -6,6 +6,7 @@ import type { DrillQuery, KpiFilters, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DatesTab } from "./DatesTab";
 import { DrillDown } from "./DrillDown";
+import { Forecast } from "./Forecast";
 import { KpiTiles } from "./KpiTiles";
 import { useKpis } from "./useAnalytics";
 
@@ -41,6 +42,7 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
     render: ({ kpis, onPick, drill }) => (
       <>
         <DatesTab kpis={kpis} onPick={onPick} />
+        <Forecast kpis={kpis} onPick={onPick} />
         {drill}
       </>
     ),

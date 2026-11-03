@@ -43,6 +43,8 @@ import type {
   RoadmapFilters,
   DrillQuery,
   DrillRow,
+  Forecast,
+  MilestoneForecast,
   Canvas,
   Note,
   NoteGroup,
@@ -99,6 +101,10 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
+  forecast: (project: string, f: { board?: string; tag?: string }, tz: string, target?: string, by?: string) =>
+    request<Forecast>(`/projects/${project}/analytics/forecast${qs({ board: f.board, tag: f.tag, tz, target, by })}`),
+  milestoneForecasts: (project: string, tz: string) =>
+    request<MilestoneForecast[]>(`/projects/${project}/analytics/forecast/milestones${qs({ tz })}`),
 
   // canvas (notes and groups of a project)
   canvas: (project: string) => request<Canvas>(`/projects/${project}/canvas`),
