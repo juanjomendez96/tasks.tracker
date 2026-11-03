@@ -17,7 +17,7 @@ test("a project admin adds members and each role sees the project differently", 
     await add.getByLabel("Person").fill(reviewer.username);
     await add.getByLabel("Role").selectOption("reviewer");
     await add.getByRole("button", { name: "Add member" }).click();
-    await expect(page.getByText(reviewer.username)).toBeVisible();
+    await expect(page.getByLabel(`Project role of ${reviewer.username}`)).toHaveValue("reviewer"); // not getByText: the picker lists the name too
     await add.getByLabel("Person").fill(editor.username);
     await add.getByLabel("Role").selectOption("editor");
     await add.getByRole("button", { name: "Add member" }).click();

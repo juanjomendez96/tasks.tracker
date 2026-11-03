@@ -232,16 +232,33 @@ tasks it worked on with `link_task_to_session`, and closes the session with `end
 ### Analytics
 
 Each project has an **Analytics** tab. Only project admins see it, and the API refuses everyone else.
-It shows how the project's work flows:
+It has its own tabs:
 
-- Throughput and created vs completed, per week
-- Lead time and cycle time, as median and 85th percentile in days
-- Work in progress per column, with its WIP limit marked
-- Blocked tasks, overdue tasks and the oldest open tasks
-- Claude's share of the work
-- The ideas funnel
+- **Overview**: how the work flows.
+  - Throughput and created vs completed, per week, and the completion rate (done for every task created)
+  - Lead time and cycle time, as median and 85th percentile in days, and the lead time per week
+  - Done tasks by board, tag or priority
+  - Work in progress per column, with its WIP limit marked
+  - Blocked tasks, overdue tasks and the oldest open tasks
+  - Claude's share of the work, and the ideas funnel
+- **Dates**: due dates and milestones.
+  - Finished on time or late (against the current due date)
+  - Due in the next 7 or 14 days, overdue tasks by how late they are, open tasks without a due date
+  - Planned days (start to due) against actual days (start to done)
+  - Each milestone's progress, marked **at risk** when tasks are still open and its target date is within
+    7 days or past
+- **Flow**: where the work spends its time.
+  - Time in each column (median and 85th percentile days) for the tasks finished in the period, and how
+    many tasks wait in each column now
+  - **Reviewed**: tasks that passed through the review column, with the median time there. The review
+    column is the one named Review; pick another in the tab (it is kept in the URL)
+  - **Sent back**: tasks moved to an earlier column of the same board, and the rework rate (sent back of
+    the tasks done)
+  - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
+  - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
+  - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
 
-The filters are the period (7, 30 or 90 days), the board and the tag. They live in the URL, so a filtered
+The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.

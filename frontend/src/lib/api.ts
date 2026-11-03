@@ -43,6 +43,7 @@ import type {
   RoadmapFilters,
   DrillQuery,
   DrillRow,
+  Flow,
   Canvas,
   Note,
   NoteGroup,
@@ -97,6 +98,8 @@ export const api = {
   // analytics (project admins)
   kpis: (project: string, f: KpiFilters, tz: string) =>
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
+  flow: (project: string, f: KpiFilters, tz: string, review?: number) =>
+    request<Flow>(`/projects/${project}/analytics/flow${qs({ ...f, tz, review })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
 
