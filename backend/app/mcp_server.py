@@ -15,6 +15,7 @@ from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, Sessio
 from app.services import (
     analytics,
     boards,
+    canvas,
     comments,
     fields,
     ideas,
@@ -344,6 +345,75 @@ async def create_milestone(project: str, name: str, date: str, description: str 
             schemas.MilestoneIn(name=name, target_date=date, description=description),
         )
         return _dump(schemas.MilestoneOut, found)
+
+
+# --- Canvas ------------------------------------------------------------------
+@tool
+async def list_notes(project: str) -> list[dict]:
+    """The sticky notes on a project's canvas (every project member can read them).
+
+    Each note has its id, text, colour, position, size, `group_id`, `author` ("user" or
+    "claude"), `comment_count`, and `became_idea_id` / `became_task_key` once it was turned
+    into an idea or a task. Use the ids with update_note and note_to_idea.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await canvas.list_canvas(db, principal, project)
+        return [n.model_dump(mode="json") for n in found.notes]
+
+
+@tool
+async def add_note(
+    project: str, text: str, color: str = "yellow", group: int | None = None
+) -> dict:
+    """Put a sticky note on a project's canvas, marked as Claude's (admins and editors only).
+
+    `text` is markdown, up to 500 characters. `color` is yellow, blue, green, pink or grey.
+    `group` is a group id from the canvas. The note goes to the next free place below the others.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await projects.get_project(db, principal, project, "write")
+        x, y = await canvas.free_slot(db, found.id)
+        data = schemas.NoteCreate(text=text, color=color, x=x, y=y, group_id=group)
+        return _dump(schemas.NoteOut, await canvas.create_note(db, principal, found.id, data))
+
+
+@tool
+async def update_note(
+    note: int,
+    text: str | None = None,
+    color: str | None = None,
+    group: int | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    width: int | None = None,
+    height: int | None = None,
+) -> dict:
+    """Change a canvas note: only the arguments you send change (admins and editors only).
+
+    `group` is a group id; send 0 to take the note out of its group. The author stays as it was.
+    """
+    principal = _principal()
+    sent = {"text": text, "color": color, "x": x, "y": y, "width": width, "height": height}
+    changes = {key: value for key, value in sent.items() if value is not None}
+    if group is not None:
+        changes["group_id"] = group or None
+    async with SessionLocal() as db:
+        data = schemas.NotePatch(**changes)
+        return _dump(schemas.NoteOut, await canvas.update_note(db, principal, note, data))
+
+
+@tool
+async def note_to_idea(note: int) -> dict:
+    """Turn a canvas note into an idea of its project (first line as title, text as problem).
+
+    The note stays on the canvas and links to the idea. Returns the new idea, including its id.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        idea = await canvas.to_idea(db, principal, note, schemas.ConvertIdeaIn())
+        return _dump(schemas.IdeaOut, idea)
 
 
 # --- Tasks -------------------------------------------------------------------

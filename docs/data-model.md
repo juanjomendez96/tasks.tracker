@@ -8,12 +8,14 @@ migrations disagree.
 
 | Entity (table) | What it is | Main relations |
 |---|---|---|
-| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas and ProjectMemberships; has many ClaudeSessions (optional link) |
+| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas, Notes, NoteGroups and ProjectMemberships; has many ClaudeSessions (optional link) |
 | **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
 | **Column** (`columns`) | A lane on a board: name, position, optional WIP limit, "counts as done" flag, colour. | belongs to a Board; has many Tasks |
 | **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, start and due dates, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`); optional Milestone (`milestone_id`) |
 | **TaskLink** (`task_links`) | A typed relationship between two tasks, stored once. | `source_id` and `target_id` both point at Tasks |
-| **Comment** (`comments`) | A markdown note on a task, by `user` or `claude`. | belongs to a Task |
+| **NoteGroup** (`note_groups`) | A labelled area of the canvas, with a colour, position and size. | belongs to a Project; has many Notes through `Note.group_id` |
+| **Note** (`notes`) | A sticky note on the canvas: markdown text (up to 500 characters), colour, position and size, the author (`user` or `claude`) and the person who made it. A note may keep the idea or task it became. | belongs to a Project; optional NoteGroup (`group_id`); optional Idea (`became_idea_id`) and Task (`became_task_id`); has many Comments |
+| **Comment** (`comments`) | A markdown comment by `user` or `claude`. It belongs to exactly one target: a Task or a Note. | belongs to a Task or a Note (exactly one, checked by the database) |
 | **FieldDefinition** (`field_definitions`) | A custom field of a project: key, label, type, options, whether it shows on cards. Shared by all boards of the project. | belongs to a Project; its values sit in `Task.fields` |
 | **Tag** (`tags`) | A colour for a tag name within a project. | belongs to a Project. Tasks keep their tags as plain text, not as foreign keys |
 | **Milestone** (`milestones`) | A named target in a project, such as a release: name (1 to 120 characters), target date and an optional description. | belongs to a Project; has many Tasks through `Task.milestone_id` |
@@ -39,6 +41,13 @@ The roadmap adds one table, `milestones`, and two columns on `tasks`. It reads `
 `task_links`, `ideas` and `milestones`. Nothing else is stored for it
 (see [architecture.md](architecture.md#roadmap)).
 
+The canvas adds two tables, `note_groups` and `notes`, and changes `comments`. Migration `0012_canvas`
+creates the two tables and adds `comments.note_id`. It also makes `comments.task_id` nullable and adds the check
+constraint `ck_comments_one_target`, which requires that exactly one of `task_id` and `note_id` is set. No
+existing comment changes: each keeps its task. The downgrade refuses to run while any note comment exists.
+Migration `0013_note_author` adds `notes.author_user_id`. Notes made before it have no name, and show as
+"Unknown". Canvas changes are recorded in `activity_log` with the entity types `note` and `note_group`.
+
 The diagram below shows the same entities. Solid arrows are foreign keys. Dashed arrows are links by
 value, not by key.
 
@@ -54,7 +63,9 @@ digraph entities {
   task     [label="Task\nnumber, column, parent_id,\nidea_id, milestone_id,\nstart_date, due_date, fields, tags"];
   milestone [label="Milestone\nname, target_date"];
   link     [label="TaskLink\nsource_id, target_id, type"];
-  comment  [label="Comment\nauthor, body"];
+  ngroup   [label="NoteGroup\ntitle, colour, x, y, width, height"];
+  note     [label="Note\ntext, colour, x, y, width, height,\nauthor, author_user_id,\ngroup_id, became_idea_id, became_task_id"];
+  comment  [label="Comment\nauthor, body\ntask_id or note_id (exactly one)"];
   field    [label="FieldDefinition\nkey, type, options"];
   tag      [label="Tag\nname, color"];
   view     [label="SavedView\nfilters"];
@@ -81,6 +92,13 @@ digraph entities {
   project -> task    [label="1..n, cascade"];
   project -> idea    [label="1..n, cascade"];
   project -> milestone [label="0..n, cascade"];
+  project -> ngroup  [label="0..n, cascade"];
+  project -> note    [label="0..n, cascade"];
+  ngroup  -> note    [label="group_id, set null"];
+  user    -> note    [label="author_user_id"];
+  note    -> comment [label="note_id, cascade"];
+  note    -> idea    [label="became_idea_id, set null"];
+  note    -> task    [label="became_task_id, set null"];
   milestone -> task  [label="milestone_id, set null"];
   project -> session [label="0..n, set null"];
   board   -> column  [label="1..n, cascade"];
@@ -88,7 +106,7 @@ digraph entities {
   column  -> task    [label="1..n, cascade"];
   task    -> task    [label="parent_id (subtasks), set null"];
   task    -> link    [label="source_id / target_id, cascade"];
-  task    -> comment [label="1..n, cascade"];
+  task    -> comment [label="task_id, cascade"];
   idea    -> task    [label="idea_id, set null"];
   session -> stask   [label="cascade"];
   task    -> stask   [label="cascade"];
@@ -101,6 +119,9 @@ digraph entities {
 The foreign keys delete as follows. Deleting a project removes its boards, fields, tags, tasks, ideas and
 memberships. Deleting a board or a column removes its tasks, so the services refuse that unless the caller
 says where the tasks go (see [architecture.md](architecture.md)). Deleting a parent task keeps its subtasks.
+Deleting a project also removes its notes and note groups. Deleting a note removes its comments. Deleting a
+note group keeps its notes, which become ungrouped (`group_id` set to null). Deleting a note keeps the idea or
+task it became.
 Users are never deleted: a disabled account keeps its history, so every row still names who did it.
 
 ## Roles

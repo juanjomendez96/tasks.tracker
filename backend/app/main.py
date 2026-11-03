@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
@@ -57,6 +58,13 @@ async def unauthenticated_handler(_: Request, exc: Unauthenticated) -> JSONRespo
 @app.exception_handler(Invalid)
 async def invalid_handler(_: Request, exc: Invalid) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=422)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # Leave out each error's `input`: it can hold a NaN, which JSON cannot carry (a 500 otherwise).
+    detail = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 @app.get("/health")

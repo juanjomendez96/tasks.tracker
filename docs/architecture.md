@@ -227,6 +227,19 @@ the milestone marks share one canvas. That series is registered in `features/ana
 file that imports ECharts, and the page loads only when its tab opens. Dragging is handled on the chart
 itself. The labels, the panels and the keyboard controls are ordinary DOM.
 
+## Canvas
+
+The canvas (one per project, with notes and groups) is a service like the others. `app/services/canvas.py`
+checks the role on every call, writes the rows, records history with the entity types `note` and `note_group`,
+and publishes `note.created|updated|deleted` and `note_group.created|updated|deleted` with the project id.
+Comments on a note use `app/services/comments.py` and publish `comment.*` with a `note_id`. A group move
+changes the group and its member notes in one transaction, and publishes one `note_group.updated`.
+
+Two writes to the same field follow last-move-wins: each patch is stored as it arrives, with no version check,
+so the later one stays. The page reloads the canvas on every canvas event, and once more after a dropped
+connection. Pan and zoom are client state and are never sent to the server. A note that someone else moves
+glides to its new place with a CSS transition, which reduced motion turns off.
+
 ## Running the API
 
 The API command in `docker-compose.yml` runs `alembic upgrade head`, then uvicorn with `--reload` and

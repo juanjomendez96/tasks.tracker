@@ -1,7 +1,14 @@
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.models import (
     AppRole,
@@ -344,7 +351,8 @@ class CommentCreate(BaseModel):
 
 class CommentOut(ORM):
     id: int
-    task_id: int
+    task_id: int | None  # a comment belongs to a task or to a canvas note
+    note_id: int | None = None
     author: str  # "user" or "claude"
     body: str
     created_at: datetime
@@ -802,3 +810,121 @@ class RoadmapOut(BaseModel):
     unscheduled: list[RoadmapUnscheduled]
     later: list[RoadmapIdea]
     milestones: list[RoadmapMilestone]
+
+
+# --- Canvas (notes and groups) ---------------------------------------------------
+NoteColor = Literal["yellow", "blue", "green", "pink", "grey"]
+Coordinate = Annotated[float, Field(ge=-100000, le=100000, allow_inf_nan=False)]
+NoteText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+NoteWidth = Annotated[int, Field(ge=120, le=480)]
+NoteHeight = Annotated[int, Field(ge=80, le=400)]
+GroupTitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
+GroupWidth = Annotated[int, Field(ge=160, le=2000)]
+GroupHeight = Annotated[int, Field(ge=120, le=2000)]
+
+
+class _NoNulls(BaseModel):
+    """A patch may leave a field out, but not send null for it (except where `nullable`)."""
+
+    NULLABLE: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="after")
+    def _no_nulls(self):
+        for name in self.model_fields_set:
+            if getattr(self, name) is None and name not in self.__class__.NULLABLE:
+                raise ValueError(f"{name} cannot be null")
+        return self
+
+
+class NoteCreate(BaseModel):
+    text: NoteText
+    color: NoteColor = "yellow"
+    x: Coordinate = 0
+    y: Coordinate = 0
+    width: NoteWidth = 200
+    height: NoteHeight = 140
+    group_id: int | None = None
+
+
+class NotePatch(_NoNulls):
+    NULLABLE: ClassVar[frozenset[str]] = frozenset({"group_id"})
+    text: NoteText | None = None
+    color: NoteColor | None = None
+    x: Coordinate | None = None
+    y: Coordinate | None = None
+    width: NoteWidth | None = None
+    height: NoteHeight | None = None
+    group_id: int | None = None
+
+
+class NoteOut(ORM):
+    id: int
+    project_id: int
+    group_id: int | None
+    text: str
+    color: str
+    x: float
+    y: float
+    width: int
+    height: int
+    author: str  # "user" or "claude" (the way it was made)
+    author_name: str | None  # username of the person who made it (for Claude: whose token)
+    comment_count: int
+    became_idea_id: int | None
+    became_task_id: int | None
+    became_task_key: str | None
+    became_task_board: str | None  # slug of the board the task is on
+    created_at: datetime
+    updated_at: datetime
+
+
+class NoteGroupCreate(BaseModel):
+    title: GroupTitle = ""
+    color: NoteColor = "grey"
+    x: Coordinate = 0
+    y: Coordinate = 0
+    width: GroupWidth = 360
+    height: GroupHeight = 280
+
+
+class NoteGroupPatch(_NoNulls):
+    NULLABLE: ClassVar[frozenset[str]] = frozenset()
+    title: GroupTitle | None = None
+    color: NoteColor | None = None
+    x: Coordinate | None = None
+    y: Coordinate | None = None
+    width: GroupWidth | None = None
+    height: GroupHeight | None = None
+
+
+class NoteGroupOut(ORM):
+    id: int
+    project_id: int
+    title: str
+    color: str
+    x: float
+    y: float
+    width: int
+    height: int
+
+
+class CanvasOut(BaseModel):
+    notes: list[NoteOut]
+    groups: list[NoteGroupOut]
+
+
+class ConvertIdeaIn(BaseModel):
+    title: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None
+    problem: str | None = None
+
+
+class ConvertTaskIn(BaseModel):
+    board: int | str  # board id or slug
+    column: int | str | None = None
+    title: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None

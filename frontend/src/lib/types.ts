@@ -135,7 +135,8 @@ export interface Activity {
 
 export interface Comment {
   id: number;
-  task_id: number;
+  task_id: number | null; // a comment belongs to a task or to a canvas note
+  note_id: number | null;
   author: string; // "user" or "claude"
   body: string;
   created_at: string;
@@ -422,3 +423,46 @@ export interface RoadmapFilters {
   months?: number;
 }
 export type Zoom = "week" | "month" | "quarter";
+
+// --- Canvas ---------------------------------------------------------------------
+export type NoteColor = "yellow" | "blue" | "green" | "pink" | "grey";
+
+export interface Note {
+  id: number;
+  project_id: number;
+  group_id: number | null;
+  text: string;
+  color: NoteColor;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  author: string; // "user" or "claude"
+  author_name: string | null; // username of the person who made it
+  comment_count: number;
+  became_idea_id: number | null;
+  became_task_id: number | null;
+  became_task_key: string | null;
+  became_task_board: string | null; // slug of the board the task is on
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteGroup {
+  id: number;
+  project_id: number;
+  title: string;
+  color: NoteColor;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Canvas {
+  notes: Note[];
+  groups: NoteGroup[];
+}
+
+export type NotePatch = Partial<Pick<Note, "text" | "color" | "x" | "y" | "width" | "height" | "group_id">>;
+export type NoteGroupPatch = Partial<Pick<NoteGroup, "title" | "color" | "x" | "y" | "width" | "height">>;

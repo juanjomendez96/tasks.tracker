@@ -291,15 +291,78 @@ class Task(TimestampMixin, Base):
 
 
 class Comment(Base):
-    """A note on a task, written by the user or by Claude (e.g. what a session found out)."""
+    """A comment on a task or on a canvas note (exactly one of the two), by a person or Claude."""
 
     __tablename__ = "comments"
+    __table_args__ = (
+        CheckConstraint("(task_id IS NULL) <> (note_id IS NULL)", name="ck_comments_one_target"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    note_id: Mapped[int | None] = mapped_column(
+        ForeignKey("notes.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     author: Mapped[str] = mapped_column(String(10))  # "user" or "claude"
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NoteGroup(TimestampMixin, Base):
+    """A labelled area of the project's canvas. Its notes move with it."""
+
+    __tablename__ = "note_groups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    color: Mapped[str] = mapped_column(String(16), default="grey", server_default="grey")
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+
+
+class Note(TimestampMixin, Base):
+    """A sticky note on the project's canvas (one canvas per project)."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("note_groups.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    text: Mapped[str] = mapped_column(String(500))
+    color: Mapped[str] = mapped_column(String(16), default="yellow", server_default="yellow")
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    author: Mapped[str] = mapped_column(String(10))  # "user" or "claude"
+    author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    became_idea_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True
+    )
+    became_task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    became_task = relationship("Task", lazy="joined", foreign_keys=[became_task_id])
+
+    # Not columns: filled in by services.canvas so the canvas can show them.
+    comment_count = 0
+    became_task_board = None
+    author_name = None
+
+    @property
+    def became_task_key(self) -> str | None:
+        return self.became_task.key if self.became_task else None
 
 
 class TaskLink(Base):

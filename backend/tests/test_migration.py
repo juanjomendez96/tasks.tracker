@@ -140,3 +140,95 @@ async def test_roadmap_migration_keeps_tasks_and_adds_nullable_columns():
     async with engine.connect() as conn:
         assert await conn.scalar(tasks_checksum) == before
     await engine.dispose()
+
+
+async def test_canvas_migration_keeps_every_comment_and_guards_the_downgrade():
+    """TEST-TT-011-22 verifies REQ-TT-011-32; TEST-TT-011-15 verifies REQ-TT-011-20 (with the
+    unchanged test_comments.py): comments keep task_id and the downgrade stops while note
+    comments exist, changing nothing."""
+    admin = create_async_engine(_base, isolation_level="AUTOCOMMIT")
+    scratch = SCRATCH + "_canvas"
+    url = _base.rsplit("/", 1)[0] + f"/{scratch}"
+    async with admin.connect() as conn:
+        await conn.execute(text(f'DROP DATABASE IF EXISTS "{scratch}"'))
+        await conn.execute(text(f'CREATE DATABASE "{scratch}"'))
+    await admin.dispose()
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        env = {**os.environ, "DATABASE_URL": url}
+        return subprocess.run(
+            ["alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, check=False
+        )
+
+    def ok(*args: str) -> None:
+        done = run(*args)
+        assert done.returncode == 0, done.stderr
+
+    ok("upgrade", "0011")
+    engine = create_async_engine(url)
+    comments_checksum = text(
+        "SELECT md5(coalesce(string_agg(concat_ws('|', id, task_id, author, body, created_at::text), "
+        "';' ORDER BY id), '')) FROM comments"
+    )
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO projects (id, slug, key, name, description, color, icon, archived, "
+                "settings, task_counter) VALUES (1, 'old', 'OLD', 'Old', '', '#fff', 'x', false, "
+                "'{}', 2)"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO boards (id, project_id, name, slug, position) VALUES (1, 1, 'B', 'b', 1)"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO columns (id, board_id, name, position, is_done) "
+                "VALUES (1, 1, 'Todo', 1, false)"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO tasks (project_id, number, column_id, title, description, priority, tags, "
+                "source, position) VALUES (1, 1, 1, 'one', '', 'high', '{a}', 'ui', 1), "
+                "(1, 2, 1, 'two', '', 'low', '{}', 'mcp', 2)"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO comments (task_id, author, body) VALUES (1, 'user', 'first'), "
+                "(1, 'claude', 'second'), (2, 'user', 'third')"
+            )
+        )
+        before = await conn.scalar(comments_checksum)
+    ok("upgrade", "head")
+    async with engine.begin() as conn:
+        assert await conn.scalar(comments_checksum) == before
+        assert await conn.scalar(text("SELECT count(*) FROM comments WHERE note_id IS NULL")) == 3
+        await conn.execute(
+            text(
+                "INSERT INTO notes (id, project_id, text, x, y, width, height, author) "
+                "VALUES (1, 1, 'idea', 0, 0, 200, 140, 'user')"
+            )
+        )
+        await conn.execute(
+            text("INSERT INTO comments (note_id, author, body) VALUES (1, 'user', 'on a note')")
+        )
+    refused = run("downgrade", "0011")
+    assert refused.returncode != 0 and "comments on canvas notes exist" in refused.stderr
+    async with engine.connect() as conn:  # nothing changed
+        assert await conn.scalar(text("SELECT count(*) FROM comments")) == 4
+        assert await conn.scalar(text("SELECT count(*) FROM notes")) == 1
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM notes"))  # takes the note's comment with it
+    ok("downgrade", "0011")
+    async with engine.connect() as conn:
+        assert await conn.scalar(comments_checksum) == before
+    ok("upgrade", "head")
+    async with engine.connect() as conn:
+        assert await conn.scalar(comments_checksum) == before
+    drift = run("check")
+    assert drift.returncode == 0, drift.stderr + drift.stdout
+    await engine.dispose()

@@ -5,6 +5,7 @@ from app.api import (
     analytics,
     auth,
     boards,
+    canvas,
     comments,
     customise,
     events,
@@ -40,6 +41,7 @@ for module in (
     activity,
     analytics,
     roadmap,
+    canvas,
 ):
     protected.include_router(module.router)
 router.include_router(protected)
