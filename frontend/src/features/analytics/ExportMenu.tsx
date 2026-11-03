@@ -91,6 +91,10 @@ export const OVERVIEW_EXPORTS: ExportItem[] = [
   { label: "Oldest open tasks", query: { kpi: "oldest_open" } },
   { label: "Activity", query: { kpi: "activity" } },
   { label: "Tasks from ideas", query: { kpi: "ideas" } },
+  { label: "Tasks in progress", query: { kpi: "in_progress" } },
+  { label: "Tasks with subtasks", query: { kpi: "parents" } },
+  { label: "Parents with every subtask done", query: { kpi: "subtasks_done" } },
+  { label: "Ready to close", query: { kpi: "ready_to_close" } },
 ];
 
 /** The Dates tab's lists (TT-017). */

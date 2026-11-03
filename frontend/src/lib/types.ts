@@ -393,6 +393,8 @@ export interface Kpis {
     planned: { count: number; median_planned_days: number | null; median_actual_days: number | null; longer: number };
   };
   milestones: { milestone_id: number; name: string; target_date: string; done: number; total: number; at_risk: boolean }[];
+  boards: BoardRow[]; // board comparison, empty with a board filter (TT-020)
+  subtasks: { parents: number; fully_done: number; share: number | null; ready_to_close: number } | null;
 }
 /** A group of done tasks or overdue tasks; `key` is what the drill-down takes. */
 export interface GroupCount {
@@ -433,8 +435,26 @@ export interface KpiFilters {
   tag?: string;
 }
 /** Which number (or chart point) a task list explains. */
+/** One board in the board comparison (TT-020). */
+export interface BoardRow {
+  board_id: number;
+  name: string;
+  slug: string;
+  open: number;
+  done: number;
+  in_progress: number;
+  wip_limit: number | null;
+  columns_over_limit: number;
+  blocked: number;
+  overdue: number;
+  lead_median_days: number | null;
+  lead_count: number;
+  sent_back: number;
+  rework_rate: number | null;
+}
 export interface DrillQuery {
   kpi: string;
+  board?: string; // a board slug: overrides the page's board filter for this list (TT-020)
   week?: string;
   column?: number;
   actor?: "claude" | "user";

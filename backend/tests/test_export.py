@@ -257,3 +257,24 @@ async def test_per_person_lists_are_not_exported(client, project, seed):
                  "person_open_created"):  # fmt: skip
         r = await export(client, project, kind=kind, person="claude")
         assert r.status_code == 422, (kind, r.status_code)
+
+
+async def test_csv_rows_match_the_drill_down_for_the_tt020_lists(client, project, seed):
+    """TEST-TT-022-01 verifies REQ-TT-022-01 for the lists TT-020 added (in progress and subtask
+    progress): the CSV holds the drill-down's rows."""
+    await _some_work(seed)
+    parent = await seed.task("2026-10-02T09:00:00", title="Parent")
+    for n in range(2):
+        child = await seed.task("2026-10-03T09:00:00", title=f"Child {n}")
+        child.parent_id = parent.id
+        await seed.done(child, "2026-10-10T09:00:00")
+    await seed.save()
+    sizes = {}
+    for kind in ("in_progress", "parents", "subtasks_done", "ready_to_close"):
+        r = await export(client, project, kind=kind)
+        assert r.status_code == 200, (kind, r.text)
+        listed = await drill(client, project, kpi=kind)
+        keys = [row["key"] for row in rows_of(r.text)]
+        assert keys == [d["key"] for d in listed], kind
+        sizes[kind] = len(keys)
+    assert sizes["parents"] == sizes["ready_to_close"] == 1
