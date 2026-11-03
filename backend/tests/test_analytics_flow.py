@@ -8,6 +8,7 @@ from tests.test_analytics import (  # noqa: F401  (fixtures)
     _now,
     project,
     seed,
+    team,
 )
 
 FLOW = "/api/projects/{id}/analytics/flow"
@@ -251,3 +252,22 @@ async def test_age_of_open_work(client, project, seed):
     assert [r["title"] for r in rows] == ["task 3"]
     bad = await client.get(DRILL.format(id=project["id"]) + "?kpi=age&bucket=1-5")
     assert bad.status_code == 422
+
+
+async def test_only_project_admins_see_flow(client, project, team, anon):
+    """TEST-TT-018-10 verifies REQ-TT-018-10: 403 below admin, 404 for strangers, for the summary
+    and every flow drill."""
+    where = [
+        FLOW.format(id=project["id"]),
+        *(
+            DRILL.format(id=project["id"]) + f"?kpi={kpi}"
+            for kpi in ("time_in_column", "waiting_now", "reviewed", "sent_back", "age")
+        ),
+    ]
+    for link in where:
+        link += "&bucket=0-7" if "kpi=age" in link else ""
+        assert (await team["admin"].get(link)).status_code == 200, link
+        for role in ("editor", "reviewer", "auditor", "app_auditor"):
+            assert (await team[role].get(link)).status_code == 403, (role, link)
+        assert (await team["outsider"].get(link)).status_code == 404, link
+        assert (await anon.get(link)).status_code == 401, link
