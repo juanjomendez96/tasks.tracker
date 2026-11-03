@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BoardView, IdeaSort } from "./types";
+import type { BoardView, IdeaSort, SessionFilters } from "./types";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
@@ -36,13 +36,16 @@ export const useIdeas = (p: { project?: number; status?: string; tag?: string; s
   useQuery({ queryKey: ["ideas", p], queryFn: () => api.ideas(p) });
 export const useIdea = (id: number | null) =>
   useQuery({ queryKey: ["idea", id], queryFn: () => api.idea(id as number), enabled: id !== null });
-export const useSessions = () => useQuery({ queryKey: ["sessions"], queryFn: api.sessions });
-export const useSession = (id: number | null) =>
+export const useSessions = (filters: SessionFilters = {}) =>
+  useQuery({ queryKey: ["sessions", filters], queryFn: () => api.sessions(filters) });
+export const useSession = (ref: number | string | null) =>
   useQuery({
-    queryKey: ["session", id],
-    queryFn: () => api.session(id as number),
-    enabled: id !== null,
+    queryKey: ["session", ref],
+    queryFn: () => api.session(ref as number | string),
+    enabled: ref !== null,
   });
+export const useTaskSessions = (taskId: number) =>
+  useQuery({ queryKey: ["task-sessions", taskId], queryFn: () => api.taskSessions(taskId) });
 
 export const useSubtasks = (id: number) =>
   useQuery({ queryKey: ["subtasks", id], queryFn: () => api.taskSubtasks(id) });

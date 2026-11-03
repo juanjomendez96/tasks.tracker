@@ -444,12 +444,19 @@ class IdeaPromote(BaseModel):
 
 # --- Claude sessions ---------------------------------------------------------
 class SessionStart(BaseModel):
-    external_session_id: str
+    external_session_id: str = Field(min_length=1, max_length=100)  # Claude Code's session id
     project_id: int | None = None
     title: str = ""
-    cwd: str | None = None
-    git_branch: str | None = None
-    model: str | None = None
+    cwd: str | None = Field(default=None, max_length=500)
+    git_branch: str | None = Field(default=None, max_length=200)
+    model: str | None = Field(default=None, max_length=100)
+    web_session_id: str | None = Field(default=None, max_length=100)  # claude.ai session, if any
+    transcript_path: str | None = Field(
+        default=None, max_length=1000
+    )  # the path, never the content
+    git_commit: str | None = Field(default=None, max_length=64)
+    claude_code_version: str | None = Field(default=None, max_length=50)
+    start_source: str | None = Field(default=None, max_length=20)  # startup, resume, clear, ...
 
 
 class SessionNote(BaseModel):
@@ -458,6 +465,7 @@ class SessionNote(BaseModel):
 
 class SessionEnd(BaseModel):
     summary: str = ""
+    reason: str | None = Field(default=None, max_length=40)  # Claude Code's end reason
 
 
 class SessionLink(BaseModel):
@@ -477,6 +485,26 @@ class SessionOut(ORM):
     model: str | None
     started_at: datetime
     ended_at: datetime | None
+    user_id: int | None
+    web_session_id: str | None
+    transcript_path: str | None
+    git_commit: str | None
+    claude_code_version: str | None
+    start_source: str | None
+    end_reason: str | None
+    last_active_at: datetime | None
+    status: Literal["open", "ended", "not_closed"]  # set by services.sessions.annotate
+
+
+class TaskSessionOut(BaseModel):
+    """A session that touched a task, as the task dialog lists it."""
+
+    id: int
+    external_session_id: str
+    title: str
+    relation: SessionRelation
+    status: Literal["open", "ended", "not_closed"]
+    started_at: datetime
 
 
 class SessionDetail(SessionOut):

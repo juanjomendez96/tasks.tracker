@@ -334,6 +334,7 @@ def test_every_service_that_touches_project_data_takes_a_principal():
             "seed_first_project",
             "annotate_roles",
         },
+        "sessions": {"status_of", "annotate"},  # status of rows the caller already read
         "tags": {"list_tags"},
         "tasks": {"key_condition", "user_names"},
     }
