@@ -6,12 +6,12 @@ only the fields sent, so two people changing different things do not collide, an
 field the last save wins (REQ-TT-011-25).
 """
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Comment, Idea, Note, NoteGroup, Project, Source
-from app.services import boards, events, ideas, permissions, projects, tasks
+from app.models import Comment, Note, NoteGroup, Project
+from app.services import events, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
