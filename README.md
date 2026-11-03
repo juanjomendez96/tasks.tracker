@@ -246,7 +246,12 @@ It has its own tabs:
   - Due in the next 7 or 14 days, overdue tasks by how late they are, open tasks without a due date
   - Planned days (start to due) against actual days (start to done)
   - Each milestone's progress, marked **at risk** when tasks are still open and its target date is within
-    7 days or past
+    7 days or past, and its **likely date** (85 %), marked **Late** when that is after the target
+  - **Forecast**: when the open tasks (under the board and tag filters), or a milestone's open tasks on any
+    board, are likely done: three dates, at 50 %, 85 % and 95 % confidence. It replays the last 42 days of
+    finished work 10,000 times (a Monte Carlo forecast), so it needs at least 10 tasks done in those days;
+    with fewer it says so instead of guessing. **How many by** gives the number of tasks done by a date you
+    pick, in 85 % of the runs. The numbers stay the same all day, and the target and date live in the URL.
 
 The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
