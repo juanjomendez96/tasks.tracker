@@ -64,10 +64,11 @@ service, not a database constraint, because it needs two rows (YAGNI; one test c
 ## Roadmap response shape (for REQ-10 to REQ-17)
 - `lanes`: one per board, in board order: `{board: {slug, name}, rows: [...]}`.
 - `rows` per lane: sorted by board column position, then task position. A subtask row follows its parent when both are in the lane (REQ-13).
-- A bar: `{task: TaskRef, start, end, done, overdue, conflict, parent_id}`, where `start = start_date or created_at (UTC date)`, `end = due_date`.
-- `dependencies`: `{from: task_id, to: task_id, conflict}` for `blocks` links with both ends on the roadmap.
+- A bar: `{task: TaskRef, priority, start, end, row, done, overdue, conflict, parent_id, milestone_id}`, where `start = start_date or created_at (UTC date)`, `end = due_date`.
+- `dependencies`: `{from_id, to_id, conflict}` for `blocks` links with both ends on the roadmap.
 - `unscheduled`: open tasks with no due date, priority order then position.
-- `later`: ideas with status `new` or `exploring`, quick-win order.
+- `later`: ideas with status `new` or `exploring`, quick-win order (`{id, project_id, title, impact, effort, status, tags}`).
+- `unscheduled` items are `{task: TaskRef, priority, start_date}`.
 - `milestones`: `{id, name, target_date, description, done, total, late}`.
 - `today`: server UTC date. `window`: the start and end of the `months` window.
 
@@ -84,6 +85,28 @@ for 500 bars, without a second coordinate system?
 - Outcome: write the result in a short note (a row in `log.md` and one line in the ADR's Consequences). If it
   passes, drag uses ECharts' own handling. If it fails, drag uses a dnd-kit layer over the chart (the rejected
   alternative in the decisions table), and this design is updated and G3 is asked again.
+
+## Spike result (task 0, run before the build)
+Run on the dev server in headless Chromium: a custom series with 500 bars on a 12,000 px canvas and a second one-item
+"ghost" series. The pointer is read from the chart's own mouse events (`mousedown` on a bar gives the series and data
+index), the move listener sits on `window`, and each move re-sets only the ghost series. Result: median 2.8 ms and worst
+5.6 ms per mouse move, whole-day snapping, start edge, end edge and whole bar handled apart, no second coordinate system.
+**Pass, so the drag is implemented on the chart itself** (no dnd-kit layer, no drag handles). Dragging an unscheduled task
+onto the timeline is the browser's own drag and drop (`draggable` list item, `drop` on the chart's box), because that drag
+starts outside the canvas. The spike code was thrown away; the build re-measures with 500 real tasks (TEST-TT-010-30).
+
+## How the page is built (decided during the build)
+- One scroll box holds three layers on one scale of `px per day` (week 16, month 6, quarter 2.4): a sticky header (month labels,
+  Today pill and milestone chips, in DOM so they can be tested and clicked), a sticky left rail of one button per task row (in
+  DOM so Tab and Enter work, REQ-TT-010-33) and the ECharts canvas (grid, today line, bars, arrows, milestone lines, ghost).
+- The canvas has a `value` x axis in whole days since 1970 and a `value` y axis in rows, both hidden and with no margins, so a
+  day is `(day - first) * px` pixels and a row is 28 px. The bar start/end and the rows come from the API; the page computes
+  nothing but pixels and the dragged dates.
+- Tall charts (more than 150 rows) are drawn at one canvas pixel per CSS pixel so 500 rows do not need a canvas of
+  24,000 px; the chart module (`features/analytics/echarts.ts`) registers `CustomChart` in addition to the TT-009 parts.
+- The page, and ECharts with it, loads lazily the first time the Roadmap tab is opened.
+- `services/milestones.project_for_admin` is the one admin check used by milestones and the roadmap: 404 for a project the
+  person cannot see, 403 below project admin.
 
 ## Architecture view
 ```dot
