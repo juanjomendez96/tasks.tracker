@@ -871,6 +871,7 @@ class ScatterPoint(BaseModel):
     task_id: int
     key: str
     title: str
+    board_slug: str  # where the dot's task dialog opens
     done_at: datetime
     days: float
 

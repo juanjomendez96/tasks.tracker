@@ -8,11 +8,14 @@ import { useBoardView } from "@/lib/queries";
 import type { DrillQuery, DrillRow, KpiFilters, TaskRef } from "@/lib/types";
 import { useDrill } from "./useAnalytics";
 
+// Lists whose days are a length of time, not a difference: no "+" sign.
+const PLAIN_DAYS = new Set(["time_in_column", "waiting_now", "reviewed", "age"]);
+
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** The task dialog of a row, on the board the task lives on. */
-function RowDialog({ project, row, onClose }: { project: string; row: DrillRow; onClose: () => void }) {
+export function RowDialog({ project, row, onClose }: { project: string; row: DrillRow; onClose: () => void }) {
   const navigate = useNavigate();
   const { data: view } = useBoardView(project, row.board_slug);
   const task = useMemo(() => view?.columns.flatMap((c) => c.tasks).find((t) => t.id === row.task_id) ?? null, [view, row.task_id]);
@@ -62,8 +65,14 @@ export function DrillDown({
                 <span className="w-20 shrink-0 font-mono text-xs text-ink-soft">{row.key}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft sm:inline">{row.board_name}</span>
-                {row.days !== null && <span className="shrink-0 text-xs font-medium text-ink-soft">{row.days > 0 ? `+${row.days}` : row.days} d</span>}
-                <span className="shrink-0 text-xs text-ink-soft">{row.column_name}</span>
+                {row.days !== null && (
+                  <span className="shrink-0 text-xs font-medium text-ink-soft">
+                    {row.days > 0 && !PLAIN_DAYS.has(pick.kpi) ? `+${row.days}` : row.days} d
+                  </span>
+                )}
+                <span className="shrink-0 text-xs text-ink-soft">
+                  {row.from_column ? `${row.from_column} → ${row.to_column}` : row.column_name}
+                </span>
                 <span className="hidden shrink-0 text-xs text-ink-soft md:inline">{when(row.at)}</span>
               </button>
             </li>

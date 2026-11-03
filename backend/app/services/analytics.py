@@ -849,6 +849,7 @@ def cycle_scatter(ctx: Ctx) -> schemas.ScatterOut:
                 task_id=i.task.id,
                 key=i.task.key,
                 title=i.task.title,
+                board_slug=ctx.columns[i.task.column_id].board_slug,
                 done_at=i.at,
                 days=_days((i.at - i.started_at).total_seconds()),
             )

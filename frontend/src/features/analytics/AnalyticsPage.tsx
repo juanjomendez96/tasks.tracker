@@ -11,10 +11,13 @@ import { useKpis } from "./useAnalytics";
 
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
+const FlowTab = lazy(() => import("./FlowTab"));
 
 type Pick = DrillQuery & { label: string };
 /** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
 export interface TabProps {
+  project: string;
+  filters: KpiFilters;
   kpis: Kpis;
   onPick: (pick: Pick) => void;
   drill: ReactNode;
@@ -43,6 +46,15 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
         <DatesTab kpis={kpis} onPick={onPick} />
         {drill}
       </>
+    ),
+  },
+  {
+    id: "flow",
+    label: "Flow",
+    render: (props) => (
+      <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
+        <FlowTab {...props} />
+      </Suspense>
     ),
   },
 ];
@@ -141,6 +153,8 @@ export function AnalyticsPage() {
       {kpis && (
         <div role="tabpanel" id={`analytics-panel-${tab.id}`} aria-labelledby={`analytics-tab-${tab.id}`} className="flex flex-col gap-4">
           {tab.render({
+            project: slug,
+            filters,
             kpis,
             onPick: setPick,
             drill: <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />,
