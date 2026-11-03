@@ -8,6 +8,8 @@ Read only, like the rest of Analytics; the random source is a parameter so tests
 
 import math
 import random
+from bisect import bisect_left
+from itertools import accumulate
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -57,23 +59,22 @@ def simulate(
     """Walk `runs` futures from tomorrow; see the module docstring."""
     runs = runs or runs_for(history, remaining)
     by_days = min((by - today).days, HORIZON_DAYS) if by else 0
-    n = len(history)
+    mean = sum(history) / len(history) if history else 0
+    expected = HORIZON_DAYS if mean == 0 else math.ceil(remaining / mean)
+    block = min(HORIZON_DAYS, max(2 * expected, by_days, 8))  # days drawn at once, in C
     finish_days: list[int | None] = []
     by_totals: list[int] = []
     for _ in range(runs):
-        total, finished, day, at_by = 0, None, 0, None
-        while day < HORIZON_DAYS:
-            day += 1
-            total += history[rng.randrange(n)]
-            if day == by_days:
-                at_by = min(total, remaining)
-            if finished is None and total >= remaining:
-                finished = day
-            if finished is not None and day >= by_days:
+        sums: list[int] = []  # tasks done by the end of day 1, 2, ...
+        while True:
+            more = list(accumulate(rng.choices(history, k=min(block, HORIZON_DAYS - len(sums)))))
+            base = sums[-1] if sums else 0
+            sums += [base + x for x in more]
+            if (sums[-1] >= remaining and len(sums) >= by_days) or len(sums) >= HORIZON_DAYS:
                 break
+        finish_days.append(bisect_left(sums, remaining) + 1 if sums[-1] >= remaining else None)
         if by_days:
-            by_totals.append(remaining if at_by is None else at_by)  # finished before `by`
-        finish_days.append(finished)
+            by_totals.append(min(sums[by_days - 1], remaining))
 
     out = Simulation(runs=runs, finish_days=finish_days, by_totals=by_totals)
     ordered = sorted(finish_days, key=lambda d: math.inf if d is None else d)
