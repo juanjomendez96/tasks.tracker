@@ -612,11 +612,20 @@ test("500 tasks stay responsive: the API answers fast and the page draws within 
 
     await page.goto(`/p/${big.project.slug}/b/${big.boardSlug}`);
     await expect(page.getByRole("link", { name: "Roadmap", exact: true })).toBeVisible();
+    // Time the roadmap, not the board: wait until the 500 cards are drawn and the page is idle.
+    await page.waitForFunction(() => document.body.textContent?.includes("Task 499"));
+    await page.evaluate(() => new Promise((done) => requestIdleCallback(done, { timeout: 5000 })));
     const started = Date.now();
     await page.getByRole("link", { name: "Roadmap", exact: true }).click();
-    await expect(page.getByTestId("timeline")).toHaveAttribute("data-bars", "500");
-    await expect(page.getByRole("img", { name: "Roadmap timeline" })).toHaveAttribute("data-ready", "true");
+    // A plain DOM check, not role or test-id locators: while 500 cards are on the page, each
+    // locator poll walks the whole page and, on a slow CI CPU, costs more than drawing it.
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="timeline"][data-bars="500"]') !== null &&
+        document.querySelector('[role="img"][aria-label="Roadmap timeline"][data-ready="true"]') !== null,
+    );
     const seconds = (Date.now() - started) / 1000;
+    console.log(`roadmap drawn after ${seconds}s`);
     expect(seconds, `rendered in ${seconds}s`).toBeLessThan(2);
     await expect(page.getByRole("list", { name: "Tasks on the roadmap" }).getByRole("button")).toHaveCount(500);
     await evidence(page, "roadmap-500-tasks");
