@@ -13,6 +13,8 @@ from app.config import settings
 from app.models import (
     ApiToken,
     AppRole,
+    BoardMembership,
+    MemberRole,
     PendingLogin,
     Project,
     ProjectMembership,
@@ -133,7 +135,8 @@ async def _get(db: AsyncSession, user_id: int) -> User:
     return user
 
 
-async def _out(db: AsyncSession, users: list[User]) -> list[schemas.UserOut]:
+async def _out(db: AsyncSession, principal: Principal, users: list[User]) -> list[schemas.UserOut]:
+    ids = [u.id for u in users]
     enrolled = set(
         (
             await db.scalars(
@@ -141,6 +144,27 @@ async def _out(db: AsyncSession, users: list[User]) -> list[schemas.UserOut]:
             )
         ).all()
     )
+    in_any = set(
+        (
+            await db.scalars(
+                select(ProjectMembership.user_id).where(ProjectMembership.user_id.in_(ids))
+            )
+        ).all()
+    )
+    visible: dict[int, list[schemas.UserProject]] = {}
+    rows = await db.execute(
+        select(ProjectMembership.user_id, Project.id, Project.name, ProjectMembership.role)
+        .join(Project, Project.id == ProjectMembership.project_id)
+        .where(
+            ProjectMembership.user_id.in_(ids),
+            permissions.visible_clause(principal, Project.id),
+        )
+        .order_by(Project.name)
+    )
+    for user_id, project_id, name, role in rows:
+        visible.setdefault(user_id, []).append(
+            schemas.UserProject(project_id=project_id, name=name, role=role)
+        )
     now = clock.now()
     return [
         schemas.UserOut(
@@ -153,6 +177,8 @@ async def _out(db: AsyncSession, users: list[User]) -> list[schemas.UserOut]:
             locked=u.locked_until is not None and u.locked_until > now,
             mfa_enrolled=u.id in enrolled,
             created_at=u.created_at,
+            removed=u.disabled_at is not None and u.id not in in_any,
+            projects=visible.get(u.id, []),
         )
         for u in users
     ]
@@ -161,7 +187,7 @@ async def _out(db: AsyncSession, users: list[User]) -> list[schemas.UserOut]:
 async def list_users(db: AsyncSession, principal: Principal) -> list[schemas.UserOut]:
     permissions.require_app_admin(principal)
     rows = (await db.scalars(select(User).order_by(User.username))).all()
-    return await _out(db, list(rows))
+    return await _out(db, principal, list(rows))
 
 
 async def create_user(
@@ -181,7 +207,7 @@ async def create_user(
         db, "user", "user.created", user.id, actor=principal, payload={"role": user.app_role}
     )
     await db.commit()
-    return (await _out(db, [user]))[0]
+    return (await _out(db, principal, [user]))[0]
 
 
 async def _other_enabled_admins(db: AsyncSession, user_id: int) -> int:
@@ -215,6 +241,8 @@ async def update_user(
     user = await _get(db, user_id)
     new_role = data.app_role.value if data.app_role else user.app_role
     disabling = data.disabled is True and user.disabled_at is None
+    if disabling and user.id == principal.user_id:
+        raise Invalid("you cannot disable your own account")
     loses_admin = (
         user.disabled_at is None
         and user.app_role == AppRole.admin.value
@@ -240,7 +268,56 @@ async def update_user(
         user.disabled_at = None
         audit.security_event(db, "user", "user.enabled", user.id, actor=principal)
     await db.commit()
-    return (await _out(db, [user]))[0]
+    return (await _out(db, principal, [user]))[0]
+
+
+async def remove_user(db: AsyncSession, principal: Principal, user_id: int) -> schemas.UserOut:
+    """Take a disabled user out of every project and board (TT-012, option a).
+
+    The account row stays, so the history keeps the name. Refused as a whole, changing nothing,
+    for an enabled account, for yourself, and while the user is the only admin of a project.
+    """
+    permissions.require_app_admin(principal)
+    user = await _get(db, user_id)
+    if user.id == principal.user_id:
+        raise Invalid("you cannot remove your own account")
+    if user.disabled_at is None:
+        raise Invalid("disable the account first, then remove it")
+    memberships = (
+        await db.scalars(select(ProjectMembership).where(ProjectMembership.user_id == user.id))
+    ).all()
+    project_ids = sorted(m.project_id for m in memberships)
+    sole = []
+    for m in memberships:
+        if m.role != MemberRole.admin.value:
+            continue
+        others = await db.scalar(
+            select(func.count()).where(
+                ProjectMembership.project_id == m.project_id,
+                ProjectMembership.role == MemberRole.admin.value,
+                ProjectMembership.user_id != user.id,
+            )
+        )
+        if not others:
+            sole.append(m.project_id)
+    if sole:
+        names = (
+            await db.scalars(
+                select(Project.name).where(Project.id.in_(sole)).order_by(Project.name)
+            )
+        ).all()
+        raise Invalid(
+            f"{user.username} is the only admin of {', '.join(names)}: "
+            "make someone else an admin there first"
+        )
+    await db.execute(delete(BoardMembership).where(BoardMembership.user_id == user.id))
+    await db.execute(delete(ProjectMembership).where(ProjectMembership.user_id == user.id))
+    await _end_credentials(db, user.id, tokens=True)
+    audit.security_event(
+        db, "user", "user.removed", user.id, actor=principal, payload={"project_ids": project_ids}
+    )
+    await db.commit()
+    return (await _out(db, principal, [user]))[0]
 
 
 async def reset_password(
@@ -256,7 +333,7 @@ async def reset_password(
     await _end_credentials(db, user.id, tokens=False)
     audit.security_event(db, "user", "user.password_reset", user.id, actor=principal)
     await db.commit()
-    return (await _out(db, [user]))[0]
+    return (await _out(db, principal, [user]))[0]
 
 
 async def reset_mfa(db: AsyncSession, principal: Principal, user_id: int) -> schemas.UserOut:
@@ -268,7 +345,7 @@ async def reset_mfa(db: AsyncSession, principal: Principal, user_id: int) -> sch
     await _end_credentials(db, user.id, tokens=False)
     audit.security_event(db, "auth", "auth.mfa_reset", user.id, actor=principal)
     await db.commit()
-    return (await _out(db, [user]))[0]
+    return (await _out(db, principal, [user]))[0]
 
 
 async def change_own_password(

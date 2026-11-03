@@ -46,6 +46,23 @@ async def list_members(
     ]
 
 
+async def member_candidates(
+    db: AsyncSession, principal: Principal, project_id: int
+) -> list[schemas.CandidateOut]:
+    """Active people who are not in the project yet: what a project admin may pick from."""
+    project = await projects.get_project(db, principal, project_id, "administer")
+    members = select(ProjectMembership.user_id).where(ProjectMembership.project_id == project.id)
+    rows = await db.scalars(
+        select(User)
+        .where(User.disabled_at.is_(None), User.id.not_in(members))
+        .order_by(User.username)
+    )
+    return [
+        schemas.CandidateOut(id=u.id, username=u.username, display_name=u.display_name)
+        for u in rows
+    ]
+
+
 async def _member(db: AsyncSession, project_id: int, user_id: int) -> ProjectMembership:
     row = await db.scalar(
         select(ProjectMembership)

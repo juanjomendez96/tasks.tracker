@@ -70,6 +70,11 @@ async def list_members(project_id: int, db: AsyncSession = DB, who: Principal = 
     return await member_svc.list_members(db, who, project_id)
 
 
+@router.get("/projects/{project_id}/member-candidates", response_model=list[schemas.CandidateOut])
+async def member_candidates(project_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    return await member_svc.member_candidates(db, who, project_id)
+
+
 @router.post("/projects/{project_id}/members", response_model=schemas.MemberOut, status_code=201)
 async def add_member(
     project_id: int, data: schemas.MemberAdd, db: AsyncSession = DB, who: Principal = WHO

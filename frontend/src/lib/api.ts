@@ -27,6 +27,7 @@ import type {
   SecurityEvent,
   Me,
   Member,
+  Candidate,
   MemberRole,
   User,
   AppRole,
@@ -161,6 +162,7 @@ export const api = {
   resetPassword: (id: number, password: string) =>
     request<User>(`/users/${id}/password-reset`, send("POST", { password })),
   resetMfa: (id: number) => request<User>(`/users/${id}/mfa-reset`, send("POST", {})),
+  removeUser: (id: number) => request<User>(`/users/${id}/remove`, send("POST", {})),
 
   // projects & boards
   projects: () => request<Project[]>("/projects"),
@@ -172,6 +174,7 @@ export const api = {
     data: Partial<Pick<Project, "name" | "key" | "description" | "color">> & { settings?: ProjectSettings },
   ) => request<Project>(`/projects/${id}`, send("PATCH", data)),
   members: (projectId: number) => request<Member[]>(`/projects/${projectId}/members`),
+  memberCandidates: (projectId: number) => request<Candidate[]>(`/projects/${projectId}/member-candidates`),
   addMember: (projectId: number, data: { username: string; role: MemberRole }) =>
     request<Member>(`/projects/${projectId}/members`, send("POST", data)),
   setMemberRole: (projectId: number, userId: number, role: MemberRole) =>

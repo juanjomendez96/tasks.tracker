@@ -1,22 +1,15 @@
-import { FolderKey, KeyRound, Plus, RotateCcw, UserCheck, UserX } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { useInvalidating, useUsers } from "@/lib/queries";
-import type { AppRole, User } from "@/lib/types";
-import { ProjectAccess } from "./ProjectAccess";
-
-const field = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
-const ROLES: { id: AppRole; label: string; hint: string }[] = [
-  { id: "admin", label: "Admin", hint: "creates projects and manages accounts" },
-  { id: "user", label: "User", hint: "works in the projects they are a member of" },
-  { id: "auditor", label: "Auditor", hint: "reads every project, changes nothing" },
-];
+import { useInvalidating, useProjects, useUsers } from "@/lib/queries";
+import type { AppRole, MemberRole, User } from "@/lib/types";
+import { ONLY_ADMIN, PROJECT_ROLES, adminCounts, field, roleIn, roleLabel, useProjectAccess } from "./access";
+import { APP_ROLES, Status, UserPanel } from "./UserPanel";
 
 /** A readable temporary password (about 100 bits), for the admin to pass on in person. */
 function temporaryPassword() {
@@ -30,23 +23,33 @@ function temporaryPassword() {
 export function Users() {
   const me = useMe();
   const { data: users = [] } = useUsers();
+  const { data: allProjects = [] } = useProjects();
+  const projects = useMemo(() => allProjects.filter((p) => p.my_role === "admin"), [allProjects]);
+  const [query, setQuery] = useState("");
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [view, setView] = useState<"people" | "access">("people");
   const [creating, setCreating] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
-  const [mfaFor, setMfaFor] = useState<User | null>(null);
-  const [accessFor, setAccessFor] = useState<User | null>(null);
-  const update = useInvalidating(({ id, ...data }: { id: number; app_role?: AppRole; disabled?: boolean }) => api.updateUser(id, data), ["users"]);
-  const resetMfa = useInvalidating((id: number) => api.resetMfa(id), ["users"]);
 
   if (me && me.app_role !== "admin") return <Navigate to="/" replace />;
 
+  const q = query.trim().toLowerCase();
+  const shown = users.filter(
+    (u) =>
+      (showRemoved || !u.removed) &&
+      (!q || u.username.includes(q) || u.display_name.toLowerCase().includes(q)),
+  );
+  const opened = users.find((u) => u.id === openId) ?? null;
+
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Users</h1>
           <p className="text-ink-soft">
-            Accounts are created here, there is no sign-up. Accounts are disabled, never deleted, so the history keeps
-            its names.
+            Accounts are created here, there is no sign-up. Disable signs a person out and can be undone; remove then
+            takes them out of every project. Accounts are never deleted, so the history keeps their names.
           </p>
         </div>
         <Button onClick={() => setCreating(true)}>
@@ -54,92 +57,163 @@ export function Users() {
         </Button>
       </div>
 
-      <div className="overflow-x-auto rounded-card border border-line bg-surface">
-        <table className="w-full text-left">
-          <thead className="border-b border-line text-xs text-ink-soft uppercase">
-            <tr>
-              <th className="px-4 py-2.5">Username</th>
-              <th className="px-4 py-2.5">Role</th>
-              <th className="px-4 py-2.5">Status</th>
-              <th className="px-4 py-2.5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-line/60 last:border-0">
-                <td className="px-4 py-2.5 font-medium">{u.username}</td>
-                <td className="px-4 py-2.5">
-                  <select
-                    aria-label={`Role of ${u.username}`}
-                    value={u.app_role}
-                    onChange={(e) => update.mutate({ id: u.id, app_role: e.target.value as AppRole })}
-                    className={field}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-4 py-2.5">
-                  <div className="flex flex-wrap gap-1">
-                    {u.disabled && <Badge>Disabled</Badge>}
-                    {u.locked && <Badge>Locked</Badge>}
-                    {u.must_change_password && <Badge>Must change password</Badge>}
-                    {!u.mfa_enrolled && <Badge>No authenticator yet</Badge>}
-                    {!u.disabled && !u.locked && !u.must_change_password && u.mfa_enrolled && (
-                      <span className="text-ink-soft">Active</span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 whitespace-nowrap">
-                  <div className="flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => setAccessFor(u)} aria-label={`Projects of ${u.username}`}>
-                      <FolderKey size={13} /> Projects
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setResetting(u)} aria-label={`Reset password of ${u.username}`}>
-                      <KeyRound size={13} /> Reset password
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setMfaFor(u)} aria-label={`Reset authenticator of ${u.username}`}>
-                      <RotateCcw size={13} /> Reset authenticator
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => update.mutate({ id: u.id, disabled: !u.disabled })}
-                      aria-label={`${u.disabled ? "Enable" : "Disable"} ${u.username}`}
-                    >
-                      {u.disabled ? <UserCheck size={13} /> : <UserX size={13} />}
-                      {u.disabled ? "Enable" : "Disable"}
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative flex min-w-56 flex-1 items-center">
+          <Search size={14} className="pointer-events-none absolute left-2.5 text-ink-soft" />
+          <input
+            aria-label="Search people"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by username or name"
+            className={`${field} w-full pl-8`}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-ink-soft">
+          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} />
+          Show removed
+        </label>
+        <div className="flex rounded-chip border border-line bg-surface p-0.5" role="group" aria-label="View">
+          {(["people", "access"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`rounded-chip px-3 py-1 text-sm ${view === v ? "bg-surface-2 font-semibold text-ink" : "text-ink-soft"}`}
+            >
+              {v === "people" ? "People" : "Access"}
+            </button>
+          ))}
+        </div>
       </div>
-      {update.error && <p className="text-prio-urgent">{update.error.message}</p>}
+
+      {view === "people" ? (
+        <People users={shown} onOpen={(u) => setOpenId(u.id)} />
+      ) : (
+        <Access users={shown.filter((u) => !u.disabled)} all={users} projects={projects} />
+      )}
 
       <NewUser open={creating} onClose={() => setCreating(false)} />
+      <UserPanel
+        user={opened}
+        users={users}
+        projects={projects}
+        meId={me?.id}
+        onClose={() => setOpenId(null)}
+        onResetPassword={setResetting}
+      />
       <ResetPassword user={resetting} onClose={() => setResetting(null)} />
-      <ProjectAccess user={accessFor} onClose={() => setAccessFor(null)} />
-      <ConfirmDialog
-        open={mfaFor !== null}
-        onClose={() => setMfaFor(null)}
-        title={`Reset the authenticator of ${mfaFor?.username ?? ""}?`}
-        confirmLabel="Reset authenticator"
-        pendingLabel="Resetting…"
-        pending={resetMfa.isPending}
-        error={resetMfa.error}
-        onConfirm={() => mfaFor && resetMfa.mutate(mfaFor.id, { onSuccess: () => setMfaFor(null) })}
-      >
-        <p>
-          Their authenticator and recovery codes are removed and they are signed out. At their next sign-in they set up a
-          new authenticator from a fresh QR code.
-        </p>
-      </ConfirmDialog>
+    </div>
+  );
+}
+
+function People({ users, onOpen }: { users: User[]; onOpen: (u: User) => void }) {
+  return (
+    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+      <table className="w-full text-left">
+        <thead className="border-b border-line text-xs text-ink-soft uppercase">
+          <tr>
+            <th className="px-4 py-2.5">Person</th>
+            <th className="px-4 py-2.5">Role</th>
+            <th className="px-4 py-2.5">Status</th>
+            <th className="px-4 py-2.5">Projects</th>
+          </tr>
+        </thead>
+        <tbody>
+          {users.length === 0 && (
+            <tr>
+              <td colSpan={4} className="px-4 py-6 text-center text-ink-soft">
+                Nobody matches.
+              </td>
+            </tr>
+          )}
+          {users.map((u) => (
+            <tr key={u.id} className={`border-b border-line/60 last:border-0 hover:bg-surface-2/60 ${u.disabled ? "opacity-70" : ""}`}>
+              <td className="px-4 py-2.5">
+                <button
+                  type="button"
+                  aria-label={`Open ${u.username}`}
+                  onClick={() => onOpen(u)}
+                  className="text-left hover:underline focus-visible:underline"
+                >
+                  <span className="block font-medium">{u.username}</span>
+                  {u.display_name && <span className="block text-xs text-ink-soft">{u.display_name}</span>}
+                </button>
+              </td>
+              <td className="px-4 py-2.5">{APP_ROLES.find((r) => r.id === u.app_role)?.label}</td>
+              <td className="px-4 py-2.5">
+                <Status user={u} />
+              </td>
+              <td className="px-4 py-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {u.projects.length === 0 && <span className="text-ink-soft">None</span>}
+                  {u.projects.map((p) => (
+                    <Badge key={p.project_id} title={`${roleLabel(p.role)} in ${p.name}`}>
+                      {p.name} · <span className="font-normal">{roleLabel(p.role)}</span>
+                    </Badge>
+                  ))}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** People by projects: one role picker per cell. Only active people and projects you administer. */
+function Access({ users, all, projects }: { users: User[]; all: User[]; projects: { id: number; name: string }[] }) {
+  const access = useProjectAccess();
+  const admins = adminCounts(all);
+  if (projects.length === 0) return <p className="text-ink-soft">You do not administer any project yet.</p>;
+  return (
+    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+      <table className="w-full text-left">
+        <thead className="border-b border-line text-xs text-ink-soft uppercase">
+          <tr>
+            <th className="sticky left-0 bg-surface px-4 py-2.5">Person</th>
+            {projects.map((p) => (
+              <th key={p.id} className="px-3 py-2.5 whitespace-nowrap normal-case">
+                {p.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.id} className="border-b border-line/60 last:border-0">
+              <td className="sticky left-0 bg-surface px-4 py-2 font-medium">{u.username}</td>
+              {projects.map((p) => {
+                const role = roleIn(u, p.id);
+                const onlyAdmin = role === "admin" && (admins.get(p.id) ?? 0) <= 1;
+                return (
+                  <td key={p.id} className="px-3 py-2">
+                    <select
+                      aria-label={`Role of ${u.username} in ${p.name}`}
+                      title={onlyAdmin ? ONLY_ADMIN : undefined}
+                      value={role}
+                      disabled={onlyAdmin || access.pending}
+                      onChange={(e) => access.change(u, p, e.target.value as MemberRole | "")}
+                      className={`${field} ${role ? "" : "text-ink-soft"}`}
+                    >
+                      <option value="">No access</option>
+                      {PROJECT_ROLES.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                    {onlyAdmin && <span className="sr-only">{ONLY_ADMIN}</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {access.error && <p className="p-3 text-prio-urgent">{access.error.message}</p>}
+      {access.confirm}
     </div>
   );
 }
@@ -211,7 +285,7 @@ function NewUser({ open, onClose }: { open: boolean; onClose: () => void }) {
           <label className="flex flex-col gap-1 text-xs text-ink-soft">
             Role
             <select value={role} onChange={(e) => setRole(e.target.value as AppRole)} className={field}>
-              {ROLES.map((r) => (
+              {APP_ROLES.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.label}: {r.hint}
                 </option>

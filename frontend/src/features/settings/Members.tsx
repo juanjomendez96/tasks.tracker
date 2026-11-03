@@ -1,8 +1,10 @@
 import { Plus, UserMinus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api } from "@/lib/api";
-import { useInvalidating, useMembers } from "@/lib/queries";
+import { useCandidates, useInvalidating, useMembers } from "@/lib/queries";
+import { ONLY_ADMIN } from "../admin/access";
 import type { Board, Member, MemberRole, Project } from "@/lib/types";
 
 const input = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -20,7 +22,10 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
   const canEdit = project.my_role === "admin";
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<MemberRole>("editor");
-  const keys = ["members", "projects", "boards", "board"];
+  const { data: candidates = [] } = useCandidates(project.id, canEdit);
+  const admins = members.filter((m) => m.role === "admin").length;
+  const [removing, setRemoving] = useState<Member | null>(null);
+  const keys = ["members", "projects", "boards", "board", "candidates", "users"];
   const add = useInvalidating(() => api.addMember(project.id, { username: username.trim(), role }), keys);
   const change = useInvalidating((d: { userId: number; role: MemberRole }) => api.setMemberRole(project.id, d.userId, d.role), keys);
   const remove = useInvalidating((userId: number) => api.removeMember(project.id, userId), keys);
@@ -29,7 +34,7 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
       d.role ? api.setBoardRole(d.boardId, d.userId, d.role) : api.clearBoardRole(d.boardId, d.userId),
     keys,
   );
-  const error = add.error ?? change.error ?? remove.error ?? board.error;
+  const error = add.error ?? change.error ?? board.error;
 
   return (
     <section id="members" className="rounded-card border border-line bg-surface p-5">
@@ -39,13 +44,17 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
         {!canEdit && " Only project admins can change this list."}
       </p>
       <div className="flex flex-col gap-3">
-        {members.map((m: Member) => (
+        {members.map((m: Member) => {
+          const onlyAdmin = m.role === "admin" && admins <= 1;
+          return (
           <div key={m.user_id} className="rounded-chip border border-line/70 p-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-32 flex-1 font-medium">{m.username}</span>
+              {canEdit && onlyAdmin && <span className="text-xs text-ink-soft">{ONLY_ADMIN}</span>}
               {canEdit ? (
                 <select
                   aria-label={`Project role of ${m.username}`}
+                  disabled={onlyAdmin}
                   value={m.role}
                   onChange={(e) => change.mutate({ userId: m.user_id, role: e.target.value as MemberRole })}
                   className={input}
@@ -60,7 +69,7 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
                 <span className="capitalize">{m.role}</span>
               )}
               {canEdit && (
-                <Button variant="danger" size="sm" aria-label={`Remove ${m.username}`} onClick={() => remove.mutate(m.user_id)}>
+                <Button variant="danger" size="sm" aria-label={`Remove ${m.username}`} disabled={onlyAdmin} onClick={() => setRemoving(m)}>
                   <UserMinus size={13} /> Remove
                 </Button>
               )}
@@ -95,7 +104,8 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
               </details>
             )}
           </div>
-        ))}
+          );
+        })}
         {canEdit && (
           <form
             className="flex flex-wrap items-end gap-2 rounded-chip bg-surface-2 p-2"
@@ -105,8 +115,22 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
             }}
           >
             <label className="flex flex-col gap-1 text-xs text-ink-soft">
-              Username
-              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ana.garcia" className={input} />
+              Person
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                list={`candidates-${project.id}`}
+                placeholder={candidates.length ? "Pick or type a username" : "Nobody left to add"}
+                autoComplete="off"
+                className={input}
+              />
+              <datalist id={`candidates-${project.id}`}>
+                {candidates.map((c) => (
+                  <option key={c.id} value={c.username}>
+                    {c.display_name || c.username}
+                  </option>
+                ))}
+              </datalist>
             </label>
             <label className="flex flex-col gap-1 text-xs text-ink-soft">
               Role
@@ -125,6 +149,24 @@ export function Members({ project, boards }: { project: Project; boards: Board[]
         )}
         {error && <p className="text-prio-urgent">{error.message}</p>}
       </div>
+      <ConfirmDialog
+        open={removing !== null}
+        onClose={() => {
+          setRemoving(null);
+          remove.reset();
+        }}
+        title={`Remove ${removing?.username ?? ""} from ${project.name}?`}
+        confirmLabel="Remove from project"
+        pendingLabel="Removing…"
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={() => removing && remove.mutate(removing.user_id, { onSuccess: () => setRemoving(null) })}
+      >
+        <p>
+          They lose access to this project and any role of their own on its boards. Their tasks, comments and history
+          stay.
+        </p>
+      </ConfirmDialog>
     </section>
   );
 }

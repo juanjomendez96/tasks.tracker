@@ -532,6 +532,14 @@ class PasswordChange(BaseModel):
     new_password: str = Field(max_length=300)
 
 
+class UserProject(BaseModel):
+    """One project a user belongs to, as the Users page shows it."""
+
+    project_id: int
+    name: str
+    role: MemberRole
+
+
 class UserOut(BaseModel):
     id: int
     username: str
@@ -542,9 +550,21 @@ class UserOut(BaseModel):
     locked: bool
     mfa_enrolled: bool
     created_at: datetime
+    removed: bool  # disabled and a member of no project (TT-012: disable, then remove)
+    projects: list[UserProject]  # only projects the caller can see
 
 
 # --- Members ------------------------------------------------------------------------------
+
+
+class CandidateOut(BaseModel):
+    """An active person who can be added to a project (the Members picker)."""
+
+    id: int
+    username: str
+    display_name: str
+
+
 class BoardRole(BaseModel):
     board_id: int
     role: str

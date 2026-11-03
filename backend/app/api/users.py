@@ -30,6 +30,12 @@ async def update_user(
     return await svc.update_user(db, who, user_id, data)
 
 
+@router.post("/{user_id}/remove", response_model=schemas.UserOut)
+async def remove_user(user_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    """Take a disabled user out of every project and board; the account row stays."""
+    return await svc.remove_user(db, who, user_id)
+
+
 @router.post("/{user_id}/password-reset", response_model=schemas.UserOut)
 async def reset_password(
     user_id: int, data: schemas.PasswordReset, db: AsyncSession = DB, who: Principal = WHO

@@ -14,11 +14,11 @@ test("a project admin adds members and each role sees the project differently", 
     await page.goto(`/p/${seed.project.slug}/settings#members`);
     await expect(page.getByRole("heading", { name: "Members", exact: true })).toBeVisible();
     const add = page.locator("form").filter({ hasText: "Add member" });
-    await add.getByLabel("Username").fill(reviewer.username);
+    await add.getByLabel("Person").fill(reviewer.username);
     await add.getByLabel("Role").selectOption("reviewer");
     await add.getByRole("button", { name: "Add member" }).click();
     await expect(page.getByText(reviewer.username)).toBeVisible();
-    await add.getByLabel("Username").fill(editor.username);
+    await add.getByLabel("Person").fill(editor.username);
     await add.getByLabel("Role").selectOption("editor");
     await add.getByRole("button", { name: "Add member" }).click();
     await expect(page.getByLabel(`Project role of ${editor.username}`)).toHaveValue("editor");
