@@ -19,12 +19,12 @@ down:
 logs:
 	docker compose logs -f
 
-# Prints the QR code for TRACKER_ADMIN_TOTP_SECRET so you can add the admin account to an
-# authenticator app before the first sign-in. Stores nothing.
 # Is Claude connected to the tracker? Token, API, and the session hooks (TT-025).
 doctor:
 	@python3 scripts/doctor.py
 
+# Prints the QR code for TRACKER_ADMIN_TOTP_SECRET so you can add the admin account to an
+# authenticator app before the first sign-in. Stores nothing.
 admin-qr:
 	docker compose exec api python -m app.admin_qr
 
