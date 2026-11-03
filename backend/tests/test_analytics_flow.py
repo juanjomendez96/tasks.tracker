@@ -151,3 +151,38 @@ async def test_reviewed(client, project, seed):
     rows = await drill(client, project, "reviewed")
     assert len(rows) == reviewed["count"]
     assert sorted(r["days"] for r in rows) == [2.0, 10.0]
+
+
+async def test_sent_back_and_rework_rate(client, project, seed, db):
+    """TEST-TT-018-06 verifies REQ-TT-018-06: same board and lower position only; moves across
+    boards or with a deleted column do not count; no rate without done tasks."""
+    from sqlalchemy import select
+
+    from app.models import Board, Column
+
+    empty = (await flow(client, project))["sent_back"]
+    assert empty == {"tasks": 0, "moves": 0, "done": 0, "rate": None}
+
+    a, _ = await two_finished(seed)  # Review -> In Progress (10-13) and Done -> Todo (10-20)
+    r = await client.post(f"/api/projects/{project['id']}/boards", json={"name": "Ops"})
+    assert r.status_code == 201, r.text
+    ops = await db.scalar(select(Board).where(Board.slug == "ops"))
+    ops_backlog = await db.scalar(
+        select(Column).where(Column.board_id == ops.id).order_by(Column.position)
+    )
+    across = await seed.task("2026-10-06T09:00:00", column="Review")
+    await seed.move(across, ops_backlog, "2026-10-16T09:00:00")  # another board: not backward
+    gone = await seed.task("2026-10-06T09:00:00", column="Review")
+    await to_gone(seed, gone, "2026-10-16T09:00:00")
+    await from_gone(seed, gone, "Backlog", "2026-10-17T09:00:00")  # deleted column: ignored
+    early = await seed.task("2026-09-01T09:00:00", column="Review")
+    await seed.move(early, "Todo", "2026-09-10T09:00:00")  # before the period
+    await seed.save()
+
+    sent = (await flow(client, project))["sent_back"]
+    assert sent == {"tasks": 1, "moves": 2, "done": 2, "rate": 50.0}
+    rows = await drill(client, project, "sent_back")
+    assert [(r["title"], r["from_column"], r["to_column"]) for r in rows] == [
+        (a.title, "Review", "In Progress"),
+        (a.title, "Done", "Todo"),
+    ]

@@ -24,7 +24,7 @@ DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
-    "reviewed",
+    "reviewed", "sent_back",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -785,6 +785,28 @@ def reviewed(ctx: Ctx, col: ColumnRow | None) -> schemas.DurationOut | None:
     )
 
 
+def sent_back_items(ctx: Ctx) -> list[Item]:
+    """Every move in the period to a column of the same board with a lower position (REQ-TT-018-06).
+    Positions are today's; a move across boards or with a deleted column is not backward."""
+    out = []
+    for task in ctx.tasks:
+        for m in ctx.moves.get(task.id, []):
+            src, dst = ctx.columns.get(m.src), ctx.columns.get(m.dst)
+            if not (src and dst and ctx.in_window(m.at)):
+                continue
+            if src.board_id == dst.board_id and dst.position < src.position:
+                out.append(Item(task, m.at, dst.id, from_column=src.id))
+    return sorted(out, key=lambda i: i.at)
+
+
+def sent_back(ctx: Ctx) -> schemas.SentBackOut:
+    moves = sent_back_items(ctx)
+    tasks = len({i.task.id for i in moves})
+    done = len({i.task.id for i in throughput_items(ctx)})
+    rate = round(100 * tasks / done, 1) if done else None
+    return schemas.SentBackOut(tasks=tasks, moves=len(moves), done=done, rate=rate)
+
+
 async def flow(
     db: AsyncSession,
     principal: Principal,
@@ -811,6 +833,7 @@ async def flow(
         review_column_id=col.id if col else None,
         review_column_name=col.name if col else None,
         reviewed=reviewed(ctx, col),
+        sent_back=sent_back(ctx),
     )
 
 
@@ -970,6 +993,8 @@ async def _drill_items(
         return time_in_column_items(ctx, column)
     if kpi == "waiting_now":
         return waiting_now_items(ctx, column)
+    if kpi == "sent_back":
+        return sent_back_items(ctx)
     if kpi == "reviewed":
         col = review_column(ctx, review)
         return time_in_column_items(ctx, col.id) if col else []
@@ -1021,6 +1046,8 @@ async def tasks_for(
             column_name=ctx.column_name(i.column_id if i.column_id else i.task.column_id),
             at=i.at,
             days=i.days,
+            from_column=ctx.column_name(i.from_column) if i.from_column else None,
+            to_column=ctx.column_name(i.column_id) if i.from_column else None,
         )
         for i in items
     ]

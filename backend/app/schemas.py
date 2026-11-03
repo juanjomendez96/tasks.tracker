@@ -843,6 +843,13 @@ class ColumnTime(BaseModel):
     waiting: int  # open tasks in this column now
 
 
+class SentBackOut(BaseModel):
+    tasks: int  # tasks moved back at least once in the period
+    moves: int  # every backward move (the drill lists these)
+    done: int  # tasks with a done entry in the period
+    rate: float | None  # tasks ÷ done, in %; None without done tasks
+
+
 class FlowOut(BaseModel):
     project_id: int
     period: int
@@ -855,6 +862,7 @@ class FlowOut(BaseModel):
     review_column_id: int | None  # picked on the page, else the column named Review
     review_column_name: str | None
     reviewed: DurationOut | None  # None when there is no review column
+    sent_back: SentBackOut
 
 
 # --- Roadmap -----------------------------------------------------------------
