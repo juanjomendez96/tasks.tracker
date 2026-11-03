@@ -12,6 +12,7 @@ import { useKpis } from "./useAnalytics";
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
 const FlowTab = lazy(() => import("./FlowTab"));
+const PeopleTab = lazy(() => import("./PeopleTab"));
 
 type Pick = DrillQuery & { label: string };
 /** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
@@ -59,6 +60,9 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
   },
 ];
 
+/** The People tab (TT-024): also for members who are not admins (own row), so it needs no `kpis`. */
+const PEOPLE = { id: "people", label: "People" };
+
 const PERIODS = [7, 30, 90, 180, 365] as const;
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
 
@@ -74,15 +78,20 @@ export function AnalyticsPage() {
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
   const [pick, setPick] = useState<Pick | null>(null);
-  const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
+  const admin = project?.my_role === "admin";
+  // Admins get every tab; other members only People (their own row), when the project allows it.
+  const peopleOn = project?.settings.people_metrics !== false && Boolean(project?.my_role);
+  const tabs: { id: string; label: string }[] = [...(admin ? TABS : []), ...(peopleOn ? [PEOPLE] : [])];
+  const tab = tabs.find((t) => t.id === params.get("tab")) ?? tabs[0];
 
   const period = PERIODS.find((p) => String(p) === params.get("period")) ?? 30;
   const filters: KpiFilters = { period, board: params.get("board") ?? undefined, tag: params.get("tag") ?? undefined };
-  const allowed = project?.my_role === "admin";
-  const { data: kpis, error } = useKpis(allowed ? slug : "", filters);
+  const { data: kpis, error } = useKpis(admin ? slug : "", filters);
 
   if (!project) return null;
-  if (!allowed) return <p className="p-8 text-ink-soft">Analytics is for project admins.</p>;
+  if (!tab) return <p className="p-8 text-ink-soft">Analytics is for project admins.</p>;
+  const drill = <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />;
+  const full = TABS.find((t) => t.id === tab.id);
 
   const set = (name: string, value: string) => {
     setParam(name, value);
@@ -130,14 +139,14 @@ export function AnalyticsPage() {
       </div>
 
       <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
             id={`analytics-tab-${t.id}`}
             aria-selected={t.id === tab.id}
             aria-controls={`analytics-panel-${t.id}`}
-            onClick={() => set("tab", t.id === TABS[0].id ? "" : t.id)}
+            onClick={() => set("tab", t.id === tabs[0].id ? "" : t.id)}
             className={cn(
               "-mb-px border-b-2 px-3 py-1.5 text-sm",
               t.id === tab.id ? "border-accent font-semibold text-ink" : "border-transparent text-ink-soft hover:text-ink",
@@ -148,17 +157,17 @@ export function AnalyticsPage() {
         ))}
       </div>
 
-      {error && <p className="text-prio-urgent">Couldn't load the numbers: {String(error.message)}</p>}
-      {!kpis && !error && <p className="text-ink-soft">Loading…</p>}
-      {kpis && (
+      {full && error && <p className="text-prio-urgent">Couldn't load the numbers: {String(error.message)}</p>}
+      {full && !kpis && !error && <p className="text-ink-soft">Loading…</p>}
+      {(kpis || !full) && (
         <div role="tabpanel" id={`analytics-panel-${tab.id}`} aria-labelledby={`analytics-tab-${tab.id}`} className="flex flex-col gap-4">
-          {tab.render({
-            project: slug,
-            filters,
-            kpis,
-            onPick: setPick,
-            drill: <DrillDown project={slug} filters={filters} pick={pick} onClose={() => setPick(null)} />,
-          })}
+          {full && kpis ? (
+            full.render({ project: slug, filters, kpis, onPick: setPick, drill })
+          ) : (
+            <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
+              <PeopleTab project={slug} filters={filters} onPick={setPick} drill={drill} />
+            </Suspense>
+          )}
         </div>
       )}
     </div>

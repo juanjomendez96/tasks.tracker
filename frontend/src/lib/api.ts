@@ -37,6 +37,7 @@ import type {
   TaskRef,
   LinkKind,
   Kpis,
+  People,
   KpiFilters,
   Milestone,
   Roadmap,
@@ -100,6 +101,8 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   flow: (project: string, f: KpiFilters, tz: string, review?: number) =>
     request<Flow>(`/projects/${project}/analytics/flow${qs({ ...f, tz, review })}`),
+  people: (project: string, f: KpiFilters, tz: string, review?: number) =>
+    request<People>(`/projects/${project}/analytics/people${qs({ ...f, tz, review })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
 

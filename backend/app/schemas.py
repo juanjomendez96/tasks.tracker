@@ -912,9 +912,16 @@ class PeopleOut(BaseModel):
     window_start: datetime
     window_end: datetime
     scope: str  # all (project admins) or self
-    review_column_id: int | None
+    review_column_id: int | None  # the picked one; None: every column named Review
     has_review_column: bool
+    columns: list["ColumnChoice"]  # what the review column picker offers
     rows: list[PersonRow]
+
+
+class ColumnChoice(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
 
 
 class FlowOut(BaseModel):

@@ -274,6 +274,13 @@ async def people(
         scope="all" if everyone else "self",
         review_column_id=col.id if col else None,
         has_review_column=reviews_known,
+        columns=[
+            schemas.ColumnChoice(column_id=c.id, name=c.name, board_name=c.board_name)
+            for c in sorted(
+                ctx.columns.values(), key=lambda c: (c.board_position, c.board_id, c.position)
+            )
+            if ctx.board_id in (None, c.board_id)
+        ],
         rows=rows,
     )
 
