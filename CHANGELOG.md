@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.22](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.21...v0.0.22) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- record Claude Code sessions reliably with hooks (TT-025) ([`90752c8`](https://github.com/juanjomendez96/tasks.tracker/commit/90752c83651b5a70aa1f9f339be1765b41487e49)) ([#23](https://github.com/juanjomendez96/tasks.tracker/pull/23)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.21](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.20...v0.0.21) - 2026-11-03
 
 1 commit: 1 fix.
