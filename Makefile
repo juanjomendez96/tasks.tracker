@@ -1,4 +1,4 @@
-.PHONY: admin-qr doctor skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence lan-url
+.PHONY: admin-qr doctor install-user-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence lan-url
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -22,6 +22,11 @@ logs:
 # Is Claude connected to the tracker? Token, API, and the session hooks (TT-025).
 doctor:
 	@python3 scripts/doctor.py
+
+# Adds the Claude session hook to ~/.claude/settings.json (a backup is written first), so sessions
+# started anywhere in this repository's worktrees are recorded too (TT-027).
+install-user-hooks:
+	@python3 scripts/install_user_hooks.py
 
 # Prints the QR code for TRACKER_ADMIN_TOTP_SECRET so you can add the admin account to an
 # authenticator app before the first sign-in. Stores nothing.

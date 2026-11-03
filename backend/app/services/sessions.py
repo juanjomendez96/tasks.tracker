@@ -106,15 +106,28 @@ async def start_session(
 ) -> ClaudeSession:
     """Idempotent on external_session_id: a resumed session reuses its row and is open again."""
     permissions.require_not_auditor(principal)
+    parent = None
+    if data.parent_session_id is not None:  # a background agent (TT-027)
+        parent = await get_session_row(db, principal, data.parent_session_id)
+        _require_owner(principal, parent)
     if data.project_id is not None:
         await projects.get_project(db, principal, data.project_id, "write")
+    fields = data.model_dump(exclude={"parent_session_id"})
+    if parent is not None:
+        fields["parent_id"] = parent.id
+        if fields["project_id"] is None:
+            fields["project_id"] = parent.project_id
     existing = await db.scalar(
         select(ClaudeSession).where(ClaudeSession.external_session_id == data.external_session_id)
     )
     now = clock.now()
     if existing:
         _require_owner(principal, existing)
-        changes = data.model_dump(exclude_unset=True, exclude={"external_session_id"})
+        changes = data.model_dump(
+            exclude_unset=True, exclude={"external_session_id", "parent_session_id"}
+        )
+        if parent is not None:
+            changes["parent_id"] = parent.id
         apply_changes(existing, {k: v for k, v in changes.items() if v is not None})
         existing.ended_at = None
         existing.end_reason = None
@@ -122,9 +135,7 @@ async def start_session(
         existing.last_active_at = max(existing.last_active_at or now, now)
         row = existing
     else:
-        row = ClaudeSession(
-            **data.model_dump(), user_id=principal.user_id, started_at=now, last_active_at=now
-        )
+        row = ClaudeSession(**fields, user_id=principal.user_id, started_at=now, last_active_at=now)
         db.add(row)
     await db.flush()
     events.record(db, "session", row.id, "started", principal)
@@ -155,6 +166,8 @@ async def end_session(
     row = await get_session_row(db, principal, ref)
     _require_owner(principal, row)
     row.summary = data.summary or row.summary
+    where = data.model_dump(include={"cwd", "git_branch", "git_commit", "transcript_path"})
+    apply_changes(row, {k: v for k, v in where.items() if v is not None})
     if row.ended_at is None:  # ending twice keeps the first end
         row.ended_at = clock.now()
         row.end_reason = data.reason
