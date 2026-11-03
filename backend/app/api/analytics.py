@@ -21,7 +21,7 @@ async def analytics(
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
-    """All KPIs of a project; project admins only. period: 7, 30 or 90 days."""
+    """All KPIs of a project; project admins only. period: 7, 30, 90, 180 or 365 days."""
     return await svc.kpis(db, who, ref, period=period, board=board, tag=tag, tz=tz)
 
 

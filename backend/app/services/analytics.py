@@ -18,7 +18,7 @@ from app.services import boards, clock, permissions, projects
 from app.services.errors import Invalid
 from app.services.principal import Principal
 
-PERIODS = (7, 30, 90)
+PERIODS = (7, 30, 90, 180, 365)
 LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
