@@ -19,3 +19,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T12:40Z | 5-6 | claude (claude-opus-5-5) | Task 9: CLAUDE.md, README and docs/architecture.md updated; verification.md filled (15 tests pass); trace_check --key TT-012: 0 gaps; matrix regenerated. Other tickets keep 12 pre-existing gaps (TT-007 to TT-011 gates not yet approved) | CLAUDE.md, README.md, docs/, specs/TT-012/, docs/samd/traceability.md |
 | 2026-11-03T12:40Z | 6 | pending | G4 (docs, PR summary and verification) waiting for maintainer approval before the PR is created | verification.md |
 | 2026-11-03T12:55Z | 6 | maintainer | G4 approved (docs, PR summary and verification); PR may be created | verification.md |
+- 2026-11-03: requirements superseded or changed by TT-026 (maintainer-approved D2 and REQ-TT-026-03/-06); notes added under them, their tests rewritten to the new rules.

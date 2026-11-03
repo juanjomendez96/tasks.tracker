@@ -40,6 +40,8 @@ class EchartsSoup(unittest.TestCase):
             "BarChart",
             "PieChart",
             "CustomChart",
+            "ScatterChart",  # TT-018: cycle time per task
+            "MarkLineComponent",  # TT-018: its median and p85 lines
             "GridComponent",
             "TooltipComponent",
             "LegendComponent",

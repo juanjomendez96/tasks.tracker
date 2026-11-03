@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import type { DrillQuery, Kpis } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const days = (value: number | null) => (value === null ? "–" : `${value} d`);
-const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
+export const days = (value: number | null) => (value === null ? "–" : `${value} d`);
+export const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
 
-function Tile({
+/** One number; a click lists the tasks behind it. Shared by every Analytics tab. */
+export function Tile({
   name,
   value,
   note,
@@ -69,6 +70,12 @@ export function KpiTiles({ kpis, onPick }: { kpis: Kpis; onPick: (pick: DrillQue
         value={f.tasks_from_ideas}
         note={`tasks from ideas; ${f.new} new, ${f.exploring} exploring`}
         onClick={() => onPick({ kpi: "ideas", label: "Tasks that came from ideas" })}
+      />
+      <Tile
+        name="Completion rate"
+        value={percent(kpis.completion.rate)}
+        note={`${kpis.completion.done} done for ${kpis.completion.created} created, ${last}`}
+        onClick={() => onPick({ kpi: "throughput", label: `Tasks done, ${last} (created: ${kpis.completion.created})` })}
       />
     </div>
   );

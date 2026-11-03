@@ -58,7 +58,7 @@ Conventions used below:
 |---|---|---|
 | `list_projects` | none | List active projects (id, slug, name, description). |
 | `get_board` | `project` (str), `board` (str, default first board) | A board with its columns and tasks, the project's boards and its custom field definitions. |
-| `create_project` | `name` (str), `description` (str, `""`), `first_admin` (str, username, default: you) | Create a project with one board ("Board") and the default columns. Application admins only. `first_admin` becomes the project's first project admin. |
+| `create_project` | `name` (str), `description` (str, `""`), `first_admin` (str, username, optional) | Create a project with one board ("Board") and the default columns. Application admins only. `first_admin` becomes the project's first project admin; without it the project has no members until an application admin adds them from the Users page. |
 | `update_project` | `project` (str), `name` (str), `description` (str), `color` (str, `#rrggbb`), `priority_colors` (map of priority to colour) | Change a project's name, description, accent colour (#rrggbb) or priority colours. All but `project` are optional. |
 | `list_boards` | `project` (str) | List a project's boards in order. |
 | `create_board` | `project` (str), `name` (str), `copy_columns_from` (str, board), `color` (str) | Add a board to a project. It gets the default columns, or a copy of another board's. |

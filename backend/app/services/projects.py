@@ -1,10 +1,10 @@
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import AppRole, Board, Column, Project, ProjectMembership, User
+from app.models import AppRole, Board, Column, MemberRole, Project, ProjectMembership, User
 from app.services import events, permissions
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -92,6 +92,40 @@ async def get_project(
     return project
 
 
+async def get_project_for_access(db: AsyncSession, principal: Principal, ref: int | str) -> Project:
+    """For managing who is in a project (TT-026, D1): application admins reach every project,
+    member or not; anyone else needs to be its project admin. Only the members service uses this:
+    it opens the project's access, never its content."""
+    if principal.app_role != AppRole.admin.value:
+        return await get_project(db, principal, ref, "administer")
+    if isinstance(ref, str) and not ref.isdigit():
+        project = await db.scalar(select(Project).where(Project.slug == ref))
+    else:
+        project = await db.get(Project, int(ref))
+    if project is None:
+        raise NotFound(f"project {ref!r} not found")
+    return project
+
+
+async def access_list(db: AsyncSession, principal: Principal) -> list[schemas.ProjectAccessOut]:
+    """Every project and how many project admins it has: the Users page's projects (TT-026)."""
+    permissions.require_app_admin(principal)
+    admins = (
+        select(func.count())
+        .where(
+            ProjectMembership.project_id == Project.id,
+            ProjectMembership.role == MemberRole.admin.value,
+        )
+        .scalar_subquery()
+    )
+    rows = await db.execute(
+        select(Project.id, Project.name, Project.slug, admins).order_by(Project.name, Project.id)
+    )
+    return [
+        schemas.ProjectAccessOut(id=i, name=name, slug=slug, admins=n) for i, name, slug, n in rows
+    ]
+
+
 async def _build(db: AsyncSession, data: schemas.ProjectCreate) -> Project:
     slug = data.slug or slugify(data.name)
     if await db.scalar(select(Project.id).where(Project.slug == slug)):
@@ -123,19 +157,22 @@ async def seed_first_project(db: AsyncSession) -> None:
 async def create_project(
     db: AsyncSession, principal: Principal, data: schemas.ProjectCreate
 ) -> Project:
-    """Only application admins create projects, and each names its first project admin."""
+    """Only application admins create projects. A named first project admin must be an active
+    user; without one the project starts with no members (TT-026, D4)."""
     permissions.require_app_admin(principal)
-    if not data.first_admin_username:
-        raise Invalid("name the first project admin (first_admin_username)")
-    first = await db.scalar(
-        select(User).where(
-            User.username == data.first_admin_username.strip().lower(), User.disabled_at.is_(None)
+    first = None
+    if data.first_admin_username:
+        first = await db.scalar(
+            select(User).where(
+                User.username == data.first_admin_username.strip().lower(),
+                User.disabled_at.is_(None),
+            )
         )
-    )
-    if first is None:
-        raise Invalid(f"no active user {data.first_admin_username!r}")
+        if first is None:
+            raise Invalid(f"no active user {data.first_admin_username!r}")
     project = await _build(db, data)
-    db.add(ProjectMembership(project_id=project.id, user_id=first.id, role="admin"))
+    if first is not None:
+        db.add(ProjectMembership(project_id=project.id, user_id=first.id, role="admin"))
     events.record(db, "project", project.id, "created", principal)
     await db.commit()
     events.publish("project.created", {"id": project.id}, project.id)

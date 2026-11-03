@@ -14,6 +14,7 @@ Status: draft for gate G2 (pending maintainer approval). Total: 15 requirements.
   - Only application admins may remove (others get 403).
 
 ### REQ-TT-012-02: Never leave a project without an admin
+- **Superseded (2026-11-03):** by REQ-TT-026-03 (TT-026 D2): removing a project's only admin is allowed. Its test now checks the new rule.
 - **Statement:** IF the user to remove is the only project admin of one or more projects, THEN the system shall refuse the removal with HTTP 422, name those projects, and change nothing.
 - **Type:** data integrity
 - **Source:** scope.md D4; RISK-TT-012-02 control
@@ -46,6 +47,7 @@ Status: draft for gate G2 (pending maintainer approval). Total: 15 requirements.
   - Enabling a disabled (not removed) user keeps their memberships, as today.
 
 ### REQ-TT-012-06: List each user's projects
+- **Changed (2026-11-03):** by REQ-TT-026-06: every project the person is in, not only those the caller can see.
 - **Statement:** WHEN an application admin lists users, the system shall return, for each user, the projects they are a member of with their role, limited to projects the caller can see, and whether the account is removed.
 - **Type:** functional
 - **Source:** scope.md (rows show the projects)

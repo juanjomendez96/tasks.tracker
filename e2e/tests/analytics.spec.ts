@@ -155,7 +155,8 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
 });
 
 test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
-  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser.
+  // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14 and TEST-TT-018-11 extend it
+  // to the Dates and Flow tabs.
   test.setTimeout(240_000);
   const big = await seedProject("analytics big");
   try {
@@ -209,6 +210,54 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     console.log(`analytics tiles after ${took} ms`);
     expect(took).toBeLessThan(1000);
     await evidence(page, "analytics-big-project");
+
+    // TEST-TT-017-14 verifies REQ-TT-017-14: the Dates tab within a second too.
+    const datesStarted = Date.now();
+    await page.getByRole("tab", { name: "Dates" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "No due date" && /^\d+$/.test(s.textContent ?? ""),
+      ),
+    );
+    const datesTook = Date.now() - datesStarted;
+    console.log(`analytics dates tab after ${datesTook} ms`);
+    expect(datesTook).toBeLessThan(1000);
+
+    // TEST-TT-018-11 verifies REQ-TT-018-11: the flow numbers within a second, server and page.
+    const flowApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/flow`)).ok()).toBe(true);
+    const flowApiTook = Date.now() - flowApi;
+    console.log(`analytics flow API after ${flowApiTook} ms`);
+    expect(flowApiTook).toBeLessThan(1000);
+    const flowStarted = Date.now();
+    await page.getByRole("tab", { name: "Flow" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "Rework rate" && /\d/.test(s.textContent ?? ""),
+      ),
+    );
+    const flowTook = Date.now() - flowStarted;
+    console.log(`analytics flow tab after ${flowTook} ms`);
+    expect(flowTook).toBeLessThan(1000);
+    // TEST-TT-019-08 verifies REQ-TT-019-08: the Blockers tab within a second, with links to replay.
+    await run(Array.from({ length: 100 }, (_, n) => n), async (n) => {
+      await big.api.post(`/api/tasks/${ids[n]}/links`, { data: { other_id: ids[n + 100], kind: "blocks" } });
+    });
+    const blockersApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/blockers`)).ok()).toBe(true);
+    const blockersApiTook = Date.now() - blockersApi;
+    console.log(`analytics blockers API after ${blockersApiTook} ms`);
+    expect(blockersApiTook).toBeLessThan(1000);
+    const blockersStarted = Date.now();
+    await page.getByRole("tab", { name: "Blockers" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "Blocking now" && /^\d+$/.test(s.textContent ?? ""),
+      ),
+    );
+    const blockersTook = Date.now() - blockersStarted;
+    console.log(`analytics blockers tab after ${blockersTook} ms`);
+    expect(blockersTook).toBeLessThan(1000);
   } finally {
     await big.cleanup();
   }

@@ -151,15 +151,21 @@ role replaces the project role on that board only. Boards have no admin role; pr
 
 Rules that follow from these:
 
-- Only application admins create projects. The person who creates one names the project's first admin.
-- An application admin sees only the projects it is a member of.
+- Only application admins create projects. The first project admin is optional: it is filled in with
+  you, and an empty field creates a project with no members yet.
+- An application admin sees the content only of the projects it is a member of, but manages who has
+  access to every project from the **Users** page. Giving itself a role there opens the
+  project, and the grant is a security event like any other.
 - A project you cannot see does not exist for you: the app answers "not found".
 - A disabled account cannot sign in, and its sessions end at once. Enabling it gives everything back.
 - Removing someone from the application is a second step, after disabling: **Remove** (in the person's
   panel on the Users page) takes them out of every project and board. The account itself stays, so tasks,
   comments and history keep the name; enabling it later gives no project back.
-- Nobody can disable or remove their own account, and a project's only admin cannot be removed or
-  demoted until someone else is made admin there. The screens grey these actions out and say why.
+- Nobody can disable or remove their own account, and the last enabled application admin stays. The
+  screens grey these actions out and say why.
+- A project may have no project admin: its last admin can be demoted or removed, or leave, after a
+  confirmation that says so. The Users page's **Access** view marks such a project **No admin**, and
+  application admins give it one there.
 
 The **Users** page lists everyone with their role, status and projects. Search by name, and turn on **Show
 removed** to see removed accounts. Click a person to open their panel: application role, password and
@@ -258,19 +264,49 @@ can change it, and a session without a project is visible to them and to applica
 ### Analytics
 
 Each project has an **Analytics** tab. Only project admins see it, and the API refuses everyone else.
-It shows how the project's work flows:
+It has its own tabs:
 
-- Throughput and created vs completed, per week
-- Lead time and cycle time, as median and 85th percentile in days
-- Work in progress per column, with its WIP limit marked
-- Blocked tasks, overdue tasks and the oldest open tasks
-- Claude's share of the work
-- The ideas funnel
+- **Overview**: how the work flows.
+  - Throughput and created vs completed, per week, and the completion rate (done for every task created)
+  - Lead time and cycle time, as median and 85th percentile in days, and the lead time per week
+  - Done tasks by board, tag or priority
+  - Work in progress per column, with its WIP limit marked
+  - Blocked tasks, overdue tasks and the oldest open tasks
+  - Claude's share of the work, and the ideas funnel
+- **Dates**: due dates and milestones.
+  - Finished on time or late (against the current due date)
+  - Due in the next 7 or 14 days, overdue tasks by how late they are, open tasks without a due date
+  - Planned days (start to due) against actual days (start to done)
+  - Each milestone's progress, marked **at risk** when tasks are still open and its target date is within
+    7 days or past
+- **Flow**: where the work spends its time.
+  - Time in each column (median and 85th percentile days) for the tasks finished in the period, and how
+    many tasks wait in each column now
+  - **Reviewed**: tasks that passed through the review column, with the median time there. The review
+    column is the one named Review; pick another in the tab (it is kept in the URL)
+  - **Sent back**: tasks moved to an earlier column of the same board, and the rework rate (sent back of
+    the tasks done)
+  - Cumulative flow: tasks in each column at the end of each day (each week for 180 and 365 days)
+  - Cycle time per task, one dot each with the median and 85th percentile lines; a dot opens the task
+  - Age of open work, in buckets of 0–7, 8–30, 31–90 and 90+ days
+- **Blockers**: how long work waits on other tasks.
+  - Time blocked: the median days the tasks finished in the period spent blocked, and how many were ever
+    blocked. A task is blocked while another task blocks it and that task is still open.
+  - Blocked tasks at the end of each week
+  - Top blockers: the open tasks that block the most open tasks now, and the longest block they cause; a
+    row opens the blocker. A blocker counts wherever it sits, even outside the board or tag filter.
 
-The filters are the period (7, 30 or 90 days), the board and the tag. They live in the URL, so a filtered
+The filters are the tab, the period (7, 30, 90, 180 or 365 days), the board and the tag. They live in the URL, so a filtered
 page can be linked and shows the same numbers. Click a number or a chart point to list the tasks behind
 it, and select a task in the list to open its dialog. Weeks start on Monday, in your browser's time zone.
 The numbers refresh when the page opens or a filter changes. They do not update live.
+
+**Export** (top right) downloads any list behind a number as a CSV file, with the filters you chose in
+the file name; an open list also has its own **Download CSV** link. The file holds exactly the rows the
+list shows, opens in any spreadsheet (UTF-8, ISO dates), and text that a spreadsheet could run as a
+formula is written with a leading `'`. Each download is recorded in the security events. **Print / Save
+as PDF** opens your browser's print dialog: the printed page shows the project, the filters and the date,
+without the sidebar and the controls.
 
 ### Roadmap
 

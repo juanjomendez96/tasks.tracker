@@ -50,6 +50,15 @@ class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
 
 
+class ProjectAccessOut(BaseModel):
+    """A project as the Users page manages its access (TT-026): application admins only."""
+
+    id: int
+    name: str
+    slug: str
+    admins: int  # project admins; 0 means nobody but application admins manage it
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str | None = None
@@ -57,7 +66,7 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
-    # Required when an application admin creates a project; becomes its first project admin.
+    # Optional (TT-026): becomes its first project admin; without one the project has no members.
     first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
@@ -579,7 +588,7 @@ class UserOut(BaseModel):
     mfa_enrolled: bool
     created_at: datetime
     removed: bool  # disabled and a member of no project (TT-012: disable, then remove)
-    projects: list[UserProject]  # only projects the caller can see
+    projects: list[UserProject]  # every project the person is in (TT-026)
 
 
 # --- Members ------------------------------------------------------------------------------
@@ -758,6 +767,63 @@ class IdeasFunnelOut(BaseModel):
     tasks_from_ideas: int
 
 
+class CompletionOut(BaseModel):
+    rate: float | None  # done entries ÷ tasks created × 100; None when none were created
+    done: int
+    created: int
+
+
+class GroupCount(BaseModel):
+    key: str  # what the drill-down takes as `group`: board:<slug>, tag:<name> (tag: = none), priority:<p>
+    label: str
+    count: int
+
+
+class DoneByOut(BaseModel):
+    board: list[GroupCount]
+    tag: list[GroupCount]
+    priority: list[GroupCount]
+
+
+class LeadWeek(BaseModel):
+    week: str
+    median_days: float | None
+    p85_days: float | None
+    count: int
+
+
+class OnTimeOut(BaseModel):
+    on_time: int  # first done in the period on or before the due date (local date)
+    late: int
+    no_due_date: int
+
+
+class PlannedOut(BaseModel):
+    count: int  # tasks first done in the period with a start and a due date
+    median_planned_days: float | None
+    median_actual_days: float | None
+    longer: int  # took longer than planned
+
+
+class DatesOut(BaseModel):
+    due_soon_7: int  # open, due today .. today + 6
+    due_soon_14: int  # open, due today .. today + 13
+    overdue_age: list[GroupCount]  # keys 1-7, 8-30, 31+ (days late)
+    no_due: int  # open tasks without a due date
+    open_total: int
+    no_due_share: float | None  # percent of open tasks; None when nothing is open
+    planned: PlannedOut
+
+
+class MilestoneProgressOut(BaseModel):
+    milestone_id: int
+    name: str
+    target_date: date
+    done: int  # its tasks in a done column now (board and tag filters apply, the period does not)
+    total: int
+    at_risk: bool  # tasks still open and the target is within 7 days or past
+
+
 class KpisOut(BaseModel):
     project_id: int
     period: int
@@ -776,6 +842,12 @@ class KpisOut(BaseModel):
     created_vs_completed: CreatedCompletedOut
     claude_share: ClaudeShareOut
     ideas_funnel: IdeasFunnelOut
+    completion: CompletionOut
+    done_by: DoneByOut
+    lead_trend: list[LeadWeek]
+    on_time: OnTimeOut
+    dates: DatesOut
+    milestones: list[MilestoneProgressOut]  # by target date
 
 
 class DrillRow(BaseModel):
@@ -788,6 +860,107 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
+    days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
+    from_column: str | None = None  # sent back: the column it left (TT-018)
+    to_column: str | None = None  # sent back: the column it went to
+    blocked_days: float | None = None  # TT-019: days blocked, or the longest current block
+
+
+# --- Flow (TT-018) -------------------------------------------------------------
+class ColumnTime(BaseModel):
+    """Days the tasks done in the period spent in one column, and who waits there now."""
+
+    column_id: int
+    name: str  # "deleted column" for a column that no longer exists
+    board_id: int | None
+    board_name: str | None
+    is_done: bool
+    median_days: float | None
+    p85_days: float | None
+    count: int  # tasks of the sample that spent time here
+    waiting: int  # open tasks in this column now
+
+
+class SentBackOut(BaseModel):
+    tasks: int  # tasks moved back at least once in the period
+    moves: int  # every backward move (the drill lists these)
+    done: int  # tasks with a done entry in the period
+    rate: float | None  # tasks ÷ done, in %; None without done tasks
+
+
+class FlowColumn(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
+    is_done: bool
+
+
+class FlowPoint(BaseModel):
+    day: date  # tasks per column at the end of this local day (or now, for today)
+    counts: list[int]  # in the order of CumulativeFlowOut.columns
+
+
+class CumulativeFlowOut(BaseModel):
+    columns: list[FlowColumn]  # done columns first, so they stack at the bottom
+    points: list[FlowPoint]  # daily up to 90 days, weekly (Sundays, then today) for 180 and 365
+
+
+class ScatterPoint(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    board_slug: str  # where the dot's task dialog opens
+    done_at: datetime
+    days: float
+
+
+class ScatterOut(BaseModel):
+    points: list[ScatterPoint]  # exactly the cycle_time drill
+    median_days: float | None
+    p85_days: float | None
+
+
+class FlowOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    columns: list[ColumnTime]
+    review_column_id: int | None  # picked on the page, else the column named Review
+    review_column_name: str | None
+    reviewed: DurationOut | None  # None when there is no review column
+    sent_back: SentBackOut
+    cumulative_flow: CumulativeFlowOut
+    cycle_scatter: ScatterOut
+    age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
+    open_total: int
+
+
+class TopBlocker(BaseModel):
+    """An open task that blocks open tasks now (TT-019)."""
+
+    task_id: int
+    key: str
+    title: str
+    board_name: str
+    board_slug: str
+    blocks: int  # open tasks it blocks that pass the filters
+    longest_days: float  # the longest current block it causes
+
+
+class BlockersOut(BaseModel):
+    """The Blockers tab: time spent blocked, blocked per week, top blockers (TT-019)."""
+
+    sample: int  # tasks first done in the period
+    blocked_count: int  # of those, the ones blocked at some point
+    median_blocked_days: float | None
+    share_blocked: float | None  # percent of the sample
+    weeks: list[WeekCount]  # open tasks blocked at the end of each week
+    top: list[TopBlocker]  # the first 20
+    top_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------

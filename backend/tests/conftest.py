@@ -54,8 +54,8 @@ async def _clean():
 
 
 class Client(AsyncClient):
-    """A signed-in client. Creating a project also names its first project admin, as the API
-    requires: tests that just say {"name": ...} get the client's own user."""
+    """A signed-in client. Creating a project also names its first project admin: tests that just
+    say {"name": ...} get the client's own user (pass None for a project with no admin, TT-026)."""
 
     username = ""
     user = None
