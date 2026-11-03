@@ -11,6 +11,7 @@ import { useKpis } from "./useAnalytics";
 
 // ECharts is large: the tiles come up first, the charts load beside them.
 const Charts = lazy(() => import("./Charts"));
+const BlockersTab = lazy(() => import("./BlockersTab"));
 
 type Pick = DrillQuery & { label: string };
 /** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
@@ -43,6 +44,15 @@ const TABS: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
         <DatesTab kpis={kpis} onPick={onPick} />
         {drill}
       </>
+    ),
+  },
+  {
+    id: "blockers",
+    label: "Blockers",
+    render: ({ kpis, onPick, drill }) => (
+      <Suspense fallback={<p className="text-ink-soft">Loading…</p>}>
+        <BlockersTab kpis={kpis} onPick={onPick} drill={drill} />
+      </Suspense>
     ),
   },
 ];

@@ -221,6 +221,26 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const datesTook = Date.now() - datesStarted;
     console.log(`analytics dates tab after ${datesTook} ms`);
     expect(datesTook).toBeLessThan(1000);
+
+    // TEST-TT-019-08 verifies REQ-TT-019-08: the Blockers tab within a second, with links to replay.
+    await run(Array.from({ length: 100 }, (_, n) => n), async (n) => {
+      await big.api.post(`/api/tasks/${ids[n]}/links`, { data: { other_id: ids[n + 100], kind: "blocks" } });
+    });
+    const blockersApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/blockers`)).ok()).toBe(true);
+    const blockersApiTook = Date.now() - blockersApi;
+    console.log(`analytics blockers API after ${blockersApiTook} ms`);
+    expect(blockersApiTook).toBeLessThan(1000);
+    const blockersStarted = Date.now();
+    await page.getByRole("tab", { name: "Blockers" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "Blocking now" && /^\d+$/.test(s.textContent ?? ""),
+      ),
+    );
+    const blockersTook = Date.now() - blockersStarted;
+    console.log(`analytics blockers tab after ${blockersTook} ms`);
+    expect(blockersTook).toBeLessThan(1000);
   } finally {
     await big.cleanup();
   }

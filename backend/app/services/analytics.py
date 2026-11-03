@@ -89,6 +89,8 @@ class Item:
     started_at: datetime | None = None  # cycle time: when the work left the first column
     days: int | None = None  # days late / overdue, or actual minus planned (TT-017)
     blocked_days: float | None = None  # days blocked, or the longest current block (TT-019)
+    blocks: int | None = None  # top blockers: how many open tasks it blocks (TT-019)
+    blocked_seconds: float = 0.0  # unrounded, so a short block still counts as blocked (TT-019)
 
 
 @dataclass
@@ -885,7 +887,12 @@ def blocked_time_items(ctx: Ctx, b: Blocking) -> list[Item]:
     out = []
     for i in lead_items(ctx):
         spans = _clip(b.intervals.get(i.task.id, []), i.task.created_at, i.at)
-        out.append(Item(i.task, i.at, i.column_id, blocked_days=_total_days(spans)))
+        seconds = sum((e - s).total_seconds() for s, e in spans)
+        out.append(
+            Item(
+                i.task, i.at, i.column_id, blocked_days=_total_days(spans), blocked_seconds=seconds
+            )
+        )
     return out
 
 
@@ -917,7 +924,7 @@ def top_blocker_items(ctx: Ctx, b: Blocking) -> list[Item]:
         found.setdefault(blocker, []).append(length)
     ranked = sorted(found.items(), key=lambda kv: (-len(kv[1]), -max(kv[1]), kv[0]))
     return [
-        Item(by_id[i], by_id[i].created_at, blocked_days=max(lengths), days=len(lengths))
+        Item(by_id[i], by_id[i].created_at, blocked_days=max(lengths), blocks=len(lengths))
         for i, lengths in ranked
     ]
 
@@ -926,7 +933,7 @@ async def blockers_summary(db: AsyncSession, ctx: Ctx) -> schemas.BlockersOut:
     b = await _blocking(db, ctx)
     sample = blocked_time_items(ctx, b)
     values = [i.blocked_days for i in sample]
-    ever = sum(1 for v in values if v > 0)
+    ever = sum(1 for i in sample if i.blocked_seconds > 0)
     median = percentile(values, 0.5)
     top = top_blocker_items(ctx, b)
     return schemas.BlockersOut(
@@ -945,7 +952,7 @@ async def blockers_summary(db: AsyncSession, ctx: Ctx) -> schemas.BlockersOut:
                 title=i.task.title,
                 board_name=ctx.columns[i.task.column_id].board_name,
                 board_slug=ctx.columns[i.task.column_id].board_slug,
-                blocks=i.days,
+                blocks=i.blocks,
                 longest_days=i.blocked_days,
             )
             for i in top[:TOP_BLOCKERS_SHOWN]
@@ -1049,7 +1056,7 @@ async def _drill_items(
             raise Invalid("milestone must be the id of a milestone of this project")
         return milestone_items(ctx, milestone)
     if kpi == "blocked_time":
-        return [i for i in blocked_time_items(ctx, await _blocking(db, ctx)) if i.blocked_days]
+        return [i for i in blocked_time_items(ctx, await _blocking(db, ctx)) if i.blocked_seconds]
     if kpi == "blocked_week":
         if week is None:
             raise Invalid("blocked_week needs week=<monday>")

@@ -394,6 +394,26 @@ export interface DrillRow {
   column_name: string;
   at: string;
   days: number | null; // days late or overdue, or actual minus planned days
+  blocked_days: number | null; // TT-019: days blocked, or the longest current block
+}
+/** The Blockers tab (TT-019). */
+export interface TopBlocker {
+  task_id: number;
+  key: string;
+  title: string;
+  board_name: string;
+  board_slug: string;
+  blocks: number;
+  longest_days: number;
+}
+export interface Blockers {
+  sample: number;
+  blocked_count: number;
+  median_blocked_days: number | null;
+  share_blocked: number | null;
+  weeks: { week: string; count: number }[];
+  top: TopBlocker[];
+  top_total: number;
 }
 
 // --- Roadmap (project admins) ---------------------------------------------------
