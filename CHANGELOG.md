@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.25](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.24...v0.0.25) - 2026-11-03
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- per-person metrics in Analytics, own row for members (TT-024) ([`c4e7962`](https://github.com/juanjomendez96/tasks.tracker/commit/c4e796208b36e72aa395bd3681a26461db16446f)) ([#25](https://github.com/juanjomendez96/tasks.tracker/pull/25)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.24](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.23...v0.0.24) - 2026-11-03
 
 1 commit: 1 fix.
