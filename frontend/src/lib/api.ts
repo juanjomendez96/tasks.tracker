@@ -42,6 +42,11 @@ import type {
   RoadmapFilters,
   DrillQuery,
   DrillRow,
+  Canvas,
+  Note,
+  NoteGroup,
+  NoteGroupPatch,
+  NotePatch,
 } from "./types";
 
 let csrfToken = "";
@@ -93,6 +98,25 @@ export const api = {
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
   kpiTasks: (project: string, f: KpiFilters, tz: string, q: DrillQuery) =>
     request<DrillRow[]>(`/projects/${project}/analytics/tasks${qs({ ...f, tz, ...q })}`),
+
+  // canvas (notes and groups of a project)
+  canvas: (project: string) => request<Canvas>(`/projects/${project}/canvas`),
+  createNote: (project: number, data: Partial<NotePatch> & { text: string }) =>
+    request<Note>(`/projects/${project}/notes`, send("POST", data)),
+  patchNote: (id: number, data: NotePatch) => request<Note>(`/notes/${id}`, send("PATCH", data)),
+  deleteNote: (id: number) => request<void>(`/notes/${id}`, send("DELETE")),
+  createGroup: (project: number, data: NoteGroupPatch) =>
+    request<NoteGroup>(`/projects/${project}/note-groups`, send("POST", data)),
+  patchGroup: (id: number, data: NoteGroupPatch) =>
+    request<NoteGroup>(`/note-groups/${id}`, send("PATCH", data)),
+  deleteGroup: (id: number) => request<void>(`/note-groups/${id}`, send("DELETE")),
+  noteToIdea: (id: number, data: { title?: string; problem?: string }) =>
+    request<Idea>(`/notes/${id}/to-idea`, send("POST", data)),
+  noteToTask: (id: number, data: { board: number; column?: number; title?: string }) =>
+    request<Task>(`/notes/${id}/to-task`, send("POST", data)),
+  noteComments: (id: number) => request<Comment[]>(`/notes/${id}/comments`),
+  addNoteComment: (id: number, body: string) =>
+    request<Comment>(`/notes/${id}/comments`, send("POST", { body })),
 
   // roadmap (project admins)
   roadmap: (project: string, f: RoadmapFilters) => request<Roadmap>(`/projects/${project}/roadmap${qs({ ...f })}`),

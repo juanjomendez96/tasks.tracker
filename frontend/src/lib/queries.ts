@@ -41,6 +41,11 @@ export const useTaskParent = (id: number, hasParent: boolean) =>
 export const useTaskComments = (id: number) =>
   useQuery({ queryKey: ["comments", id], queryFn: () => api.taskComments(id) });
 
+export const useCanvas = (project: string) =>
+  useQuery({ queryKey: ["canvas", project], queryFn: () => api.canvas(project), enabled: !!project });
+export const useNoteComments = (id: number) =>
+  useQuery({ queryKey: ["note-comments", id], queryFn: () => api.noteComments(id) });
+
 export const useTaskActivity = (id: number) =>
   useQuery({ queryKey: ["activity", id], queryFn: () => api.taskActivity(id) });
 

@@ -321,6 +321,7 @@ async def test_make_task_lands_on_the_chosen_board_and_stays_in_the_project(clie
     assert task["column_id"] == view["columns"][0]["id"]
     seen = (await canvas(client, alpha))["notes"][0]
     assert (seen["became_task_id"], seen["became_task_key"]) == (task["id"], task["key"])
+    assert seen["became_task_board"] == boards[0]["slug"]  # so the note can link to the task
     second_column = view["columns"][1]["id"]
     again = await client.post(
         f"/api/notes/{n['id']}/to-task",

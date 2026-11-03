@@ -356,6 +356,7 @@ class Note(TimestampMixin, Base):
 
     # Not columns: filled in by services.canvas so the canvas can show them.
     comment_count = 0
+    became_task_board = None
 
     @property
     def became_task_key(self) -> str | None:

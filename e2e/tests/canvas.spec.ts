@@ -1,0 +1,263 @@
+import { type Locator, type Page, expect, test } from "@playwright/test";
+import { type Seed, evidence, seedProject } from "../helpers";
+
+let seed: Seed;
+
+test.beforeAll(async () => {
+  seed = await seedProject("canvas");
+});
+
+test.afterAll(async () => {
+  await seed.cleanup();
+});
+
+type ApiNote = { id: number; text: string; x: number; y: number; width: number; height: number; color: string; group_id: number | null };
+
+export const canvasUrl = (s: Seed) => `/p/${s.project.slug}/canvas`;
+export const openCanvas = async (page: Page, s: Seed = seed) => {
+  await page.goto(canvasUrl(s));
+  await expect(page.getByRole("region", { name: "Canvas" })).toBeVisible();
+};
+export const note = (page: Page, text: string) => page.getByRole("article").filter({ hasText: text });
+export const addNote = async (s: Seed, text: string, x: number, y: number, extra: Record<string, unknown> = {}) => {
+  const res = await s.api.post(`/api/projects/${s.project.id}/notes`, { data: { text, x, y, ...extra } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()) as ApiNote;
+};
+export const notesOf = async (s: Seed) => ((await (await s.api.get(`/api/projects/${s.project.id}/canvas`)).json()) as { notes: ApiNote[] }).notes;
+export const noteById = async (s: Seed, id: number) => (await notesOf(s)).find((n) => n.id === id)!;
+export const clearCanvas = async (s: Seed) => {
+  for (const n of await notesOf(s)) await s.api.delete(`/api/notes/${n.id}`);
+};
+
+/** Drags with the mouse in small steps from the middle of `box` by (dx, dy) screen pixels. */
+export async function dragBy(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx / 2, from.y + dy / 2, { steps: 4 });
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 4 });
+  await page.mouse.up();
+}
+export const centre = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height - 12, box: b };
+};
+
+test.describe("notes on the canvas", () => {
+  test.beforeEach(async () => clearCanvas(seed));
+
+  test("create, edit in place, recolour, move, resize and delete a note", async ({ page }) => {
+    // TEST-TT-011-23 verifies REQ-TT-011-01, REQ-TT-011-03, REQ-TT-011-04 and REQ-TT-011-05.
+    await openCanvas(page);
+    await page.getByRole("button", { name: "New note" }).click();
+    const editor = page.getByRole("textbox", { name: "Note text" });
+    await expect(editor).toBeFocused();
+    await editor.fill("Try a Kanban for the support team");
+    await editor.press("Control+Enter");
+    const card = note(page, "Try a Kanban for the support team");
+    await expect(card).toBeVisible();
+    await expect.poll(async () => (await notesOf(seed)).map((n) => n.text)).toEqual(["Try a Kanban for the support team"]);
+    const id = (await notesOf(seed))[0].id;
+
+    // edit in place: one PATCH of only the text
+    const patches: string[] = [];
+    page.on("request", (r) => r.method() === "PATCH" && r.url().includes(`/api/notes/${id}`) && patches.push(r.postData() ?? ""));
+    await card.getByText("Try a Kanban").click();
+    await page.getByRole("textbox", { name: "Note text" }).fill("Try a Kanban for support and sales");
+    await page.getByRole("textbox", { name: "Note text" }).press("Control+Enter");
+    await expect(note(page, "support and sales")).toBeVisible();
+    await expect.poll(async () => (await noteById(seed, id)).text).toBe("Try a Kanban for support and sales");
+    expect(patches).toEqual([JSON.stringify({ text: "Try a Kanban for support and sales" })]);
+
+    // Escape leaves the text as it was
+    await note(page, "support and sales").getByText("support and sales").click();
+    await page.getByRole("textbox", { name: "Note text" }).fill("never saved");
+    await page.getByRole("textbox", { name: "Note text" }).press("Escape");
+    await expect(note(page, "support and sales")).toBeVisible();
+    expect((await noteById(seed, id)).text).toBe("Try a Kanban for support and sales");
+
+    // colour
+    await note(page, "support and sales").hover();
+    await note(page, "support and sales").getByRole("button", { name: "Colour" }).click();
+    await page.getByRole("button", { name: "Blue", exact: true }).click();
+    await expect.poll(async () => (await noteById(seed, id)).color).toBe("blue");
+
+    // move by dragging: x and y change by the distance dragged (zoom is 100 %)
+    const before = await noteById(seed, id);
+    const grab = await centre(note(page, "support and sales"));
+    await dragBy(page, grab, 160, 90);
+    await expect.poll(async () => (await noteById(seed, id)).x).toBeCloseTo(before.x + 160, 0);
+    expect((await noteById(seed, id)).y).toBeCloseTo(before.y + 90, 0);
+
+    // resize with the corner handle
+    const sized = await noteById(seed, id);
+    const handle = await (await note(page, "support and sales").getByRole("button", { name: "Resize note" }).boundingBox())!;
+    await dragBy(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, 60, 40);
+    await expect.poll(async () => (await noteById(seed, id)).width).toBe(sized.width + 60);
+    expect((await noteById(seed, id)).height).toBe(sized.height + 40);
+    await evidence(page, "canvas-notes");
+
+    // delete asks first
+    await note(page, "support and sales").hover();
+    await note(page, "support and sales").getByRole("button", { name: "Delete note" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(await notesOf(seed)).toHaveLength(1);
+    await note(page, "support and sales").hover();
+    await note(page, "support and sales").getByRole("button", { name: "Delete note" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete note" }).click();
+    await expect(note(page, "support and sales")).toHaveCount(0);
+    await expect.poll(async () => (await notesOf(seed)).length).toBe(0);
+  });
+
+  test("double-click makes a note where you clicked; pan, zoom limits and fit all", async ({ page }) => {
+    // TEST-TT-011-24 verifies REQ-TT-011-10 and REQ-TT-011-11.
+    await openCanvas(page);
+    const area = page.getByRole("region", { name: "Canvas" });
+    const box = (await area.boundingBox())!;
+    const requests: string[] = [];
+    await page.mouse.dblclick(box.x + 420, box.y + 260);
+    const editor = page.getByRole("textbox", { name: "Note text" });
+    await expect(editor).toBeFocused();
+    await editor.fill("Placed by double-click");
+    await editor.press("Control+Enter");
+    const card = note(page, "Placed by double-click");
+    await expect(card).toBeVisible();
+    const at = (await card.boundingBox())!;
+    expect(Math.abs(at.x - (box.x + 420))).toBeLessThan(2);
+    expect(Math.abs(at.y - (box.y + 260))).toBeLessThan(2);
+    const saved = (await notesOf(seed))[0];
+
+    // panning moves the view and sends nothing to the server
+    page.on("request", (r) => requests.push(r.method() + " " + r.url()));
+    await dragBy(page, { x: box.x + 900, y: box.y + 600 }, -150, -80);
+    const panned = (await card.boundingBox())!;
+    expect(Math.round(panned.x - at.x)).toBe(-150);
+    expect(Math.round(panned.y - at.y)).toBe(-80);
+
+    // zoom stays between 25 % and 200 %
+    const level = page.getByLabel("Zoom level");
+    for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect(level).toHaveText("25%");
+    for (let i = 0; i < 20; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(level).toHaveText("200%");
+    await page.mouse.move(box.x + 500, box.y + 300);
+    await page.mouse.wheel(0, 400);
+    await expect(level).not.toHaveText("200%");
+    expect(requests.filter((r) => !r.includes("/api/events"))).toEqual([]);
+
+    // fit all brings every note into view
+    const far = await addNote(seed, "Far away", 3000, 2000);
+    await expect(note(page, "Far away")).toBeAttached();
+    await page.getByRole("button", { name: "Fit all" }).click();
+    for (const name of ["Placed by double-click", "Far away"]) {
+      const b = (await note(page, name).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(b.y).toBeGreaterThanOrEqual(box.y - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    }
+    expect(far.id).toBeGreaterThan(saved.id);
+  });
+
+  test("another page sees every change within a second, and a moved note glides", async ({ page, browser }) => {
+    // TEST-TT-011-26 verifies REQ-TT-011-12 and REQ-TT-011-13.
+    const mine = await addNote(seed, "Shared note", 200, 150);
+    await openCanvas(page);
+    const other = await browser.newContext({ storageState: ".auth/admin.json", viewport: { width: 1440, height: 900 } });
+    const theirs = await other.newPage();
+    await openCanvas(theirs);
+    await expect(note(theirs, "Shared note")).toBeVisible();
+
+    // created on one page, shown on the other
+    await note(page, "Shared note").hover();
+    const made = await addNote(seed, "Made elsewhere", 500, 300);
+    const t0 = Date.now();
+    await expect(note(page, "Made elsewhere")).toBeVisible({ timeout: 1000 });
+    expect(Date.now() - t0).toBeLessThan(1500);
+
+    // text and colour
+    await seed.api.patch(`/api/notes/${mine.id}`, { data: { text: "Shared note, edited", color: "green" } });
+    await expect(note(theirs, "Shared note, edited")).toBeVisible({ timeout: 1000 });
+
+    // a move by someone else glides: the note is seen part of the way, and ends in place
+    const card = note(theirs, "Shared note, edited");
+    const start = (await card.boundingBox())!;
+    await expect(card).toHaveCSS("transition-property", /left/);
+    const durations = await card.evaluate((el) => getComputedStyle(el).transitionDuration);
+    expect(durations).not.toBe("0s");
+    await page.evaluate(() => 0);
+    const samples = theirs.evaluate(
+      (selector) =>
+        new Promise<number[]>((resolve) => {
+          const el = Array.from(document.querySelectorAll("article")).find((a) => a.textContent?.includes(selector))!;
+          const seen: number[] = [];
+          const tick = () => {
+            seen.push(el.getBoundingClientRect().x);
+            if (seen.length < 40) requestAnimationFrame(tick);
+            else resolve(seen);
+          };
+          tick();
+        }),
+      "Shared note, edited",
+    );
+    await seed.api.patch(`/api/notes/${mine.id}`, { data: { x: 700 } });
+    const xs = await samples;
+    const end = start.x + (700 - 200);
+    expect(xs.some((x) => x > start.x + 5 && x < end - 5)).toBe(true);
+    await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(Math.round(end));
+
+    // a delete too
+    await seed.api.delete(`/api/notes/${made.id}`);
+    await expect(note(page, "Made elsewhere")).toHaveCount(0, { timeout: 1000 });
+    await evidence(theirs, "canvas-live");
+    await other.close();
+  });
+
+  test("with reduced motion nothing animates and a remote move jumps", async ({ browser }) => {
+    // TEST-TT-011-32 verifies REQ-TT-011-29.
+    const mine = await addNote(seed, "Still note", 200, 150);
+    const context = await browser.newContext({ storageState: ".auth/admin.json", reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await openCanvas(page);
+    const card = note(page, "Still note");
+    await expect(card).toBeVisible();
+    for (const el of [card, page.getByTestId("canvas-layer")]) {
+      const css = await el.evaluate((e) => {
+        const s = getComputedStyle(e);
+        return [s.transitionDuration, s.animationDuration];
+      });
+      expect(css).toEqual(["0s", "0s"]);
+    }
+    const start = (await card.boundingBox())!;
+    await seed.api.patch(`/api/notes/${mine.id}`, { data: { x: 800 } });
+    await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(Math.round(start.x + 600));
+    const jumped = await card.evaluate(
+      (el) =>
+        new Promise<boolean>((resolve) => {
+          const x = el.getBoundingClientRect().x;
+          requestAnimationFrame(() => resolve(el.getBoundingClientRect().x === x));
+        }),
+    );
+    expect(jumped).toBe(true);
+    await context.close();
+  });
+
+  test("markup in a note is shown as text and only http links are links", async ({ page }) => {
+    // TEST-TT-011-33 verifies REQ-TT-011-30.
+    const dialogs: string[] = [];
+    page.on("dialog", (d) => {
+      dialogs.push(d.message());
+      d.dismiss();
+    });
+    await addNote(seed, '<script>window.__hacked = 1</script> <img src=x onerror="window.__hacked = 2">\n[bad](javascript:window.__hacked=3) [good](https://example.com/x)');
+    await openCanvas(page);
+    const card = note(page, "window.__hacked = 1");
+    await expect(card).toBeVisible();
+    await expect(card.locator("script, img")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __hacked?: number }).__hacked)).toBeUndefined();
+    await expect(card.getByRole("link")).toHaveCount(1);
+    await expect(card.getByRole("link", { name: "good" })).toHaveAttribute("href", "https://example.com/x");
+    expect(dialogs).toEqual([]);
+  });
+});

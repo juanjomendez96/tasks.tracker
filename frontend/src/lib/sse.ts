@@ -6,7 +6,9 @@ const AFFECTS: Record<string, string[]> = {
   task: ["board", "idea", "sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap"],
   link: ["board", "links", "activity", "roadmap"],
   milestone: ["milestones", "board", "activity", "roadmap"],
-  comment: ["comments", "activity"],
+  comment: ["comments", "note-comments", "canvas", "activity"],
+  note: ["canvas", "activity"],
+  note_group: ["canvas", "activity"],
   column: ["board", "roadmap"],
   board: ["board", "boards", "idea", "activity", "roadmap"],
   field: ["board"],
@@ -27,6 +29,8 @@ const EVENTS = [
   "project.created", "project.updated", "project.deleted",
   "idea.created", "idea.updated", "idea.deleted",
   "milestone.created", "milestone.updated", "milestone.deleted",
+  "note.created", "note.updated", "note.deleted",
+  "note_group.created", "note_group.updated", "note_group.deleted",
   "member.updated", "session.updated",
 ];
 
@@ -40,6 +44,12 @@ export function useLiveUpdates() {
         qc.invalidateQueries({ queryKey: [key] });
     };
     EVENTS.forEach((name) => source.addEventListener(name, refresh));
+    // After a dropped connection events may have been missed: load the canvas once again.
+    let opened = false;
+    source.onopen = () => {
+      if (opened) qc.invalidateQueries({ queryKey: ["canvas"] });
+      opened = true;
+    };
     return () => source.close();
   }, [qc]);
 }

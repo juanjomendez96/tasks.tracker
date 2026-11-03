@@ -872,6 +872,7 @@ class NoteOut(ORM):
     became_idea_id: int | None
     became_task_id: int | None
     became_task_key: str | None
+    became_task_board: str | None  # slug of the board the task is on
     created_at: datetime
     updated_at: datetime
 

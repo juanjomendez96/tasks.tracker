@@ -10,7 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import Comment, Idea, Note, NoteGroup, Project, Source, Task
+from app.models import Board, Column, Comment, Idea, Note, NoteGroup, Project, Source, Task
 from app.services import boards, events, ideas, permissions, projects, tasks
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -59,8 +59,19 @@ async def annotate(db: AsyncSession, found: list[Note]) -> None:
             .group_by(Comment.note_id)
         )
         counts = dict(rows.all())
+    task_ids = [n.became_task_id for n in found if n.became_task_id]
+    board_of = {}
+    if task_ids:
+        rows = await db.execute(
+            select(Task.id, Board.slug)
+            .join(Column, Column.id == Task.column_id)
+            .join(Board, Board.id == Column.board_id)
+            .where(Task.id.in_(task_ids))
+        )
+        board_of = dict(rows.all())
     for n in found:
         n.comment_count = counts.get(n.id, 0)
+        n.became_task_board = board_of.get(n.became_task_id)
 
 
 async def list_canvas(
