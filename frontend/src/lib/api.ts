@@ -195,6 +195,7 @@ export const api = {
     data: { label?: string; options?: FieldOption[]; show_on_card?: boolean },
   ) => request<FieldDef>(`/fields/${id}`, send("PATCH", data)),
   deleteField: (id: number) => request<void>(`/fields/${id}`, send("DELETE")),
+  tags: (projectId: number) => request<TagInfo[]>(`/projects/${projectId}/tags`),
   setTagColor: (projectId: number, name: string, color: string) =>
     request<TagInfo>(`/projects/${projectId}/tags/${encodeURIComponent(name)}`, send("PUT", { color })),
   clearTagColor: (projectId: number, name: string) =>

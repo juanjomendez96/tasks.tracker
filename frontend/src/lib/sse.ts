@@ -3,14 +3,14 @@ import { useEffect } from "react";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
-  task: ["board", "idea", "sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap"],
+  task: ["board", "idea", "sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags"],
   link: ["board", "links", "activity", "roadmap"],
   milestone: ["milestones", "board", "activity", "roadmap"],
   comment: ["comments", "activity"],
   column: ["board", "roadmap"],
   board: ["board", "boards", "idea", "activity", "roadmap"],
   field: ["board"],
-  tag: ["board"],
+  tag: ["board", "tags"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
   member: ["members", "projects", "boards", "board", "ideas", "idea", "activity"],
