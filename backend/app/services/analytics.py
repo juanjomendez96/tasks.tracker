@@ -24,6 +24,7 @@ DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
+    "reviewed",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -761,6 +762,29 @@ def column_times(ctx: Ctx) -> list[schemas.ColumnTime]:
     return out
 
 
+def review_column(ctx: Ctx, review: int | None) -> ColumnRow | None:
+    """The picked column, else the first column named "Review" of the board in view (or of the
+    first board that has one), else none (REQ-TT-018-04)."""
+    if review is not None:
+        if review not in ctx.columns:
+            raise Invalid("review must be the id of a column of this project")
+        return ctx.columns[review]
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    return next((c for c in shown if c.name.strip().lower() == "review"), None)
+
+
+def reviewed(ctx: Ctx, col: ColumnRow | None) -> schemas.DurationOut | None:
+    if col is None:
+        return None
+    seconds = [s for _, s in column_seconds(ctx).get(col.id, [])]
+    return schemas.DurationOut(
+        median_days=_days(percentile(seconds, 0.5)),
+        p85_days=_days(percentile(seconds, 0.85)),
+        count=len(seconds),
+    )
+
+
 async def flow(
     db: AsyncSession,
     principal: Principal,
@@ -770,9 +794,11 @@ async def flow(
     board: int | str | None = None,
     tag: str | None = None,
     tz: str = "UTC",
+    review: int | None = None,
 ) -> schemas.FlowOut:
     """The Flow tab: where the work spends its time (project admins only, like every KPI)."""
     ctx = await _context(db, principal, project_ref, _filters(period, board, tag, tz))
+    col = review_column(ctx, review)
     return schemas.FlowOut(
         project_id=ctx.project_id,
         period=ctx.filters.period,
@@ -782,6 +808,9 @@ async def flow(
         window_start=ctx.start,
         window_end=ctx.now,
         columns=column_times(ctx),
+        review_column_id=col.id if col else None,
+        review_column_name=col.name if col else None,
+        reviewed=reviewed(ctx, col),
     )
 
 
@@ -886,6 +915,7 @@ async def _drill_items(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
 ) -> list[Item]:
     def plain(tasks):  # a task listed for its own sake: it enters at its creation
         return [Item(t, t.created_at) for t in tasks]
@@ -940,6 +970,9 @@ async def _drill_items(
         return time_in_column_items(ctx, column)
     if kpi == "waiting_now":
         return waiting_now_items(ctx, column)
+    if kpi == "reviewed":
+        col = review_column(ctx, review)
+        return time_in_column_items(ctx, col.id) if col else []
     if kpi == "milestone":
         if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
             raise Invalid("milestone must be the id of a milestone of this project")
@@ -964,6 +997,7 @@ async def tasks_for(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
 ) -> list[schemas.DrillRow]:
     """The tasks behind one number (or one weekly point of it)."""
     filters = _filters(period, board, tag, tz)
@@ -974,7 +1008,9 @@ async def tasks_for(
     if actor not in (None, "claude", "user"):
         raise Invalid(f"actor must be claude or user, not {actor!r}")
     ctx = await _context(db, principal, project_ref, filters)
-    items = await _drill_items(db, ctx, kpi, monday, column, actor, group, days, bucket, milestone)
+    items = await _drill_items(
+        db, ctx, kpi, monday, column, actor, group, days, bucket, milestone, review
+    )
     return [
         schemas.DrillRow(
             task_id=i.task.id,

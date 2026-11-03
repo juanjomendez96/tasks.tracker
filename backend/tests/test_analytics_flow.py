@@ -114,3 +114,40 @@ async def test_time_in_column_drill(client, project, seed):
     assert len(rows) == count == 2
     assert sorted((r["title"], r["days"]) for r in rows) == [("task 1", 2.0), ("task 2", 10.0)]
     assert all(r["column_name"] == "Review" for r in rows)
+
+
+async def test_review_column_default_and_choice(client, project, seed):
+    """TEST-TT-018-04 verifies REQ-TT-018-04: "Review" by name (trimmed, any case), a picked column,
+    no number without one, and 422 for a column of another project."""
+    review, todo = seed.columns["Review"], seed.columns["Todo"]
+    data = await flow(client, project)
+    assert (data["review_column_id"], data["review_column_name"]) == (review.id, "Review")
+
+    r = await client.patch(f"/api/columns/{review.id}", json={"name": "  rEvIeW "})
+    assert r.status_code == 200, r.text
+    assert (await flow(client, project))["review_column_id"] == review.id
+
+    assert (await flow(client, project, review=todo.id))["review_column_id"] == todo.id
+
+    r = await client.patch(f"/api/columns/{review.id}", json={"name": "QA"})
+    assert r.status_code == 200, r.text
+    data = await flow(client, project)
+    assert (data["review_column_id"], data["reviewed"]) == (None, None)
+
+    bad = await client.get(FLOW.format(id=project["id"]) + f"?review={GONE}")
+    assert bad.status_code == 422
+    bad = await client.get(DRILL.format(id=project["id"]) + f"?kpi=reviewed&review={GONE}")
+    assert bad.status_code == 422
+
+
+async def test_reviewed(client, project, seed):
+    """TEST-TT-018-05 verifies REQ-TT-018-05: the sample tasks that spent time in review."""
+    await two_finished(seed)
+    skipped = await seed.task("2026-10-06T09:00:00")
+    await seed.done(skipped, "2026-10-07T09:00:00")  # never in review
+    await seed.save()
+    reviewed = (await flow(client, project))["reviewed"]
+    assert reviewed == {"median_days": 6.0, "p85_days": 8.8, "count": 2}
+    rows = await drill(client, project, "reviewed")
+    assert len(rows) == reviewed["count"]
+    assert sorted(r["days"] for r in rows) == [2.0, 10.0]

@@ -32,11 +32,13 @@ async def analytics_flow(
     board: str | None = None,
     tag: str | None = None,
     tz: str = "UTC",
+    review: int | None = None,
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
-    """The Flow tab: time in each column, waiting now; project admins only."""
-    return await svc.flow(db, who, ref, period=period, board=board, tag=tag, tz=tz)
+    """The Flow tab; project admins only. review: the id of the review column (else the column
+    named Review)."""
+    return await svc.flow(db, who, ref, period=period, board=board, tag=tag, tz=tz, review=review)
 
 
 @router.get("/projects/{ref}/analytics/tasks", response_model=list[schemas.DrillRow])
@@ -50,6 +52,7 @@ async def analytics_tasks(
     days: int | None = None,
     bucket: str | None = None,
     milestone: int | None = None,
+    review: int | None = None,
     period: int = 30,
     board: str | None = None,
     tag: str | None = None,
@@ -64,4 +67,5 @@ async def analytics_tasks(
     return await svc.tasks_for(
         db, who, ref, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
         column=column, actor=actor, group=group, days=days, bucket=bucket, milestone=milestone,
+        review=review,
     )  # fmt: skip

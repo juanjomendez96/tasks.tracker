@@ -852,6 +852,9 @@ class FlowOut(BaseModel):
     window_start: datetime
     window_end: datetime
     columns: list[ColumnTime]
+    review_column_id: int | None  # picked on the page, else the column named Review
+    review_column_name: str | None
+    reviewed: DurationOut | None  # None when there is no review column
 
 
 # --- Roadmap -----------------------------------------------------------------
