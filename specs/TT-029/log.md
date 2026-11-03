@@ -12,3 +12,6 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T22:00Z | 1 | maintainer | G1 approved (D1-D3 as decided, D4 as proposed) | scope.md |
 | 2026-11-03T22:00Z | 2+3 | maintainer | G2+G3 approved (Class A, one approval) | requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-03T22:10Z | 4 | claude (claude-opus-5-5) | Task 1 built test-first (backend test seen failing, then 18/18 roadmap tests pass, ruff clean); remaining tasks handed to a background agent in its own worktree at the maintainer's request | backend/, specs/TT-029/tasks.md |
+| 2026-11-03T23:30Z | 4-5 | claude (claude-opus-5-5, background agent) | Tasks 2 to 6 built test-first: 4 Playwright tests seen failing, then passing; full e2e 127/127 twice; backend 371 passed; ruff and tsc clean; README and CLAUDE.md updated | frontend/, e2e/tests/roadmap-status.spec.ts, e2e/tests/sidebar.spec.ts, README.md, CLAUDE.md |
+| 2026-11-03T23:30Z | 5 | claude (claude-opus-5-5, background agent) | verification.md filled (self-review); trace matrix written | specs/TT-029/verification.md |
+| 2026-11-03T23:30Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
