@@ -50,6 +50,15 @@ class ProjectSettings(BaseModel):
     priority_colors: dict[Priority, Color] = {}
 
 
+class ProjectAccessOut(BaseModel):
+    """A project as the Users page manages its access (TT-026): application admins only."""
+
+    id: int
+    name: str
+    slug: str
+    admins: int  # project admins; 0 means nobody but application admins manage it
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     slug: str | None = None
@@ -57,7 +66,7 @@ class ProjectCreate(BaseModel):
     description: str = ""
     color: Color = "#ff6b57"
     icon: str = "folder"
-    # Required when an application admin creates a project; becomes its first project admin.
+    # Optional (TT-026): becomes its first project admin; without one the project has no members.
     first_admin_username: str | None = None
 
     _key = field_validator("key", mode="before")(_upper)
@@ -551,7 +560,7 @@ class UserOut(BaseModel):
     mfa_enrolled: bool
     created_at: datetime
     removed: bool  # disabled and a member of no project (TT-012: disable, then remove)
-    projects: list[UserProject]  # only projects the caller can see
+    projects: list[UserProject]  # every project the person is in (TT-026)
 
 
 # --- Members ------------------------------------------------------------------------------

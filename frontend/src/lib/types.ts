@@ -7,6 +7,14 @@ export interface ProjectSettings {
   priority_colors: Partial<Record<Priority, string>>;
 }
 
+/** A project as the Users page manages its access (TT-026): every project, for application admins. */
+export interface ProjectAccess {
+  id: number;
+  name: string;
+  slug: string;
+  admins: number; // project admins; 0: only application admins manage it
+}
+
 export interface Project {
   id: number;
   slug: string;
