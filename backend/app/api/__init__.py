@@ -13,6 +13,7 @@ from app.api import (
     links,
     milestones,
     projects,
+    reports,
     roadmap,
     sessions,
     tasks,
@@ -40,6 +41,7 @@ for module in (
     tokens,
     activity,
     analytics,
+    reports,
     roadmap,
     canvas,
 ):

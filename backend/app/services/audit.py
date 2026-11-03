@@ -9,7 +9,15 @@ from app.models import ActivityLog
 from app.services.principal import Principal
 
 # Entity types that make up the security trail (what GET /api/security-events returns).
-SECURITY_ENTITIES = ("auth", "user", "api_token", "membership", "board_membership", "analytics")
+SECURITY_ENTITIES = (
+    "auth",
+    "user",
+    "api_token",
+    "membership",
+    "board_membership",
+    "analytics",
+    "report",
+)
 
 
 def security_event(

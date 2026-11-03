@@ -826,6 +826,75 @@ class DrillRow(BaseModel):
     days: int | None = None  # days late, days overdue, or actual minus planned days
 
 
+# --- Scheduled reports (TT-023) ---------------------------------------------------
+class ReportFilters(BaseModel):
+    period: int = 30
+    board: str | None = None
+    tag: str | None = None
+
+
+class ReportScheduleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    frequency: Literal["weekly", "monthly"]
+    weekday: int | None = Field(default=None, ge=1, le=7)  # weekly: 1 Monday .. 7 Sunday
+    day_of_month: int | None = Field(default=None, ge=1, le=28)  # monthly
+    hour: int = Field(ge=0, le=23)
+    timezone: str = Field(min_length=1, max_length=64)
+    tab: str
+    filters: ReportFilters = ReportFilters()
+    retention: int = Field(default=12, ge=1, le=52)
+    active: bool = True
+
+
+class ReportScheduleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    frequency: Literal["weekly", "monthly"] | None = None
+    weekday: int | None = Field(default=None, ge=1, le=7)
+    day_of_month: int | None = Field(default=None, ge=1, le=28)
+    hour: int | None = Field(default=None, ge=0, le=23)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    tab: str | None = None
+    filters: ReportFilters | None = None
+    retention: int | None = Field(default=None, ge=1, le=52)
+    active: bool | None = None
+
+
+class ReportScheduleOut(BaseModel):
+    id: int
+    project_id: int
+    name: str
+    frequency: str
+    weekday: int | None
+    day_of_month: int | None
+    hour: int
+    timezone: str
+    tab: str
+    filters: ReportFilters
+    retention: int
+    webhook: str | None  # masked: scheme and host only
+    active: bool
+    paused_reason: str | None
+    next_due_at: datetime
+    owner: str  # username of the person the runs act as
+
+
+class ReportRunOut(BaseModel):
+    id: int
+    schedule_id: int
+    schedule_name: str
+    tab: str
+    due_at: datetime
+    made_at: datetime
+    status: str  # ok, late or failed
+    reason: str | None
+    files: list[str]
+    webhook_status: str | None
+
+
+class ReportRunDetail(ReportRunOut):
+    snapshot: dict[str, Any] | None  # tab, filters, computed_at and the KPI numbers
+
+
 # --- Roadmap -----------------------------------------------------------------
 class RoadmapLaneBoard(BaseModel):
     slug: str
