@@ -823,7 +823,35 @@ class DrillRow(BaseModel):
     board_slug: str
     column_name: str  # "deleted column" when the move went to a column that no longer exists
     at: datetime
-    days: int | None = None  # days late, days overdue, or actual minus planned days
+    days: float | None = None  # days late, overdue, actual minus planned, or in a column (TT-018)
+    from_column: str | None = None  # sent back: the column it left (TT-018)
+    to_column: str | None = None  # sent back: the column it went to
+
+
+# --- Flow (TT-018) -------------------------------------------------------------
+class ColumnTime(BaseModel):
+    """Days the tasks done in the period spent in one column, and who waits there now."""
+
+    column_id: int
+    name: str  # "deleted column" for a column that no longer exists
+    board_id: int | None
+    board_name: str | None
+    is_done: bool
+    median_days: float | None
+    p85_days: float | None
+    count: int  # tasks of the sample that spent time here
+    waiting: int  # open tasks in this column now
+
+
+class FlowOut(BaseModel):
+    project_id: int
+    period: int
+    board: str | None
+    tag: str | None
+    tz: str
+    window_start: datetime
+    window_end: datetime
+    columns: list[ColumnTime]
 
 
 # --- Roadmap -----------------------------------------------------------------

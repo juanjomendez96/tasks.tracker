@@ -23,7 +23,7 @@ LIST_LIMIT = 10
 DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
-    "due_soon", "overdue_age", "no_due", "milestone",
+    "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -85,7 +85,8 @@ class Item:
     column_id: int | None = None
     actor: str | None = None
     started_at: datetime | None = None  # cycle time: when the work left the first column
-    days: int | None = None  # days late / overdue, or actual minus planned (TT-017)
+    days: float | None = None  # days late / overdue, actual minus planned, days in a column
+    from_column: int | None = None  # sent back: the column it left (TT-018)
 
 
 @dataclass
@@ -671,6 +672,119 @@ async def milestone_progress(db: AsyncSession, ctx: Ctx) -> list[schemas.Milesto
     return out
 
 
+# --- Flow (TT-018): every number below comes from one replay of each task's moves ----------
+@dataclass
+class Visit:
+    """A stay of a task in one column: from the move (or creation) that put it there to the next
+    move out, or `None` while it is still there."""
+
+    task: TaskRow
+    column_id: int | None
+    entered: datetime
+    left: datetime | None
+
+
+def visits(ctx: Ctx, task: TaskRow) -> list[Visit]:
+    moves = ctx.moves.get(task.id, [])
+    column, entered, out = (moves[0].src if moves else task.column_id), task.created_at, []
+    for m in moves:
+        out.append(Visit(task, column, entered, m.at))
+        column, entered = m.dst, m.at
+    out.append(Visit(task, column, entered, None))
+    return out
+
+
+def _flow_sample(ctx: Ctx) -> dict[int, tuple[TaskRow, datetime]]:
+    """Tasks first done in the period, with that first done entry (the lead-time sample)."""
+    return {i.task.id: (i.task, i.at) for i in lead_items(ctx)}
+
+
+def column_seconds(ctx: Ctx) -> dict[int | None, list[tuple[TaskRow, float]]]:
+    """Per column, each sample task's total seconds there before its first done entry (B1)."""
+    out: dict[int | None, dict[int, tuple[TaskRow, float]]] = {}
+    for task, done_at in _flow_sample(ctx).values():
+        for v in visits(ctx, task):
+            if v.entered >= done_at:
+                break
+            seconds = (min(v.left or ctx.now, done_at) - v.entered).total_seconds()
+            per_task = out.setdefault(v.column_id, {})
+            previous = per_task.get(task.id, (task, 0.0))[1]
+            per_task[task.id] = (task, previous + seconds)
+    return {c: list(per_task.values()) for c, per_task in out.items()}
+
+
+def time_in_column_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    rows = column_seconds(ctx).get(column_id, [])
+    return [Item(t, t.created_at, column_id, days=_days(s)) for t, s in rows]
+
+
+def waiting_now_items(ctx: Ctx, column_id: int | None) -> list[Item]:
+    """Open tasks in the column now, with the days of their current visit (REQ-TT-018-02)."""
+    out = []
+    for task in open_tasks(ctx):
+        current = visits(ctx, task)[-1]
+        if column_id is None or current.column_id == column_id:
+            days = _days((ctx.now - current.entered).total_seconds())
+            out.append(Item(task, current.entered, current.column_id, days=days))
+    return sorted(out, key=lambda i: i.at)
+
+
+def _flow_columns(ctx: Ctx, extra_ids: set[int | None]) -> list[tuple[int, ColumnRow | None]]:
+    """Columns of the boards in view in board order, then deleted columns seen in the history."""
+    shown = [c for c in ctx.columns.values() if ctx.board_id in (None, c.board_id)]
+    shown.sort(key=lambda c: (c.board_position, c.board_id, c.position))
+    gone = sorted(i for i in extra_ids if i is not None and i not in ctx.columns)
+    return [(c.id, c) for c in shown] + [(i, None) for i in gone]
+
+
+def column_times(ctx: Ctx) -> list[schemas.ColumnTime]:
+    seconds = column_seconds(ctx)
+    waiting: dict[int, int] = {}
+    for item in waiting_now_items(ctx, None):
+        waiting[item.column_id] = waiting.get(item.column_id, 0) + 1
+    out = []
+    for column_id, col in _flow_columns(ctx, set(seconds)):
+        values = [s for _, s in seconds.get(column_id, [])]
+        out.append(
+            schemas.ColumnTime(
+                column_id=column_id,
+                name=col.name if col else DELETED_COLUMN,
+                board_id=col.board_id if col else None,
+                board_name=col.board_name if col else None,
+                is_done=bool(col and col.is_done),
+                median_days=_days(percentile(values, 0.5)),
+                p85_days=_days(percentile(values, 0.85)),
+                count=len(values),
+                waiting=waiting.get(column_id, 0),
+            )
+        )
+    return out
+
+
+async def flow(
+    db: AsyncSession,
+    principal: Principal,
+    project_ref: int | str,
+    *,
+    period: int = 30,
+    board: int | str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> schemas.FlowOut:
+    """The Flow tab: where the work spends its time (project admins only, like every KPI)."""
+    ctx = await _context(db, principal, project_ref, _filters(period, board, tag, tz))
+    return schemas.FlowOut(
+        project_id=ctx.project_id,
+        period=ctx.filters.period,
+        board=str(ctx.filters.board) if ctx.filters.board is not None else None,
+        tag=ctx.filters.tag,
+        tz=ctx.filters.tz,
+        window_start=ctx.start,
+        window_end=ctx.now,
+        columns=column_times(ctx),
+    )
+
+
 def _per_week(ctx: Ctx, items: list[Item]) -> dict[date, int]:
     counts = dict.fromkeys(ctx.weeks, 0)
     for item in items:
@@ -822,6 +936,10 @@ async def _drill_items(
         return overdue_age_items(ctx, bucket or "")
     if kpi == "no_due":
         return no_due_items(ctx)
+    if kpi == "time_in_column":
+        return time_in_column_items(ctx, column)
+    if kpi == "waiting_now":
+        return waiting_now_items(ctx, column)
     if kpi == "milestone":
         if milestone is None or milestone not in {m.id for m in await _milestones(db, ctx)}:
             raise Invalid("milestone must be the id of a milestone of this project")

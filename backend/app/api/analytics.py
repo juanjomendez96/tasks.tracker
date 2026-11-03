@@ -25,6 +25,20 @@ async def analytics(
     return await svc.kpis(db, who, ref, period=period, board=board, tag=tag, tz=tz)
 
 
+@router.get("/projects/{ref}/analytics/flow", response_model=schemas.FlowOut)
+async def analytics_flow(
+    ref: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """The Flow tab: time in each column, waiting now; project admins only."""
+    return await svc.flow(db, who, ref, period=period, board=board, tag=tag, tz=tz)
+
+
 @router.get("/projects/{ref}/analytics/tasks", response_model=list[schemas.DrillRow])
 async def analytics_tasks(
     ref: str,
