@@ -70,6 +70,19 @@ def test_simulation_is_repeatable_with_a_seed():
     assert a.p85 == TODAY + timedelta(days=finishes[-(-85 * a.runs // 100) - 1])
 
 
+def test_each_history_day_is_equally_likely():
+    """TEST-TT-021-03 verifies REQ-TT-021-03: a day is drawn uniformly with replacement, on the
+    fast byte path and on the fallback for values a byte cannot hold."""
+    from collections import Counter
+
+    for history in (list(range(42)), [300] + list(range(41))):
+        draw = forecast._drawer(history, random.Random(7))
+        counts = Counter(draw(42_000))
+        assert sum(counts.values()) == 42_000
+        assert set(counts) == set(history)
+        assert all(800 < c < 1200 for c in counts.values()), counts  # about 1,000 each
+
+
 def test_horizon_of_two_years():
     """TEST-TT-021-05 verifies REQ-TT-021-05: runs stop at day 730; later percentiles are null."""
     out = forecast.simulate([1] + [0] * 41, 100, TODAY, random.Random(2))

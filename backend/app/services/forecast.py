@@ -12,7 +12,7 @@ import re
 from bisect import bisect_left
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-from itertools import accumulate
+from itertools import accumulate, islice
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,6 +58,31 @@ def _rank(n: int, percent: int) -> int:
     return max(-(-percent * n // 100) - 1, 0)
 
 
+def _drawer(history: list[int], rng: random.Random):
+    """`draw(k)`: k history days picked uniformly at random with replacement.
+
+    Done in C where it can be: random bytes are mapped to history values with `bytes.translate`,
+    and bytes above the largest multiple of len(history) are dropped, so every day stays equally
+    likely. Falls back to `rng.choices` for histories a byte cannot hold (over 255 days or values)."""
+    n = len(history)
+    if n > 255 or max(history) > 254:
+        return lambda k: rng.choices(history, k=k)
+    valid = 256 - 256 % n
+    table = bytes(history[b % n] if b < valid else 255 for b in range(256))
+
+    def draw(k: int) -> bytes:
+        out = b""
+        while len(out) < k:
+            out += (
+                rng.randbytes((k - len(out)) * 256 // valid + 8)
+                .translate(table)
+                .replace(b"\xff", b"")
+            )
+        return out[:k]
+
+    return draw
+
+
 def simulate(
     history: list[int],
     remaining: int,
@@ -72,15 +97,16 @@ def simulate(
     by_days = min((by - today).days, HORIZON_DAYS) if by else 0
     mean = sum(history) / len(history) if history else 0
     expected = HORIZON_DAYS if mean == 0 else math.ceil(remaining / mean)
-    block = min(HORIZON_DAYS, max(2 * expected, by_days, 8))  # days drawn at once, in C
+    # Days drawn at once: about what a run needs (more blocks follow when it needs more).
+    block = min(HORIZON_DAYS, max(expected + 4 * math.isqrt(expected) + 8, by_days))
+    draw = _drawer(history, rng)
     finish_days: list[int | None] = []
     by_totals: list[int] = []
     for _ in range(runs):
         sums: list[int] = []  # tasks done by the end of day 1, 2, ...
         while True:
-            more = list(accumulate(rng.choices(history, k=min(block, HORIZON_DAYS - len(sums)))))
-            base = sums[-1] if sums else 0
-            sums += [base + x for x in more]
+            days = draw(min(block, HORIZON_DAYS - len(sums)))
+            sums.extend(islice(accumulate(days, initial=sums[-1] if sums else 0), 1, None))
             if (sums[-1] >= remaining and len(sums) >= by_days) or len(sums) >= HORIZON_DAYS:
                 break
         finish_days.append(bisect_left(sums, remaining) + 1 if sums[-1] >= remaining else None)
