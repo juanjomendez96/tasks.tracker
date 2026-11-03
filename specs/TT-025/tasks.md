@@ -1,18 +1,18 @@
 # Tasks: TT-025
 
-_Ordered; one red-green-refactor cycle and one commit each. Status: waiting for G1 and G2+G3._
+_Ordered; one red-green-refactor cycle and one commit each. Status: all tasks done; G4 pending._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Check the hook fields against the Claude Code hooks docs; migration (pg_dump first) and model: owner and new fields | REQ-TT-025-02, REQ-TT-025-06 | TEST-TT-025-02, TEST-TT-025-06 | todo |
-| 2 | Service: idempotent start/resume, end with reason, activity, status with the 12 h rule | REQ-TT-025-02, REQ-TT-025-03, REQ-TT-025-04, REQ-TT-025-05 | TEST-TT-025-02, TEST-TT-025-03, TEST-TT-025-04, TEST-TT-025-05 | todo |
-| 3 | Owner-based access | REQ-TT-025-06 | TEST-TT-025-06 | todo |
-| 4 | Automatic links from task, move, comment and PR changes on the claude channel | REQ-TT-025-07 | TEST-TT-025-07 | todo |
-| 5 | Hook script: start/end/stop, additionalContext, project mapping, timeout, exit 0, log without token, no transcript reads | REQ-TT-025-01, REQ-TT-025-08, REQ-TT-025-09, REQ-TT-025-10, REQ-TT-025-11, REQ-TT-025-12 | TEST-TT-025-01, TEST-TT-025-08, TEST-TT-025-09, TEST-TT-025-10, TEST-TT-025-11, TEST-TT-025-12 | todo |
-| 6 | `.claude/settings.json` hooks, `.tasks-tracker.json`, `make doctor` | REQ-TT-025-13 | TEST-TT-025-13 | todo |
-| 7 | Sessions page: ids, resume command, status, filters | REQ-TT-025-14 | TEST-TT-025-14 | todo |
-| 8 | Sessions on the task dialog | REQ-TT-025-15 | TEST-TT-025-15 | todo |
-| 9 | Docs: README "Connect Claude", CLAUDE.md, docs/data-model.md, docs/mcp-tools.md; ADR-0009 accepted at G3 | all (documentation) | none (trace check) | todo |
+| 1 | Check the hook fields against the Claude Code hooks docs; migration (pg_dump first) and model: owner and new fields | REQ-TT-025-02, REQ-TT-025-06 | TEST-TT-025-02, TEST-TT-025-06 | done |
+| 2 | Service: idempotent start/resume, end with reason, activity, status with the 12 h rule | REQ-TT-025-02, REQ-TT-025-03, REQ-TT-025-04, REQ-TT-025-05 | TEST-TT-025-02, TEST-TT-025-03, TEST-TT-025-04, TEST-TT-025-05 | done |
+| 3 | Owner-based access | REQ-TT-025-06 | TEST-TT-025-06 | done |
+| 4 | Automatic links from task, move, comment and PR changes on the claude channel | REQ-TT-025-07 | TEST-TT-025-07 | done |
+| 5 | Hook script: start/end/stop, additionalContext, project mapping, timeout, exit 0, log without token, no transcript reads | REQ-TT-025-01, REQ-TT-025-08, REQ-TT-025-09, REQ-TT-025-10, REQ-TT-025-11, REQ-TT-025-12 | TEST-TT-025-01, TEST-TT-025-08, TEST-TT-025-09, TEST-TT-025-10, TEST-TT-025-11, TEST-TT-025-12 | done |
+| 6 | `.claude/settings.json` hooks, `.tasks-tracker.json`, `make doctor` | REQ-TT-025-13 | TEST-TT-025-13 | done |
+| 7 | Sessions page: ids, resume command, status, filters | REQ-TT-025-14 | TEST-TT-025-14 | done |
+| 8 | Sessions on the task dialog | REQ-TT-025-15 | TEST-TT-025-15 | done |
+| 9 | Docs: README "Connect Claude", CLAUDE.md, docs/data-model.md, docs/mcp-tools.md; ADR-0009 accepted at G3 | all (documentation) | none (trace check) | done |
 
 ## Test plan
 | Test | Kind | Verifies |
