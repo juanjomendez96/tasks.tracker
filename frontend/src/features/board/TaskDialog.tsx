@@ -8,11 +8,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
-import { useInvalidating, useMilestones, useTaskActivity, useTaskParent } from "@/lib/queries";
+import { useInvalidating, useMilestones, useTaskActivity, useTaskParent, useTaskSessions } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "./Inline";
+import { STATUS_LABEL, STATUS_TONE } from "../sessions/Sessions";
 import { TaskComments } from "./TaskComments";
 import { TaskSubtasks } from "./TaskSubtasks";
 import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
@@ -67,6 +68,33 @@ function HistoryList({ entries }: { entries: Activity[] }) {
 }
 
 /** The latest two changes; the rest opens in its own dialog. */
+const RELATION_LABEL = { created: "created", worked_on: "worked on", completed: "completed" } as const;
+
+/** The Claude sessions that touched this task (TT-025); nothing when there are none. */
+function TaskSessions({ task }: { task: Task }) {
+  const { data: sessions = [] } = useTaskSessions(task.id);
+  if (sessions.length === 0) return null;
+  return (
+    <SideSection title="Claude sessions">
+      <section aria-label="Claude sessions">
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {sessions.map((s) => (
+            <li key={`${s.id}-${s.relation}`} className="flex flex-wrap items-baseline gap-x-2">
+              <Link to={`/sessions?session=${s.external_session_id}`} className="flex items-center gap-1 underline">
+                <Sparkles size={12} className="text-claude" />
+                {s.title || `Session ${s.external_session_id.slice(0, 8)}`}
+              </Link>
+              <span className="text-xs text-ink-soft">{RELATION_LABEL[s.relation]}</span>
+              <span className={cn("text-xs", STATUS_TONE[s.status])}>{STATUS_LABEL[s.status]}</span>
+              <span className="text-xs text-ink-soft">{formatMoment(s.started_at)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </SideSection>
+  );
+}
+
 function History({ task }: { task: Task }) {
   const { data: entries = [] } = useTaskActivity(task.id);
   const [all, setAll] = useState(false);
@@ -450,6 +478,8 @@ function TaskDetails({
           )}
         </dl>
       </SideSection>
+
+      <TaskSessions task={task} />
 
       <SideSection title="History">
         <History task={task} />

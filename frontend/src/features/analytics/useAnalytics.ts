@@ -21,6 +21,23 @@ export const useFlow = (project: string, filters: KpiFilters, review: number | u
     placeholderData: keepPreviousData,
   });
 
+/** The forecast card (TT-021): the target and the "how many by" date come from the URL. */
+export const useForecast = (project: string, f: { board?: string; tag?: string }, target?: string, by?: string) =>
+  useQuery({
+    queryKey: ["analytics-forecast", project, f.board, f.tag, target, by],
+    queryFn: () => api.forecast(project, f, browserTimeZone(), target, by),
+    enabled: project !== "",
+    placeholderData: keepPreviousData,
+  });
+
+/** The 85 % date of every milestone; the filters do not apply to milestones. */
+export const useMilestoneForecasts = (project: string) =>
+  useQuery({
+    queryKey: ["analytics-forecast-milestones", project],
+    queryFn: () => api.milestoneForecasts(project, browserTimeZone()),
+    enabled: project !== "",
+  });
+
 /** The People tab's rows (TT-024): everyone for project admins, otherwise only the caller. */
 export const usePeople = (project: string, filters: KpiFilters, review: number | undefined, enabled: boolean) =>
   useQuery({
@@ -35,4 +52,12 @@ export const useDrill = (project: string, filters: KpiFilters, query: DrillQuery
     queryKey: ["analytics-tasks", project, filters, query],
     queryFn: () => api.kpiTasks(project, filters, browserTimeZone(), query as DrillQuery),
     enabled: query !== null,
+  });
+
+/** The Blockers tab's numbers (TT-019): asked for only when the tab is open. */
+export const useBlockers = (project: string, filters: KpiFilters) =>
+  useQuery({
+    queryKey: ["analytics", project, "blockers", filters],
+    queryFn: () => api.blockers(project, filters, browserTimeZone()),
+    placeholderData: keepPreviousData,
   });

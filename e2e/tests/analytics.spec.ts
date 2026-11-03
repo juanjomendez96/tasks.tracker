@@ -224,6 +224,11 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const datesTook = Date.now() - datesStarted;
     console.log(`analytics dates tab after ${datesTook} ms`);
     expect(datesTook).toBeLessThan(1000);
+    // TEST-TT-021-10 verifies REQ-TT-021-10 in the browser: the Forecast card answers within a second too.
+    await page.waitForFunction(() => /open tasks? left/.test(document.querySelector("#forecast-title")?.closest("section")?.textContent ?? ""));
+    const forecastTook = Date.now() - datesStarted;
+    console.log(`analytics forecast card after ${forecastTook} ms`);
+    expect(forecastTook).toBeLessThan(1000);
 
     // TEST-TT-018-11 verifies REQ-TT-018-11: the flow numbers within a second, server and page.
     const flowApi = Date.now();
@@ -241,6 +246,25 @@ test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows"
     const flowTook = Date.now() - flowStarted;
     console.log(`analytics flow tab after ${flowTook} ms`);
     expect(flowTook).toBeLessThan(1000);
+    // TEST-TT-019-08 verifies REQ-TT-019-08: the Blockers tab within a second, with links to replay.
+    await run(Array.from({ length: 100 }, (_, n) => n), async (n) => {
+      await big.api.post(`/api/tasks/${ids[n]}/links`, { data: { other_id: ids[n + 100], kind: "blocks" } });
+    });
+    const blockersApi = Date.now();
+    expect((await big.api.get(`/api/projects/${big.project.id}/analytics/blockers`)).ok()).toBe(true);
+    const blockersApiTook = Date.now() - blockersApi;
+    console.log(`analytics blockers API after ${blockersApiTook} ms`);
+    expect(blockersApiTook).toBeLessThan(1000);
+    const blockersStarted = Date.now();
+    await page.getByRole("tab", { name: "Blockers" }).click();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("button > strong")].some(
+        (s) => s.previousElementSibling?.textContent === "Blocking now" && /^\d+$/.test(s.textContent ?? ""),
+      ),
+    );
+    const blockersTook = Date.now() - blockersStarted;
+    console.log(`analytics blockers tab after ${blockersTook} ms`);
+    expect(blockersTook).toBeLessThan(1000);
 
     // TEST-TT-024-10 verifies REQ-TT-024-10: the People tab within a second, server and page.
     const peopleApi = Date.now();

@@ -143,7 +143,8 @@ async def get_board(project: str, board: str | None = None) -> dict:
 async def create_project(name: str, description: str = "", first_admin: str | None = None) -> dict:
     """Create a project with one board ("Board") and the default columns (application admins only).
 
-    `first_admin` is the username of its first project admin; it defaults to you.
+    `first_admin` is the username of its first project admin; without it the project has no
+    members, and an application admin adds them from the Users page.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -153,7 +154,7 @@ async def create_project(name: str, description: str = "", first_admin: str | No
             schemas.ProjectCreate(
                 name=name,
                 description=description,
-                first_admin_username=first_admin or principal.username,
+                first_admin_username=first_admin,
             ),
         )
         return _dump(schemas.ProjectOut, proj)
@@ -786,8 +787,14 @@ async def start_session(
     cwd: str | None = None,
     git_branch: str | None = None,
     model: str | None = None,
+    web_session_id: str | None = None,
 ) -> dict:
-    """Register (or resume) the current Claude session. Idempotent on `external_session_id`."""
+    """Register (or resume) the current Claude session. Idempotent on `external_session_id`.
+
+    Use the Claude Code session id the SessionStart hook gave you (a UUID), not a claude.ai id;
+    the hook usually registers the session already, so this mostly adds a title. `web_session_id`
+    is the optional claude.ai session id.
+    """
     principal = _principal()
     async with SessionLocal() as db:
         project_id = await _project_id(db, principal, project)
@@ -801,6 +808,7 @@ async def start_session(
                 cwd=cwd,
                 git_branch=git_branch,
                 model=model,
+                web_session_id=web_session_id,
             ),
         )
         return _dump(schemas.SessionOut, row)

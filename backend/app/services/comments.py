@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Comment
-from app.services import canvas, events, tasks
+from app.services import canvas, events, session_links, tasks
 from app.services.errors import NotFound
 from app.services.principal import Principal
 
@@ -25,6 +25,7 @@ async def add_comment(
     db.add(comment)
     await db.flush()
     events.record(db, "task", task.id, "commented", principal)
+    await session_links.link_from_change(db, principal, task.id, "worked_on")
     await db.commit()
     events.publish(
         "comment.created", {"task_id": task.id, "project_id": task.project_id}, task.project_id

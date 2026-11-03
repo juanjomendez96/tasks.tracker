@@ -47,7 +47,7 @@ export function ProjectLayout() {
 
   return (
     <div className="flex h-full flex-col" style={style}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 print:hidden">
         <h1 className="text-2xl font-bold">{project.name}</h1>
         {(project.my_role === "reviewer" || project.my_role === "auditor") && (
           <span
