@@ -15,3 +15,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T20:15Z | 4 | claude (claude-opus-5-5) | Task 5 (Blockers tab) and the timing part of task 4 built test-first (3506113): browser test seen failing (no tab), then passing; timing extended in the shared analytics timing test | frontend/, e2e/ |
 | 2026-11-03T20:40Z | 5 | claude (claude-opus-5-5) | Verification: pytest 286 passed; full e2e 96/96 twice; tsc, ruff, alembic check clean; README and CLAUDE.md updated (task 6); verification.md filled | verification.md |
 | 2026-11-03T20:40Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-03T21:20Z | 6 | maintainer | G4 approved (docs, PR summary and verification); PR may be created and merged | verification.md |
