@@ -36,6 +36,7 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 ## Accounts, roles and auth
 - Every caller is a principal (user, application role, channel `ui`/`api`/`claude`). Browsers use the `tt_session` cookie with `X-CSRF-Token` on writes; scripts and Claude use a personal token as bearer. There is no shared token.
 - Access is decided only in services, via `permissions.authorize` and `permissions.visible_clause`; routers, MCP tools and the UI never decide. A project the person cannot see is a 404, not a 403.
+- Project access is granted from two places with the same members API: a project's Settings → Members, and the Users page (Projects per user, `features/admin/ProjectAccess.tsx`, listing only projects the admin administers). There is no separate grant endpoint.
 - Every `/api` route depends on `Depends(current_principal)` except the sign-in steps; a test lists the routes. New events: `events.record(db, ..., principal, payload)` and `events.publish(event, data, project_id)`, so the stream can filter per subscriber.
 - Security events go through `audit.security_event` with ids and action names only: never a password, code, token or secret.
 - `activity_log` is append-only, enforced by a trigger. Users are disabled, never deleted.

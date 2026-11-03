@@ -1,4 +1,4 @@
-import { KeyRound, Plus, RotateCcw, UserCheck, UserX } from "lucide-react";
+import { FolderKey, KeyRound, Plus, RotateCcw, UserCheck, UserX } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useInvalidating, useUsers } from "@/lib/queries";
 import type { AppRole, User } from "@/lib/types";
+import { ProjectAccess } from "./ProjectAccess";
 
 const field = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
 const ROLES: { id: AppRole; label: string; hint: string }[] = [
@@ -32,6 +33,7 @@ export function Users() {
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<User | null>(null);
   const [mfaFor, setMfaFor] = useState<User | null>(null);
+  const [accessFor, setAccessFor] = useState<User | null>(null);
   const update = useInvalidating(({ id, ...data }: { id: number; app_role?: AppRole; disabled?: boolean }) => api.updateUser(id, data), ["users"]);
   const resetMfa = useInvalidating((id: number) => api.resetMfa(id), ["users"]);
 
@@ -93,6 +95,9 @@ export function Users() {
                 </td>
                 <td className="px-4 py-2.5 whitespace-nowrap">
                   <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => setAccessFor(u)} aria-label={`Projects of ${u.username}`}>
+                      <FolderKey size={13} /> Projects
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => setResetting(u)} aria-label={`Reset password of ${u.username}`}>
                       <KeyRound size={13} /> Reset password
                     </Button>
@@ -119,6 +124,7 @@ export function Users() {
 
       <NewUser open={creating} onClose={() => setCreating(false)} />
       <ResetPassword user={resetting} onClose={() => setResetting(null)} />
+      <ProjectAccess user={accessFor} onClose={() => setAccessFor(null)} />
       <ConfirmDialog
         open={mfaFor !== null}
         onClose={() => setMfaFor(null)}
