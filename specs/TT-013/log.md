@@ -1,0 +1,9 @@
+# Activity log: TT-013
+
+_Append-only. Add a row when something happens, not afterwards. Never edit or delete earlier rows; correct with a new row._
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-11-03T13:30Z | 1 | maintainer | Asked for collapsible columns; chose personal, per-browser collapse and a separate ticket from column customisation | scope.md D1 |
+| 2026-11-03T13:35Z | 0 | claude (claude-opus-5-5) | TT-013 created; worktree `../tasks.tracker-tt-013`, branch `fix/tt-013-collapsible-columns`; spec drafted (5 requirements, 2 risks, 4 tasks); D2 and D3 proposed | specs/TT-013/ |
+| 2026-11-03T13:35Z | 1-3 | pending | G1 and G2+G3 waiting for maintainer approval | scope.md, requirements.md, risk.md, design.md, tasks.md |
