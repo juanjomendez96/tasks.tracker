@@ -1,6 +1,6 @@
 # ADR-0008: Run scheduled reports inside the api
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-03
 - **Change:** TT-023
 - **Requirements:** REQ-TT-023-03, REQ-TT-023-04, REQ-TT-023-05, REQ-TT-023-06, REQ-TT-023-08
