@@ -24,7 +24,7 @@ DRILL_KPIS = (
     "throughput", "created", "lead_time", "cycle_time", "wip", "blocked", "overdue",
     "oldest_open", "activity", "ideas", "done_by", "lead_week", "on_time", "late", "planned",
     "due_soon", "overdue_age", "no_due", "milestone", "time_in_column", "waiting_now",
-    "reviewed", "sent_back",
+    "reviewed", "sent_back", "age",
 )  # fmt: skip
 AT_RISK_DAYS = 7
 SOON_DAYS = (7, 14)
@@ -32,6 +32,8 @@ OVERDUE_BUCKETS = (("1-7", 1, 7), ("8-30", 8, 30), ("31+", 31, None))
 PRIORITIES = ("low", "medium", "high", "urgent")
 NO_TAG = "No tag"
 DELETED_COLUMN = "deleted column"
+AGE_BUCKETS = (("0-7", 0, 7), ("8-30", 8, 30), ("31-90", 31, 90), ("90+", 91, None))
+DAILY_UP_TO = 90  # longer periods get one cumulative-flow point per week
 
 
 @dataclass
@@ -807,6 +809,70 @@ def sent_back(ctx: Ctx) -> schemas.SentBackOut:
     return schemas.SentBackOut(tasks=tasks, moves=len(moves), done=done, rate=rate)
 
 
+def cumulative_flow(ctx: Ctx) -> schemas.CumulativeFlowOut:
+    """Tasks in each column at the end of each day, or week (REQ-TT-018-07)."""
+    shown = [col for _, col in _flow_columns(ctx, set())]
+    shown.sort(key=lambda c: not c.is_done)  # stable: done columns first, board order kept
+    index = {c.id: n for n, c in enumerate(shown)}
+    first_day = ctx.today - timedelta(days=ctx.filters.period - 1)
+    if ctx.filters.period <= DAILY_UP_TO:
+        days = [first_day + timedelta(days=n) for n in range(ctx.filters.period)]
+    else:
+        days = [min(w + timedelta(days=6), ctx.today) for w in ctx.weeks]
+    stays = [v for t in ctx.tasks for v in visits(ctx, t) if v.column_id in index]
+    points = []
+    for day in days:
+        moment = min(ctx.local_midnight(day + timedelta(days=1)), ctx.now)
+        counts = [0] * len(shown)
+        for v in stays:
+            if v.entered <= moment and (v.left is None or v.left > moment):
+                counts[index[v.column_id]] += 1
+        points.append(schemas.FlowPoint(day=day, counts=counts))
+    return schemas.CumulativeFlowOut(
+        columns=[
+            schemas.FlowColumn(
+                column_id=c.id, name=c.name, board_name=c.board_name, is_done=c.is_done
+            )
+            for c in shown
+        ],
+        points=points,
+    )
+
+
+def cycle_scatter(ctx: Ctx) -> schemas.ScatterOut:
+    """One dot per task of the cycle-time sample, with the tile's median and p85 (REQ-TT-018-08)."""
+    items = cycle_items(ctx)
+    tile = _duration(items, lambda i: i.started_at)
+    return schemas.ScatterOut(
+        points=[
+            schemas.ScatterPoint(
+                task_id=i.task.id,
+                key=i.task.key,
+                title=i.task.title,
+                done_at=i.at,
+                days=_days((i.at - i.started_at).total_seconds()),
+            )
+            for i in items
+        ],
+        median_days=tile.median_days,
+        p85_days=tile.p85_days,
+    )
+
+
+def age_items(ctx: Ctx, bucket: str) -> list[Item]:
+    """Open tasks whose whole days since creation fall in the bucket (REQ-TT-018-09)."""
+    found = next((b for b in AGE_BUCKETS if b[0] == bucket), None)
+    if found is None:
+        raise Invalid(f"bucket must be one of {', '.join(b[0] for b in AGE_BUCKETS)}")
+    _, low, high = found
+    out = []
+    for t in oldest_open_tasks(ctx):
+        age = (ctx.today - _local_day(ctx, t.created_at)).days
+        if age >= low and (high is None or age <= high):
+            out.append(Item(t, t.created_at, days=float(age)))
+    return out
+
+
 async def flow(
     db: AsyncSession,
     principal: Principal,
@@ -834,6 +900,13 @@ async def flow(
         review_column_name=col.name if col else None,
         reviewed=reviewed(ctx, col),
         sent_back=sent_back(ctx),
+        cumulative_flow=cumulative_flow(ctx),
+        cycle_scatter=cycle_scatter(ctx),
+        age=[
+            schemas.GroupCount(key=key, label=f"{key} days", count=len(age_items(ctx, key)))
+            for key, _, _ in AGE_BUCKETS
+        ],
+        open_total=len(open_tasks(ctx)),
     )
 
 
@@ -993,6 +1066,8 @@ async def _drill_items(
         return time_in_column_items(ctx, column)
     if kpi == "waiting_now":
         return waiting_now_items(ctx, column)
+    if kpi == "age":
+        return age_items(ctx, bucket or "")
     if kpi == "sent_back":
         return sent_back_items(ctx)
     if kpi == "reviewed":

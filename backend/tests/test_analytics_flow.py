@@ -186,3 +186,68 @@ async def test_sent_back_and_rework_rate(client, project, seed, db):
         (a.title, "Review", "In Progress"),
         (a.title, "Done", "Todo"),
     ]
+
+
+async def test_cumulative_flow(client, project, seed, db):
+    """TEST-TT-018-07 verifies REQ-TT-018-07: tasks per column at each day's end, the last point
+    equal to today's tasks, deleted tasks left out, done columns first, weekly for 180 and 365."""
+    await two_finished(seed)
+    d = await seed.task("2026-10-20T09:00:00")
+    await seed.move(d, "Todo", "2026-10-25T09:00:00")
+    gone = await seed.task("2026-10-10T09:00:00")
+    await seed.save()
+    await db.delete(gone)
+    await db.commit()
+
+    data = (await flow(client, project))["cumulative_flow"]
+    names = [c["name"] for c in data["columns"]]
+    assert names[0] == "Done" and set(names) == {"Done", "Backlog", "Todo", "In Progress", "Review"}
+    days = [p["day"] for p in data["points"]]
+    assert (len(days), days[0], days[-1]) == (30, "2026-10-06", "2026-11-04")
+
+    def on(day):
+        point = next(p for p in data["points"] if p["day"] == day)
+        return dict(zip(names, point["counts"], strict=True))
+
+    assert on("2026-10-12")["Review"] == 2 and on("2026-10-12")["Backlog"] == 0  # a and b
+    assert on("2026-10-12")["In Progress"] == 0
+    assert on("2026-11-04") == {"Done": 2, "Backlog": 0, "Todo": 1, "In Progress": 0, "Review": 0}
+    assert sum(on("2026-10-10").values()) == 2  # the deleted task is never counted
+
+    weekly = (await flow(client, project, period=180))["cumulative_flow"]["points"]
+    assert len(weekly) == 27
+    assert (
+        weekly[0]["day"] == "2026-05-10" and weekly[-1]["day"] == "2026-11-04"
+    )  # Sundays, then today
+
+
+async def test_cycle_time_scatter(client, project, seed):
+    """TEST-TT-018-08 verifies REQ-TT-018-08: the dots are the cycle_time drill, the lines its tile."""
+    await two_finished(seed)
+    await seed.task("2026-10-06T09:00:00", column="Done")  # created done: not in the cycle sample
+    await seed.save()
+    scatter = (await flow(client, project))["cycle_scatter"]
+    tile = (await client.get(f"/api/projects/{project['id']}/analytics")).json()["cycle_time"]
+    behind = await drill(client, project, "cycle_time")
+    assert sorted(p["task_id"] for p in scatter["points"]) == sorted(r["task_id"] for r in behind)
+    assert sorted(p["days"] for p in scatter["points"]) == [7.0, 10.0]
+    assert (scatter["median_days"], scatter["p85_days"]) == (tile["median_days"], tile["p85_days"])
+
+
+async def test_age_of_open_work(client, project, seed):
+    """TEST-TT-018-09 verifies REQ-TT-018-09: four buckets that add up to the open tasks."""
+    for created in ("2026-11-02T09:00:00", "2026-10-20T09:00:00", "2026-09-15T09:00:00"):
+        await seed.task(created)
+    await seed.task("2026-07-01T09:00:00", column="Todo")
+    finished = await seed.task("2026-10-20T09:00:00")
+    await seed.done(finished, "2026-10-21T09:00:00")
+    await seed.save()
+    data = await flow(client, project)
+    assert [(g["key"], g["count"]) for g in data["age"]] == [
+        ("0-7", 1), ("8-30", 1), ("31-90", 1), ("90+", 1),
+    ]  # fmt: skip
+    assert sum(g["count"] for g in data["age"]) == data["open_total"] == 4
+    rows = await drill(client, project, "age", bucket="31-90")
+    assert [r["title"] for r in rows] == ["task 3"]
+    bad = await client.get(DRILL.format(id=project["id"]) + "?kpi=age&bucket=1-5")
+    assert bad.status_code == 422

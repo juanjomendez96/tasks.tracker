@@ -850,6 +850,37 @@ class SentBackOut(BaseModel):
     rate: float | None  # tasks ÷ done, in %; None without done tasks
 
 
+class FlowColumn(BaseModel):
+    column_id: int
+    name: str
+    board_name: str
+    is_done: bool
+
+
+class FlowPoint(BaseModel):
+    day: date  # tasks per column at the end of this local day (or now, for today)
+    counts: list[int]  # in the order of CumulativeFlowOut.columns
+
+
+class CumulativeFlowOut(BaseModel):
+    columns: list[FlowColumn]  # done columns first, so they stack at the bottom
+    points: list[FlowPoint]  # daily up to 90 days, weekly (Sundays, then today) for 180 and 365
+
+
+class ScatterPoint(BaseModel):
+    task_id: int
+    key: str
+    title: str
+    done_at: datetime
+    days: float
+
+
+class ScatterOut(BaseModel):
+    points: list[ScatterPoint]  # exactly the cycle_time drill
+    median_days: float | None
+    p85_days: float | None
+
+
 class FlowOut(BaseModel):
     project_id: int
     period: int
@@ -863,6 +894,10 @@ class FlowOut(BaseModel):
     review_column_name: str | None
     reviewed: DurationOut | None  # None when there is no review column
     sent_back: SentBackOut
+    cumulative_flow: CumulativeFlowOut
+    cycle_scatter: ScatterOut
+    age: list[GroupCount]  # open tasks by days since creation: 0-7, 8-30, 31-90, 90+
+    open_total: int
 
 
 # --- Roadmap -----------------------------------------------------------------
