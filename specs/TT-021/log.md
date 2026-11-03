@@ -16,3 +16,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-03T20:10Z | 4 | claude (claude-opus-5-5) | Task 6 (4f7e43c): timing guards added after the code (noted in verification.md); task 7 docs (38b46b4) | backend/tests, e2e/tests, README.md, CLAUDE.md |
 | 2026-11-03T20:10Z | 5 | claude (claude-opus-5-5) | Verification: pytest 294, unit 35, Playwright 97/97 twice, tsc/ruff/alembic clean; verification.md filled | verification.md |
 | 2026-11-03T20:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-03T21:20Z | 6 | maintainer | G4 approved (docs, PR summary and verification); PR may be created and merged | verification.md |
