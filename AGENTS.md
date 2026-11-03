@@ -19,6 +19,18 @@ commands, conventions) live in [CLAUDE.md](CLAUDE.md), which also pulls this fil
 When these pull against each other, YAGNI decides *what* to build, TDD decides *how* to start, and
 KISS decides *the shape* of the solution.
 
+## One task, one worktree, one Claude session
+Every task from the board is built in its own git worktree by its own Claude session, never inside
+another task's session:
+- In Claude Code, the session that picks up the task hands it to a background agent started with
+  `isolation: "worktree"` (one agent per task). The session hooks record each agent as its own session
+  under the one that started it, with its worktree and branch (TT-027), so the Sessions page shows one
+  session per task.
+- The agent works on the task's branch (`fix/tt-NNN-...`), runs its own compose project on its own ports,
+  and never uses the main checkout's stack.
+- Agents cannot ask the maintainer: the session that started them relays the gates (G1, G2+G3, G4) and
+  the decisions, and opens and merges the PR only after G4.
+
 ## Definition of done
 - The tests that describe the change were written first and now pass, together with the rest of the
   suite (`make test`, `python3 -m unittest discover -s tests`, `make e2e`).
