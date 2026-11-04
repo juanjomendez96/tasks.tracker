@@ -1,6 +1,6 @@
 # Scope: TT-030 Claude controls almost everything through MCP
 
-_Change type: improvement (released as `fix:`, patch). Ticket: TT-030. Status: draft for gate G1._
+_Change type: improvement (released as `fix:`, patch). Ticket: TT-030. Status: G1 approved (relayed), decisions below._
 
 ## Goal
 Claude can do through MCP everything a person can do through the REST API, except security, users and
@@ -57,6 +57,15 @@ and `GET /projects/{id}/task-refs`, `get_task` serves links/comments/subtasks/pa
 | D6 | Tool naming and identifiers | (a) `verb_noun` snake_case like today (`delete_task`, `list_views`, `get_flow`), reports prefixed `report_` (`list_report_schedules`); projects/boards by slug or id, columns by name or id, tasks by key or id, fields by key or id, other entities by numeric id; (b) one tool per entity with an `action` argument. | **(a)**: matches the existing 34 tools; one obvious way. |
 | D7 | Routes left out besides D2 | Auth (`/auth/*`), users (`/users/*`), tokens (`/tokens/*`), `GET /security-events`, the SSE stream (`GET /events`), the Stop hook's `POST /sessions/{ref}/activity` (hook plumbing, no user meaning) and `DELETE /projects/{id}` if D1 = (c). | **As listed**, each with its reason in the coverage test. |
 | D8 | `list_notes` vs the new `get_canvas` | (a) keep `list_notes` and add `get_canvas` (notes and groups); (b) replace `list_notes` with `get_canvas`. | **(a)**: removing a tool breaks prompts that use it; `list_notes` stays as the light read. |
+
+## Decisions (maintainer, 2026-11-04, relayed by the starting session)
+| # | Decision |
+|---|---|
+| D1 | (c): board, column and field deletes through MCP with `confirm=true` and the REST safeguards (`move_to`, never a silent drop); project deletion stays UI-only; the CLAUDE.md rule on destructive changes is updated to match. |
+| D2 | Agreed: members and roles stay out. |
+| D3 | **Changed from the proposal:** everything ships in **one** PR. No `PENDING` list: the route coverage test lands complete, with only the excluded routes listed. |
+| D4, D6, D7, D8 | As recommended. |
+| D5 | As recommended: MCP cannot set a webhook URL and can only clear one. |
 
 ## In scope
 - New MCP tools and arguments for every gap row above, per the D1-D8 recommendations.

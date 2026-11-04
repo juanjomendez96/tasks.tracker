@@ -1,6 +1,6 @@
 # Design: TT-030
 
-_Status: draft for gate G3 (Class A: one approval with G2). Written to the G1 recommendations (D1 = c,
+_Status: G2+G3 approved (relayed). Follows the G1 decisions (D1 = c,
 D4 = a, D5 = b, D6 = a, D8 = a)._
 
 ## Approach
@@ -106,7 +106,7 @@ repeats those two lines rather than moving them (moving them is a refactor outsi
 `backend/tests/test_mcp_coverage.py`: `COVERED: dict[(method, path), tool]` and `EXCLUDED: dict[(method,
 path), reason]`. The test walks `app.routes` under `/api`, and asserts every route is in exactly one of
 them, every mapped tool is in `mcp.list_tools()`, and no entry names a route that no longer exists.
-`PENDING` (routes of later slices) exists while slices 1-4 are merged and is removed in slice 5 (D3).
+Everything ships in one PR (D3 as decided), so the test lands complete: no `PENDING` list.
 Excluded: `/api/auth/*`, `/api/users*`, `/api/tokens*`, `GET /api/security-events`, `GET /api/events`,
 project members, member candidates, `GET /api/projects/access`, board members, `POST
 /api/sessions/{ref}/activity` (Stop hook), `DELETE /api/projects/{project_id}` (D1).
