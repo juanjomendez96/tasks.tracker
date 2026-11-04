@@ -204,8 +204,11 @@ and remove. The **Access** view shows people by projects with a role picker in e
 
 ### Projects and boards
 
-A project holds several boards, and every board has its own columns and saved views. Open a project's
-gear icon (**Project settings**) to change it:
+A project holds several boards, and every board has its own columns and saved views. The board menu at
+the start of the project header shows the current board; open it (click, or Enter / Arrow Down from the
+keyboard) to switch to any board of the project, in board order. Project admins also find **New board**
+there. Ideas, Canvas, Roadmap and Analytics are the tabs next to it. Open a project's gear icon
+(**Project settings**) to change it:
 
 - **Boards**: add, rename, recolour, reorder. Deleting a board moves its tasks to another board, or
   deletes them with it if you choose. A project always keeps at least one board.

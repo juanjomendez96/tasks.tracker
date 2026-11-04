@@ -84,7 +84,7 @@ test("only project admins see the KPI tabs; other members get only the People ta
     const context = await browser.newContext({ storageState: editor.storageState, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto(`/p/${seed.project.slug}`);
-    await expect(page.getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Board: Board" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
     await page.goto(`/p/${seed.project.slug}/analytics`);
     await expect(page.getByRole("tab")).toHaveCount(1);
