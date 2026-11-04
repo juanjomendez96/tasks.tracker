@@ -305,7 +305,7 @@ test.describe("the timeline", () => {
       const context = await browser.newContext({ storageState: editor.storageState, viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
       await page.goto(`/p/${plan.seed.project.slug}`);
-      await expect(page.getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Board: Board" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Roadmap", exact: true })).toHaveCount(0);
       await page.goto(`/p/${plan.seed.project.slug}/roadmap`);
       await expect(page.getByText("The roadmap is for project admins.")).toBeVisible();

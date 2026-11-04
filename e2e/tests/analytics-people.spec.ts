@@ -91,7 +91,7 @@ test("turning the People tab off hides it for everyone", async ({ page, browser 
 
     const { context, page: them } = await asEditor(browser);
     await them.goto(`/p/${seed.project.slug}`);
-    await expect(them.getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })).toBeVisible();
+    await expect(them.getByRole("button", { name: "Board: Board" })).toBeVisible();
     await expect(them.getByRole("link", { name: "Analytics", exact: true })).toHaveCount(0);
     await them.goto(`/p/${seed.project.slug}/analytics`);
     await expect(them.getByText("Analytics is for project admins.")).toBeVisible();

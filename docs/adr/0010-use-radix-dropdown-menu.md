@@ -1,6 +1,6 @@
 # ADR-0010: Use the Radix dropdown menu for menus
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-04
 - **Change:** TT-031
 - **Requirements:** REQ-TT-031-02, REQ-TT-031-05
@@ -30,8 +30,9 @@ exports only the parts in use.
   `react-primitive`, `react-compose-refs`, `react-use-controllable-state`), fixed in `frontend/package-lock.json`.
 - **Licence:** MIT (`npm view @radix-ui/react-dropdown-menu license`).
 - **Released:** 2026-10-12.
-- **Bundle impact:** to be measured at build (task 7) and recorded here before acceptance.
-- **Audit:** `npm audit --omit=dev` to be run at build (task 7) and recorded here before acceptance.
+- **Bundle impact (vite build of this change):** the main chunk is 790 kB, 236 kB gzip, with the menu in
+  it (the header is on every project page). A size before this change was not measured separately.
+- **Audit:** `npm audit --omit=dev` on the lock file, run on 2026-11-04, reports no known vulnerabilities.
 - **Anomalies:** none known.
 
 ## Alternatives considered

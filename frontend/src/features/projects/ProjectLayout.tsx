@@ -1,8 +1,18 @@
-import { BarChart3, GanttChart, Lightbulb, Plus, Settings, StickyNote } from "lucide-react";
+import { BarChart3, ChevronDown, GanttChart, Lightbulb, Plus, Settings, StickyNote } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheck,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
 import { readableInk } from "@/lib/color";
 import { useAllBoards, useInvalidating, useProjects } from "@/lib/queries";
@@ -57,22 +67,14 @@ export function ProjectLayout() {
             {project.my_role === "reviewer" ? "Reviewer: read and comment" : "Auditor: read only"}
           </span>
         )}
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="Boards">
-          {boards.map((b) => (
-            <NavLink key={b.id} to={`/p/${slug}/b/${b.slug}`} className={tab}>
-              {b.color && <span className="h-2 w-2 rounded-full" style={{ background: b.color }} />}
-              {b.name}
-            </NavLink>
-          ))}
-          {project.my_role === "admin" && (
-            <button
-              aria-label="New board"
-              onClick={() => setCreating(true)}
-              className="rounded-chip p-1.5 text-ink-soft hover:bg-surface-2"
-            >
-              <Plus size={15} />
-            </button>
-          )}
+        {/* Wraps on a narrow screen instead of scrolling sideways (TT-031). */}
+        <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-label="Project">
+          <BoardMenu
+            slug={slug}
+            boards={boards}
+            current={current}
+            onNew={project.my_role === "admin" ? () => setCreating(true) : undefined}
+          />
           <span className="mx-1 h-5 w-px bg-line" />
           <NavLink to={`/p/${slug}/ideas`} className={tab}>
             <Lightbulb size={14} /> Ideas
@@ -113,6 +115,63 @@ export function ProjectLayout() {
         onCreated={(boardSlug) => navigate(`/p/${slug}/b/${boardSlug}`)}
       />
     </div>
+  );
+}
+
+const Dot = ({ color }: { color: string | null }) => (
+  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color ?? "var(--line)" }} />
+);
+
+/**
+ * Chooses the shown board (TT-031): the trigger names the board in the URL, or reads "Boards" on the
+ * project's other pages. Each board is a router link, so history and "open in new tab" work.
+ */
+function BoardMenu({
+  slug,
+  boards,
+  current,
+  onNew,
+}: {
+  slug: string;
+  boards: { id: number; slug: string; name: string; color: string | null }[];
+  current?: string;
+  /** Only for project admins: opens the New board dialog. */
+  onNew?: () => void;
+}) {
+  const shown = boards.find((b) => b.slug === current);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={shown ? `Board: ${shown.name}` : "Boards"}
+        className={tab({ isActive: !!shown })}
+      >
+        {shown && <Dot color={shown.color} />}
+        <span className="max-w-48 truncate">{shown ? shown.name : "Boards"}</span>
+        <ChevronDown size={14} className="shrink-0 opacity-60" />
+      </DropdownMenuTrigger>
+      {/* Radix names the menu after its trigger ("Board: …"); the list itself is "Boards". */}
+      <DropdownMenuContent aria-label="Boards" aria-labelledby={undefined}>
+        <DropdownMenuRadioGroup value={shown?.slug ?? ""}>
+          {boards.map((b) => (
+            <DropdownMenuRadioItem key={b.id} value={b.slug} asChild>
+              <Link to={`/p/${slug}/b/${b.slug}`}>
+                <Dot color={b.color} />
+                <span className="truncate">{b.name}</span>
+                <DropdownMenuCheck />
+              </Link>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {onNew && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onNew} className="text-ink-soft">
+              <Plus size={14} /> New board
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

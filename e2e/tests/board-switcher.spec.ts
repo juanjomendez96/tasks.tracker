@@ -129,5 +129,10 @@ for (const width of [1280, 390]) {
     for (const name of ["Ideas", "Canvas", "Roadmap", "Analytics"]) {
       await expect(page.getByRole("link", { name, exact: true })).toBeInViewport();
     }
+    if (width === 390) {
+      await trigger(page).click();
+      await expect(menu(page)).toBeInViewport();
+      await evidence(page, "board-switcher-phone");
+    }
   });
 }
