@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.29](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.28...v0.0.29) - 2026-11-04
+
+2 commits: 1 fix, 1 other change.
+
+### Bug fixes
+
+- roadmap bars in status colours, and the sidebar opens on hover (TT-029) ([`cd66c61`](https://github.com/juanjomendez96/tasks.tracker/commit/cd66c61b27bab585769730bd33c96a8c4d350f45)) ([#30](https://github.com/juanjomendez96/tasks.tracker/pull/30)) - Juan José Méndez Torrero, 2026-11-04
+
+### Other changes
+
+- one worktree and one Claude session per board task ([`feb8e76`](https://github.com/juanjomendez96/tasks.tracker/commit/feb8e763b6dd6cdde5b993bb62e81a005bf7e730)) ([#29](https://github.com/juanjomendez96/tasks.tracker/pull/29)) - Juan José Méndez Torrero, 2026-11-03
+
 ## [0.0.28](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.27...v0.0.28) - 2026-11-03
 
 1 commit: 1 fix.
