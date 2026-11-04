@@ -103,7 +103,9 @@ before any service runs. Two kinds of credential produce one:
 
 Every route under `/api` depends on `current_principal` in [`app/auth.py`](../backend/app/auth.py), except
 the sign-in steps, which work with the pending cookie instead. A test lists the routes and fails when one
-of them lacks the check, so a new route is closed until it is checked. `GET /health` is the only open route. It runs
+of them lacks the check, so a new route is closed until it is checked. It walks the routes with FastAPI's
+`iter_route_contexts` (an included router is one node in `app.routes`), fails if it checked fewer routes than
+the OpenAPI schema lists, and a second test proves it reports a route without a login (TT-032). `GET /health` is the only open route. It runs
 `SELECT 1` against the database.
 
 ### Sign-in
