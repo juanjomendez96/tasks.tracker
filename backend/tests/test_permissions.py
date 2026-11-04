@@ -390,8 +390,13 @@ async def test_rest_and_mcp_give_the_same_answer_for_the_same_principal(team):
 
 
 def open_api_routes(app, public) -> tuple[set[tuple[str, str]], list[tuple[str, str]]]:
-    """Every /api (method, path) the app serves, and those off `public` with no login."""
-    from fastapi.routing import APIRoute
+    """Every /api (method, path) the app serves, and those off `public` with no login.
+
+    FastAPI keeps an included router as one node in `app.routes` (TT-032), so walk the routes the
+    way its OpenAPI does: `iter_route_contexts` gives each route's path and its effective dependant,
+    with the dependencies of the routers it is included in.
+    """
+    from fastapi.routing import APIRoute, iter_route_contexts
 
     from app.auth import current_principal, session_principal
 
@@ -401,8 +406,8 @@ def open_api_routes(app, public) -> tuple[set[tuple[str, str]], list[tuple[str, 
         )
 
     checked, open_routes = set(), []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api"):
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or not route.path.startswith("/api"):
             continue
         for method in route.methods:
             checked.add((method, route.path))
@@ -418,10 +423,13 @@ def test_the_login_check_reports_an_open_route():
 
     from app.auth import current_principal
 
+    def endpoint() -> None:
+        pass
+
     protected = APIRouter(dependencies=[Depends(current_principal)])
-    protected.get("/closed")(lambda: {})
+    protected.get("/closed")(endpoint)
     api = APIRouter(prefix="/api")
-    api.get("/open")(lambda: {})
+    api.get("/open")(endpoint)
     api.include_router(protected)
     app = FastAPI()
     app.include_router(api)
