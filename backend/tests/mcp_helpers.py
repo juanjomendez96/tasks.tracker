@@ -1,5 +1,6 @@
 """Helpers to call MCP tools in-process (the functions the HTTP transport dispatches to)."""
 
+import contextlib
 import json
 
 from app.mcp_server import current_principal, mcp
@@ -23,3 +24,13 @@ def payload(result):
     if structured:
         return structured.get("result", structured)
     return json.loads(result.content[0].text)
+
+
+@contextlib.contextmanager
+def acting_as(user):
+    """Run the tools called inside the block as `user` (a personal token, channel claude)."""
+    token = current_principal.set(Principal(user.id, user.username, user.app_role, "claude"))
+    try:
+        yield
+    finally:
+        current_principal.reset(token)

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.30](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.29...v0.0.30) - 2026-11-04
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- MCP tools for almost everything in the app except security and users (TT-030) ([`122969e`](https://github.com/juanjomendez96/tasks.tracker/commit/122969ec2c8f3501818dd024b4e0e2a73e11d2d2)) ([#31](https://github.com/juanjomendez96/tasks.tracker/pull/31)) - Juan José Méndez Torrero, 2026-11-04
+
 ## [0.0.29](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.28...v0.0.29) - 2026-11-04
 
 2 commits: 1 fix, 1 other change.
