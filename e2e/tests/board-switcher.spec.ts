@@ -38,6 +38,8 @@ test.afterAll(async () => {
 
 const trigger = (page: Page) => page.getByRole("button", { name: /^Board: |^Boards$/ });
 const menu = (page: Page) => page.getByRole("menu", { name: "Boards" });
+/** Waits for the menu's pop-in to end, so a screenshot shows it settled. */
+const settled = (page: Page) => menu(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 const boardUrl = (slug: string) => new RegExp(`/p/${seed.project.slug}/b/${slug}$`);
 
 test("the trigger names the current board, and reads Boards elsewhere", async ({ page }) => {
@@ -58,6 +60,7 @@ test("the menu lists every board in order and checks the current one", async ({ 
   const items = menu(page).getByRole("menuitemradio");
   await expect(items).toHaveText(boards.map((b) => b.name));
   await expect(menu(page).getByRole("menuitemradio", { checked: true })).toHaveText([boards[2].name]);
+  await settled(page);
   await evidence(page, "board-switcher");
 });
 
@@ -132,6 +135,7 @@ for (const width of [1280, 390]) {
     if (width === 390) {
       await trigger(page).click();
       await expect(menu(page)).toBeInViewport();
+      await settled(page);
       await evidence(page, "board-switcher-phone");
     }
   });
