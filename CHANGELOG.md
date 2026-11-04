@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.31](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.30...v0.0.31) - 2026-11-04
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- the login-on-every-route test checks every API route again (TT-032) ([`62e05a3`](https://github.com/juanjomendez96/tasks.tracker/commit/62e05a38137b538bf7a2847c15232ef798dc8460)) ([#33](https://github.com/juanjomendez96/tasks.tracker/pull/33)) - Juan José Méndez Torrero, 2026-11-04
+
 ## [0.0.30](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.29...v0.0.30) - 2026-11-04
 
 1 commit: 1 fix.
