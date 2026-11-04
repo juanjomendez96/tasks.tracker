@@ -389,11 +389,52 @@ async def test_rest_and_mcp_give_the_same_answer_for_the_same_principal(team):
     assert PASSWORD
 
 
-def test_every_api_route_needs_a_login_unless_listed():
-    """TEST-TT-007-48 verifies REQ-TT-007-48: default deny, with each exception explained."""
+def open_api_routes(app, public) -> tuple[set[tuple[str, str]], list[tuple[str, str]]]:
+    """Every /api (method, path) the app serves, and those off `public` with no login."""
     from fastapi.routing import APIRoute
 
     from app.auth import current_principal, session_principal
+
+    def depends_on_login(dependant) -> bool:
+        return dependant.call in (current_principal, session_principal) or any(
+            depends_on_login(d) for d in dependant.dependencies
+        )
+
+    checked, open_routes = set(), []
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or not route.path.startswith("/api"):
+            continue
+        for method in route.methods:
+            checked.add((method, route.path))
+            if (method, route.path) not in public and not depends_on_login(route.dependant):
+                open_routes.append((method, route.path))
+    return checked, open_routes
+
+
+def test_the_login_check_reports_an_open_route():
+    """TEST-TT-032-03 verifies REQ-TT-032-03: the check catches a route without a login and
+    counts a dependency added by an including router as a login."""
+    from fastapi import APIRouter, Depends, FastAPI
+
+    from app.auth import current_principal
+
+    protected = APIRouter(dependencies=[Depends(current_principal)])
+    protected.get("/closed")(lambda: {})
+    api = APIRouter(prefix="/api")
+    api.get("/open")(lambda: {})
+    api.include_router(protected)
+    app = FastAPI()
+    app.include_router(api)
+
+    checked, open_routes = open_api_routes(app, public={})
+    assert checked == {("GET", "/api/open"), ("GET", "/api/closed")}
+    assert open_routes == [("GET", "/api/open")]
+
+
+def test_every_api_route_needs_a_login_unless_listed():
+    """TEST-TT-007-48 verifies REQ-TT-007-48: default deny, with each exception explained.
+    TEST-TT-032-01 verifies REQ-TT-032-01, TEST-TT-032-02 REQ-TT-032-02 (it can never check
+    nothing) and TEST-TT-032-04 REQ-TT-032-04 (no stale exception)."""
     from app.main import app
 
     public = {
@@ -406,18 +447,15 @@ def test_every_api_route_needs_a_login_unless_listed():
         ("POST", "/api/auth/totp"): "step 2: checked by the pending cookie",
     }
 
-    def depends_on_login(dependant) -> bool:
-        return dependant.call in (current_principal, session_principal) or any(
-            depends_on_login(d) for d in dependant.dependencies
-        )
+    assert all(public.values()), "every exception needs its reason"
+    checked, open_routes = open_api_routes(app, public)
 
-    open_routes = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api"):
-            continue
-        for method in route.methods:
-            if (method, route.path) in public:
-                assert public[(method, route.path)]
-            elif not depends_on_login(route.dependant):
-                open_routes.append((method, route.path))
+    paths = app.openapi()["paths"]
+    documented = {(m.upper(), p) for p, ops in paths.items() if p.startswith("/api") for m in ops}
+    assert len(documented) >= 100, f"OpenAPI lists only {len(documented)} /api operations"
+    missed = sorted(documented - checked)
+    assert not missed, f"{len(missed)} /api operations were not checked: {missed}"
+
+    stale = sorted(public.keys() - checked)
+    assert not stale, f"public entries for routes that are not served: {stale}"
     assert not open_routes, open_routes
