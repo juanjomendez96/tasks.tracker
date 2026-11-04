@@ -16,7 +16,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { Dialog } from "@/components/ui/dialog";
 import { useMe, useSignOut } from "@/lib/auth";
@@ -78,6 +78,7 @@ function useTheme() {
 }
 
 const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
+const canHover = () => window.matchMedia("(hover: hover)").matches;
 
 /** Collapsed to icons, or open. Remembered on wider screens; a phone always starts collapsed. */
 function useCollapsed() {
@@ -96,8 +97,35 @@ function useCollapsed() {
   return { collapsed, toggle, close: () => setCollapsed(true) };
 }
 
+/**
+ * While collapsed on a pointer that can hover, resting on the rail for a moment opens it over the
+ * page until the pointer leaves. Nothing is stored: the remembered choice stays collapsed.
+ */
+function usePeek(collapsed: boolean) {
+  const [peek, setPeek] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    setPeek(false);
+  };
+  return {
+    peek: collapsed && peek,
+    stop,
+    onMouseEnter: () => {
+      if (!collapsed || !canHover() || isPhone()) return;
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setPeek(true), 150);
+    },
+    onMouseLeave: stop,
+  };
+}
+
 export function Sidebar() {
-  const { collapsed, toggle, close } = useCollapsed();
+  const { collapsed: folded, toggle, close } = useCollapsed();
+  const { peek, stop, onMouseEnter, onMouseLeave } = usePeek(folded);
+  // while peeking the open layout floats over the page; the rail keeps its place
+  const collapsed = folded && !peek;
   const { data: projects = [] } = useProjects();
   const { data: boards = [] } = useAllBoards();
   const navigate = useNavigate();
@@ -131,10 +159,10 @@ export function Sidebar() {
     <div
       className={cn(
         "relative shrink-0 print:hidden",
-        collapsed ? "w-14" : "w-60 max-md:w-14",
+        folded ? "w-14" : "w-60 max-md:w-14",
       )}
     >
-      {!collapsed && (
+      {!folded && (
         <div
           aria-hidden
           onClick={close}
@@ -143,11 +171,15 @@ export function Sidebar() {
       )}
       <aside
         aria-label="Sidebar"
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
         className={cn(
           "flex h-full print:hidden flex-col gap-5 overflow-y-auto border-r border-line bg-surface-2/60",
           collapsed
             ? "w-14 items-center px-2 py-3"
-            : "w-full p-3 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-64 max-md:bg-surface-2 max-md:shadow-xl",
+            : peek
+              ? "absolute inset-y-0 left-0 z-40 w-60 bg-surface-2 p-3 shadow-xl"
+              : "w-full p-3 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-64 max-md:bg-surface-2 max-md:shadow-xl",
         )}
       >
         <div
@@ -165,13 +197,16 @@ export function Sidebar() {
             </p>
           )}
           <button
-            onClick={toggle}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
+            onClick={() => {
+              stop();
+              toggle();
+            }}
+            aria-label={folded ? "Expand sidebar" : "Collapse sidebar"}
+            title={folded ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!folded}
             className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface hover:text-ink"
           >
-            {collapsed ? (
+            {folded ? (
               <PanelLeftOpen size={16} />
             ) : (
               <PanelLeftClose size={16} />

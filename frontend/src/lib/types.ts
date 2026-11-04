@@ -571,6 +571,8 @@ export interface RoadmapBar {
   conflict: boolean; // a blocker is due after this task starts
   parent_id: number | null;
   milestone_id: number | null;
+  status_color: string | null; // the column's own colour
+  status_rank: number; // the column's place on its board, 0 = first
 }
 export interface RoadmapLane {
   board: { slug: string; name: string; color: string | null };

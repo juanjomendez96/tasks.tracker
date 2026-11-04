@@ -123,6 +123,15 @@ async def build_roadmap(
         c.id: c
         for c in (await db.scalars(select(Column).where(Column.board_id.in_(list(by_board))))).all()
     }
+    rank = {
+        c.id: i
+        for board_id in by_board
+        for i, c in enumerate(
+            sorted(
+                (c for c in columns.values() if c.board_id == board_id), key=lambda c: c.position
+            )
+        )
+    }
     rows = [
         Row(t, by_board[columns[t.column_id].board_id], columns[t.column_id])
         for t in (await db.scalars(select(Task).where(Task.project_id == project.id))).all()
@@ -177,6 +186,8 @@ async def build_roadmap(
             conflict=False,
             parent_id=r.task.parent_id,
             milestone_id=r.task.milestone_id,
+            status_color=r.column.color,
+            status_rank=rank[r.column.id],
         )
         by_lane[r.board.id].append(bar)
         on_roadmap[r.task.id] = bar

@@ -1,7 +1,7 @@
 import type { Palette } from "@/features/analytics/Chart";
 import type { ChartOption } from "@/features/analytics/echarts";
 import type { Roadmap, RoadmapBar, Zoom } from "@/lib/types";
-import { BAR_H, ROW, dayOf, flatten, layoutFor, ticksFor, type Layout, type Row } from "./model";
+import { BAR_H, ROW, dayOf, statusColor, flatten, layoutFor, ticksFor, type Layout, type Row } from "./model";
 
 type BarItem = { t: "bar"; row: number; bar: RoadmapBar };
 
@@ -139,7 +139,7 @@ export function optionFor(view: View, palette: Palette, ghost: { current: Ghost 
         const x1 = x(dayOf(bar.end) + 1);
         const y = cy(item.row);
         const fade = view.highlight !== null && bar.milestone_id !== view.highlight ? 0.2 : 1;
-        const color = bar.done ? palette.ok : (palette.prio[bar.priority] ?? palette.accent);
+        const color = statusColor(bar, palette);
         const focused = view.focus === bar.task.id;
         const children: unknown[] = [];
         if (bar.overdue) {

@@ -367,6 +367,12 @@ shows the planned work on a timeline:
 
 - **Lanes**: one lane per board. A task with a due date is a bar from its start date (or the day it was
   created, when it has none) to its due date. Done tasks are faded.
+- **Status colours**: a bar has its column's colour, never its priority's. A column without its own
+  colour gets one by its place on the board: grey for the first column, green for a done column, and a
+  distinct colour for each column between. The legend above the timeline lists the statuses drawn.
+- **Hover box**: rest the pointer on a bar, or on its row in the list (or reach the row with the
+  keyboard), to see its key, title, status, priority, dates, milestone, board and flags (overdue,
+  starts before a blocker is finished, done).
 - **Today line**: a vertical line at today's date. An overdue task has a warning segment from its due
   date to that line.
 - **Zoom**: day, week, month or quarter, and a window of 1 to 24 months. Days labels every day, so milestones a day apart stand apart.
@@ -416,7 +422,9 @@ Claude can list, add, update and convert notes too (`list_notes`, `add_note`, `u
 Pick **Soft studio**, **Night shift** or **Drafting table**, and light or dark mode, in the sidebar.
 
 The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
-that choice. On a phone it starts collapsed, opens over the page and closes again after you pick a page.
+that choice. While collapsed, resting the pointer on the rail opens it over the page until the pointer
+leaves; that does not change the remembered choice. On a phone it starts collapsed, opens over the page
+and closes again after you pick a page.
 
 Everything visual is a CSS variable in [`frontend/src/theme.css`](frontend/src/theme.css) (colours, radius,
 fonts, card density, lane width). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)

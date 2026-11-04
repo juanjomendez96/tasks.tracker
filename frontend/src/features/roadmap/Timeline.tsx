@@ -4,7 +4,23 @@ import { Chart, type ChartInstance } from "@/features/analytics/Chart";
 import type { Roadmap, RoadmapBar, Zoom } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { optionFor, planFor, type Ghost, type Plan } from "./chartOption";
-import { EDGE, RAIL, ROW, chipRows, dayAt, dayOf, dragged, isoOf, pixelRatioFor, shortDate, ticksFor, xOf, type DragMode } from "./model";
+import {
+  EDGE,
+  RAIL,
+  ROW,
+  chipRows,
+  dayAt,
+  dayOf,
+  dragged,
+  isoOf,
+  pixelRatioFor,
+  shortDate,
+  statusColor,
+  ticksFor,
+  xOf,
+  type DragMode,
+  type Layout,
+} from "./model";
 
 export interface Reschedule {
   bar: RoadmapBar;
@@ -14,6 +30,42 @@ export interface Reschedule {
 
 const CHIP_H = 22;
 const HEADER_TOP = 40;
+const CARD_W = 264;
+const CARD_H = 116;
+/** The DOM draws with the theme's variables, so the legend and the canvas agree in every theme. */
+const CSS_PALETTE = { ok: "var(--ok)", soft: "var(--ink-soft)" };
+
+/** The hover box: everything about one bar, beside it, flipped left near the timeline's right edge. */
+function BarCard({ bar, row, layout, height, milestone }: { bar: RoadmapBar; row: number; layout: Layout; height: number; milestone: string | null }) {
+  const right = xOf(layout, dayOf(bar.end) + 1) + 8;
+  const left = right + CARD_W > layout.width ? Math.max(xOf(layout, dayOf(bar.start)) - 8 - CARD_W, 0) : right;
+  const top = Math.max(0, Math.min(row * ROW, height - CARD_H));
+  const flags = [bar.overdue && "Overdue", bar.conflict && "Starts before a blocker is finished", bar.done && "Done"].filter(Boolean);
+  return (
+    <div
+      role="tooltip"
+      className="animate-fade-in pointer-events-none absolute z-10 flex flex-col gap-0.5 rounded-card border border-line bg-surface p-2.5 text-xs shadow-lg"
+      style={{ left, top, width: CARD_W }}
+    >
+      <p className="flex gap-1.5 font-semibold">
+        <span className="shrink-0 font-mono text-ink-soft">{bar.task.key}</span>
+        <span className="truncate">{bar.task.title}</span>
+      </p>
+      <p className="flex items-center gap-1.5">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColor(bar, CSS_PALETTE) }} />
+        {bar.task.column_name}
+        <span className="text-ink-soft">· {bar.priority} priority</span>
+      </p>
+      <p>
+        {shortDate(bar.start)} → {shortDate(bar.end)}
+      </p>
+      <p className="truncate text-ink-soft">
+        {milestone ?? "No milestone"} · {bar.task.board_name}
+      </p>
+      {flags.length > 0 && <p className="font-semibold text-prio-urgent">{flags.join(" · ")}</p>}
+    </div>
+  );
+}
 
 /**
  * Board lanes and bars on one ECharts canvas. The task names sit in a sticky rail made of buttons
@@ -72,6 +124,15 @@ export function Timeline({
   /** Pointer handling lives here, not in React state: a drag redraws one rectangle per frame. */
   const attach = useCallback((instance: ChartInstance) => {
     chart.current = instance;
+    // the hover box follows the bar under the pointer, like the rail's rows
+    instance.on("mouseover", (p: unknown) => {
+      const point = p as { seriesId?: string; dataIndex: number };
+      const item = point.seriesId === "plan" ? live.current.plan.items[point.dataIndex] : undefined;
+      if (item?.t === "bar") setFocus(item.bar.task.id);
+    });
+    instance.on("mouseout", (p: unknown) => {
+      if ((p as { seriesId?: string }).seriesId === "plan") setFocus(null);
+    });
     instance.on("mousedown", (p: unknown) => {
       const point = p as { seriesId?: string; dataIndex: number; event: { offsetX: number; event: MouseEvent } };
       if (point.seriesId !== "plan") return;
@@ -137,6 +198,15 @@ export function Timeline({
 
   const nothing = roadmap.lanes.every((l) => l.rows.length === 0);
   const dependencies = roadmap.dependencies;
+  const drawn = [...plan.bars.values()];
+  const colors = Object.fromEntries(drawn.map(({ bar }) => [bar.task.id, statusColor(bar, CSS_PALETTE)]));
+  // one legend chip per status drawn, in board column order
+  const statuses = new Map<string, { name: string; color: string }>();
+  for (const { bar } of [...drawn].sort((a, b) => a.bar.status_rank - b.bar.status_rank)) {
+    const color = colors[bar.task.id];
+    statuses.set(`${bar.task.column_name}|${color}`, { name: bar.task.column_name, color });
+  }
+  const focused = focus === null ? undefined : plan.bars.get(focus);
 
   return (
     <div className="flex min-h-0 flex-col gap-2">
@@ -144,6 +214,20 @@ export function Timeline({
         <p role="alert" className="rounded-chip border border-prio-urgent/40 bg-prio-urgent/10 px-3 py-1.5 text-prio-urgent">
           That change was not saved: {error}
         </p>
+      )}
+      {statuses.size > 0 && (
+        <ul role="list" aria-label="Statuses" className="flex flex-wrap items-center gap-1.5">
+          {[...statuses.values()].map((s) => (
+            <li
+              key={`${s.name}|${s.color}`}
+              data-color={s.color}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2 py-0.5 text-xs"
+            >
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
+              {s.name}
+            </li>
+          ))}
+        </ul>
       )}
       <div
         ref={scroller}
@@ -260,6 +344,7 @@ export function Timeline({
               data-bars={plan.bars.size}
               data-dependencies={dependencies.length}
               data-conflicts={dependencies.filter((d) => d.conflict).length}
+              data-colors={JSON.stringify(colors)}
               onDragOver={(e) => {
                 if (!e.dataTransfer.types.includes("application/x-roadmap-task")) return;
                 e.preventDefault();
@@ -281,6 +366,15 @@ export function Timeline({
               }}
             >
               <Chart label="Roadmap timeline" build={build} onInit={attach} height={height} width={layout.width} lowRes={pixelRatio === 1} />
+              {focused && (
+                <BarCard
+                  bar={focused.bar}
+                  row={focused.row}
+                  layout={layout}
+                  height={height}
+                  milestone={roadmap.milestones.find((m) => m.id === focused.bar.milestone_id)?.name ?? null}
+                />
+              )}
             </div>
           </div>
         </div>

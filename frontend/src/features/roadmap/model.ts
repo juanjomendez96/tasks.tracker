@@ -117,3 +117,20 @@ export function chipRows(items: { id: number; x: number; width: number }[]): Map
   }
   return rows;
 }
+
+/** Colours for the columns between a board's first and its done columns, by position. */
+export const RAMP = ["#3b82f6", "#f59e0b", "#8b5cf6", "#14b8a6", "#ec4899"];
+
+/**
+ * A bar's colour comes from its status, never its priority: the column's own colour, else green when
+ * done, grey for the board's first column, and a ramp colour for each column between.
+ */
+export function statusColor(
+  bar: Pick<RoadmapBar, "status_color" | "status_rank" | "done">,
+  palette: { ok: string; soft: string },
+): string {
+  if (bar.status_color) return bar.status_color;
+  if (bar.done) return palette.ok;
+  if (bar.status_rank === 0) return palette.soft;
+  return RAMP[(bar.status_rank - 1) % RAMP.length];
+}

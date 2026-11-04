@@ -55,3 +55,32 @@ test("on a desktop the sidebar collapses to icons and remembers it", async ({ pa
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(brand(page)).toBeVisible();
 });
+
+test("on a desktop the collapsed sidebar opens over the page while hovered, and stays collapsed", async ({ page }) => {
+  // TEST-TT-029-05 verifies REQ-TT-029-05.
+  await board(page);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(brand(page)).toBeHidden();
+  const mainX = async () => page.locator("main").evaluate((el) => el.getBoundingClientRect().x);
+  const before = await mainX();
+  const name = sidebar(page).getByText(seed.project.name, { exact: true });
+  await expect(name).toBeHidden();
+
+  // the pointer leaves after collapsing, then comes back to rest on the rail
+  const rail = (await sidebar(page).boundingBox())!;
+  await page.mouse.move(rail.x + 600, rail.y + 200);
+  await page.waitForTimeout(300);
+  await expect(name).toBeHidden();
+  await page.mouse.move(rail.x + rail.width / 2, rail.y + 200);
+  await expect(name).toBeVisible();
+  await expect(brand(page)).toBeVisible();
+  expect(await mainX()).toBe(before);
+  await page.waitForTimeout(200);
+  await evidence(page, "sidebar-hover-open");
+
+  await page.mouse.move(rail.x + 600, rail.y + 200);
+  await expect(name).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await expect(sidebar(page).getByText(seed.project.name, { exact: true })).toBeHidden();
+});
