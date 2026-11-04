@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.32](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.31...v0.0.32) - 2026-11-04
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- pick the board from a dropdown instead of scrolling tabs (TT-031) ([`5c8b25c`](https://github.com/juanjomendez96/tasks.tracker/commit/5c8b25ca0ba5200defc80c733d17d341dfaf2ba7)) ([#32](https://github.com/juanjomendez96/tasks.tracker/pull/32)) - Juan José Méndez Torrero, 2026-11-04
+
 ## [0.0.31](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.30...v0.0.31) - 2026-11-04
 
 1 commit: 1 fix.
