@@ -14,3 +14,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-04T07:33Z | 4 | claude (claude-opus-5-5, background agent) | Tasks 1-7 built test-first on stack `tt-031`: 7 Playwright tests seen failing on the tab row (4713242), then passing (15f5526); three e2e assertions updated (D5); `@radix-ui/react-dropdown-menu` 2.2.1 pinned, SOUP facts in ADR-0010; README and CLAUDE.md updated | frontend/, e2e/tests/, docs/adr/0010-use-radix-dropdown-menu.md, README.md, CLAUDE.md |
 | 2026-11-04T07:33Z | 5 | claude (claude-opus-5-5, background agent) | Full e2e 130/130 twice; typecheck and build clean; verification.md filled (self-review); trace matrix written | specs/TT-031/verification.md, docs/samd/traceability.md |
 | 2026-11-04T07:33Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-04T07:50Z | 6 | maintainer | G4 approved; PR may be created and merged after CI | verification.md |
