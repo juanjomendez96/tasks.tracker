@@ -3,6 +3,8 @@
 import contextvars
 import functools
 import json
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -18,11 +20,15 @@ from app.services import (
     boards,
     canvas,
     comments,
+    export,
     fields,
+    forecast,
     ideas,
     links,
     milestones,
+    people,
     projects,
+    reports,
     roadmap,
     sessions,
     tags,
@@ -91,6 +97,16 @@ def _task(t) -> dict:
 def _given(**values) -> dict:
     """Only the arguments Claude actually passed (None means "leave unchanged")."""
     return {k: v for k, v in values.items() if v is not None}
+
+
+def _confirmed(confirm: bool, what: str) -> None:
+    """Structure deletes need an explicit confirm=true (TT-030, D1)."""
+    if not confirm:
+        raise ToolError(f"deleting {what} cannot be undone: pass confirm=true to delete it")
+
+
+def _day(value: str) -> datetime:
+    return datetime.combine(date.fromisoformat(value), time.min, tzinfo=UTC)
 
 
 async def _project_id(db: AsyncSession, who: Principal, project: str | None) -> int | None:
@@ -280,6 +296,51 @@ async def reorder_columns(project: str, columns: list[str], board: str | None = 
 
 
 @tool
+async def delete_board(
+    project: str,
+    board: str,
+    confirm: bool = False,
+    move_to: str | None = None,
+    delete_tasks: bool = False,
+) -> dict:
+    """Delete a board (project admins). Needs `confirm=true`; there is no undo.
+
+    A board with tasks is refused unless they move (`move_to`: another board's slug or id) or
+    are deleted with it (`delete_tasks=true`), never both. The project's only board cannot go.
+    """
+    _confirmed(confirm, f"board {board!r}")
+    principal = _principal()
+    async with SessionLocal() as db:
+        proj, brd = await _board(db, principal, project, board)
+        target = (await boards.get_board_row(db, proj.id, move_to)).id if move_to else None
+        await boards.delete_board(db, principal, brd.id, target, delete_tasks)
+        return {"deleted": brd.slug}
+
+
+@tool
+async def delete_column(
+    project: str,
+    column: str,
+    confirm: bool = False,
+    board: str | None = None,
+    move_to: str | None = None,
+) -> dict:
+    """Delete a column (project admins). Needs `confirm=true`; there is no undo.
+
+    A column with tasks is refused unless they move to another column of the same board
+    (`move_to`: its name or id).
+    """
+    _confirmed(confirm, f"column {column!r}")
+    principal = _principal()
+    async with SessionLocal() as db:
+        _, brd = await _board(db, principal, project, board)
+        col = await boards.resolve_column(db, brd.id, column)
+        target = (await boards.resolve_column(db, brd.id, move_to)).id if move_to else None
+        await boards.delete_column(db, principal, col.id, target)
+        return {"deleted": col.name}
+
+
+@tool
 async def add_column(
     project: str,
     name: str,
@@ -379,6 +440,19 @@ async def update_field(
 
 
 @tool
+async def delete_field(project: str, field: str, confirm: bool = False) -> dict:
+    """Delete a custom field and its values on every task (project admins). Needs
+    `confirm=true`; there is no undo."""
+    _confirmed(confirm, f"field {field!r} and its values")
+    principal = _principal()
+    async with SessionLocal() as db:
+        proj = await projects.get_project(db, principal, project)
+        found = await fields.resolve(db, principal, proj.id, field)
+        await fields.delete_field(db, principal, found.id)
+        return {"deleted": found.key}
+
+
+@tool
 async def list_tags(project: str) -> list[dict]:
     """A project's tags with their colour (or null) and how many tasks use each."""
     principal = _principal()
@@ -473,6 +547,311 @@ async def get_kpis(
             db, principal, project, period=days, board=board, tag=tag, tz=tz
         )
         return result.model_dump(mode="json")
+
+
+@tool
+async def get_flow(
+    project: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+) -> dict:
+    """The Analytics Flow tab: time per column, flow efficiency, tasks sent back (project admins).
+
+    `period` is 7, 30, 90, 180 or 365 days; `review` is the review column's id (else the column
+    named Review). Same filters as get_kpis.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await analytics.flow(
+            db, principal, project, period=period, board=board, tag=tag, tz=tz, review=review
+        )
+        return found.model_dump(mode="json")
+
+
+@tool
+async def get_blockers(
+    project: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> dict:
+    """The Analytics Blockers tab: time spent blocked, blocked tasks per week, top blockers
+    (project admins)."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await analytics.blockers(
+            db, principal, project, period=period, board=board, tag=tag, tz=tz
+        )
+        return found.model_dump(mode="json")
+
+
+@tool
+async def get_forecast(
+    project: str,
+    target: str | None = None,
+    by: str | None = None,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+) -> dict:
+    """When the open tasks of a target are likely done, from a Monte Carlo walk over the last
+    42 days of throughput (project admins).
+
+    `target` is "open" (the default: open tasks under the board and tag filters) or
+    "milestone:<id>"; `by` (YYYY-MM-DD) also answers "how many by that date".
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await forecast.forecast(
+            db, principal, project, target=target, by=by, board=board, tag=tag, tz=tz
+        )
+        return found.model_dump(mode="json")
+
+
+@tool
+async def get_milestone_forecasts(
+    project: str, board: str | None = None, tag: str | None = None, tz: str = "UTC"
+) -> list[dict]:
+    """The 85 % forecast date of every milestone against its target date (project admins)."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await forecast.milestone_forecasts(
+            db, principal, project, board=board, tag=tag, tz=tz
+        )
+        return [f.model_dump(mode="json") for f in found]
+
+
+@tool
+async def get_people(
+    project: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    review: int | None = None,
+) -> dict:
+    """The Analytics People tab: done, in progress and reviews per person (Claude last).
+
+    Project admins see every member; other members only their own row. Not available when the
+    project turned people metrics off.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await people.people(
+            db, principal, project, period=period, board=board, tag=tag, tz=tz, review=review
+        )
+        return found.model_dump(mode="json")
+
+
+@tool
+async def get_kpi_tasks(
+    project: str,
+    kpi: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
+    target: str | None = None,
+    person: str | None = None,
+) -> list[dict]:
+    """The tasks behind one Analytics number (the page's drill-down), e.g. kpi "throughput".
+
+    `week` is the Monday of a weekly point; `column` (id) for wip; `actor` (claude or user) for
+    created and activity; `group` (board:<slug>, tag:<name>, priority:<p>) for done_by; `days`
+    (7 or 14) for due_soon; `bucket` (1-7, 8-30, 31+) for overdue_age; `milestone` (id);
+    `target` (open or milestone:<id>) for the forecast lists; `person` (a user id or "claude")
+    for the People tab lists. Project admins; other members only their own People lists.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await analytics.tasks_for(
+            db, principal, project, kpi, period=period, board=board, tag=tag, tz=tz, week=week,
+            column=column, actor=actor, group=group, days=days, bucket=bucket,
+            milestone=milestone, review=review, target=target, person=person,
+        )  # fmt: skip
+        return [row.model_dump(mode="json") for row in found]
+
+
+@tool
+async def export_analytics_csv(
+    project: str,
+    kind: str,
+    period: int = 30,
+    board: str | None = None,
+    tag: str | None = None,
+    tz: str = "UTC",
+    week: str | None = None,
+    column: int | None = None,
+    actor: str | None = None,
+    group: str | None = None,
+    days: int | None = None,
+    bucket: str | None = None,
+    milestone: int | None = None,
+    review: int | None = None,
+    target: str | None = None,
+) -> dict:
+    """One Analytics list as CSV text, the same file as the page's export (project admins).
+
+    `kind` is a drill-down list (as get_kpi_tasks `kpi`); the other arguments are the same.
+    Returns {"file_name", "csv"}. Each export is recorded as a security event, as in the UI.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        name, text = await export.analytics_csv(
+            db, principal, project, kind, period=period, board=board, tag=tag, tz=tz, week=week,
+            column=column, actor=actor, group=group, days=days, bucket=bucket,
+            milestone=milestone, review=review, target=target,
+        )  # fmt: skip
+        return {"file_name": name, "csv": text}
+
+
+# --- Scheduled reports -------------------------------------------------------
+@tool
+async def list_report_schedules(project: str) -> list[dict]:
+    """A project's scheduled Analytics reports (project admins). Webhooks show as scheme and
+    host only."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await reports.list_schedules(db, principal, project)
+        return [s.model_dump(mode="json") for s in found]
+
+
+@tool
+async def create_report_schedule(
+    project: str,
+    name: str,
+    frequency: str,
+    hour: int,
+    timezone: str,
+    tab: str,
+    weekday: int | None = None,
+    day_of_month: int | None = None,
+    filters: dict | None = None,
+    retention: int = 12,
+    active: bool = True,
+) -> dict:
+    """Schedule an Analytics report of a tab (project admins). Runs act as you.
+
+    `frequency` is weekly (with `weekday`, 1 Monday .. 7 Sunday) or monthly (with `day_of_month`,
+    1-28); `hour` 0-23 in `timezone` (IANA, e.g. "Europe/Madrid"); `tab` is overview, dates,
+    flow, blockers or people; `filters` is {"period": 30, "board": slug, "tag": name};
+    `retention` is how many runs to keep (1-52). A webhook can only be set by a person in the UI.
+    """
+    principal = _principal()
+    data = schemas.ReportScheduleIn(
+        name=name,
+        frequency=frequency,
+        weekday=weekday,
+        day_of_month=day_of_month,
+        hour=hour,
+        timezone=timezone,
+        tab=tab,
+        filters=schemas.ReportFilters(**(filters or {})),
+        retention=retention,
+        active=active,
+    )
+    async with SessionLocal() as db:
+        found = await reports.create_schedule(db, principal, project, data)
+        return found.model_dump(mode="json")
+
+
+@tool
+async def update_report_schedule(
+    project: str,
+    schedule: int,
+    name: str | None = None,
+    frequency: str | None = None,
+    weekday: int | None = None,
+    day_of_month: int | None = None,
+    hour: int | None = None,
+    timezone: str | None = None,
+    tab: str | None = None,
+    filters: dict | None = None,
+    retention: int | None = None,
+    active: bool | None = None,
+    remove_webhook: bool = False,
+) -> dict:
+    """Change a report schedule; only the values you pass change (project admins).
+
+    `filters` replaces the whole filter object. `remove_webhook=true` stops sending runs to the
+    schedule's webhook; a webhook can only be set by a person in the UI.
+    """
+    principal = _principal()
+    given = _given(
+        name=name,
+        frequency=frequency,
+        weekday=weekday,
+        day_of_month=day_of_month,
+        hour=hour,
+        timezone=timezone,
+        tab=tab,
+        filters=filters,
+        retention=retention,
+        active=active,
+    )
+    if remove_webhook:
+        given["webhook_url"] = None
+    async with SessionLocal() as db:
+        found = await reports.update_schedule(
+            db, principal, project, schedule, schemas.ReportScheduleUpdate(**given)
+        )
+        return found.model_dump(mode="json")
+
+
+@tool
+async def delete_report_schedule(project: str, schedule: int) -> dict:
+    """Delete a report schedule and its runs (project admins)."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        await reports.delete_schedule(db, principal, project, schedule)
+        return {"deleted": schedule}
+
+
+@tool
+async def run_report_schedule(project: str, schedule: int) -> dict:
+    """Make one run of a schedule now, to try it (project admins). It counts like any other run,
+    and goes to the schedule's webhook if it has one."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        return (await reports.run_now(db, principal, project, schedule)).model_dump(mode="json")
+
+
+@tool
+async def list_report_runs(project: str, schedule: int | None = None) -> list[dict]:
+    """A project's report runs, newest first, optionally of one schedule (project admins)."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        found = await reports.list_runs(db, principal, project, schedule)
+        return [r.model_dump(mode="json") for r in found]
+
+
+@tool
+async def get_report_run(project: str, run: int) -> dict:
+    """One report run: its status, its `snapshot` (the tab's numbers) and its file names
+    (project admins). Read a file with get_report_file."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        return (await reports.get_run(db, principal, project, run)).model_dump(mode="json")
+
+
+@tool
+async def get_report_file(project: str, run: int, name: str) -> dict:
+    """The CSV text of one file of a report run (project admins). Returns {"name", "csv"}."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        return {"name": name, "csv": await reports.run_file(db, principal, project, run, name)}
 
 
 @tool
@@ -1190,6 +1569,44 @@ async def start_session(
             ),
         )
         return _dump(schemas.SessionOut, row)
+
+
+@tool
+async def list_sessions(
+    project: str | None = None,
+    limit: int = 50,
+    branch: str | None = None,
+    status: Literal["open", "ended", "not_closed"] | None = None,
+    since: str | None = None,
+    until: str | None = None,
+) -> list[dict]:
+    """Claude sessions you may read, newest first: yours, and those of projects you can see.
+
+    `since` and `until` are days (YYYY-MM-DD, both inclusive); `status` is open, ended or
+    not_closed.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        project_id = await _project_id(db, principal, project)
+        found = await sessions.list_sessions(
+            db,
+            principal,
+            project_id,
+            limit,
+            branch=branch,
+            status=status,
+            since=_day(since) if since else None,
+            until=_day(until) + timedelta(days=1) if until else None,
+        )
+        return [_dump(schemas.SessionOut, s) for s in found]
+
+
+@tool
+async def get_session(session: str) -> dict:
+    """One Claude session with its notes, summary and the tasks it created, worked on or completed."""
+    principal = _principal()
+    async with SessionLocal() as db:
+        return (await sessions.detail(db, principal, session)).model_dump(mode="json")
 
 
 @tool
