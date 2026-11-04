@@ -123,7 +123,7 @@ project members, member candidates, `GET /api/projects/access`, board members, `
 | Keep `list_notes`, add `get_canvas` (D8) | Does not break existing prompts. | Replace `list_notes`. | |
 
 No ADR: no new software item, interface between items, SOUP or data flow; the MCP server already calls
-these services (ADR-0004's roles apply unchanged).
+these services (the existing role model applies unchanged).
 
 ## Software items and interfaces
 | Item | Change | Interface / contract | Requirements |
