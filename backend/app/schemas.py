@@ -1167,6 +1167,8 @@ class RoadmapBar(BaseModel):
     conflict: bool  # a blocker is due after this task starts
     parent_id: int | None = None
     milestone_id: int | None = None
+    status_color: str | None = None  # the column's own colour; the page picks one when unset
+    status_rank: int = 0  # the column's place on its board, 0 = first
 
 
 class RoadmapLane(BaseModel):
