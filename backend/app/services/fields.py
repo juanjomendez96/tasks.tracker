@@ -30,6 +30,16 @@ async def list_defs(db: AsyncSession, project_id: int) -> list[FieldDefinition]:
     return list((await db.scalars(stmt)).all())
 
 
+async def resolve(
+    db: AsyncSession, principal: Principal, project_id: int, ref: int | str
+) -> FieldDefinition:
+    """A field of the project by its key or its id (MCP tools name fields by key)."""
+    for field in await list_fields(db, principal, project_id):
+        if ref in (field.key, field.id, str(field.id)):
+            return field
+    raise NotFound(f"field {ref!r} not found")
+
+
 def _key(label: str) -> str:
     return projects.slugify(label).replace("-", "_")
 
