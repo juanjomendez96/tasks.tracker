@@ -125,19 +125,34 @@ or run the `plan_next_steps` prompt.
 The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp-tools.md). In short:
 
 - Projects and boards: `list_projects`, `get_board`, `create_project`, `update_project`,
-  `list_boards`, `create_board`, `add_column`, `update_column`
-- Customisation: `define_field` (custom task fields), `set_tag_color`
-- Tasks: `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task` (also across boards),
-  `add_pull_request`, `link_tasks`, `unlink_tasks`, `add_comment` (`create_task` takes `parent` to make a subtask)
-- Ideas: `add_idea`, `update_idea`, `list_ideas`, `promote_idea` (onto a board, one task or several)
-- Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`
-- Analytics (project admins only): `get_kpis`
-- Roadmap and milestones (project admins only): `get_roadmap`, `create_milestone`. `create_task` and
-  `update_task` also take `start_date` and `milestone`; setting a milestone needs project admin.
-- Canvas notes: `list_notes`, `add_note`, `update_note`, `note_to_idea` (see [Canvas](#canvas))
+  `get_project_activity`, `list_boards`, `create_board`, `update_board`, `reorder_boards`,
+  `delete_board`, `add_column`, `update_column`, `reorder_columns`, `delete_column`
+- Saved views: `list_views`, `create_view`, `update_view`, `delete_view`
+- Customisation: `define_field`, `list_fields`, `update_field`, `delete_field` (custom task fields),
+  `list_tags`, `set_tag_color`, `clear_tag_color`
+- Tasks: `search_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `move_task` (also
+  across boards), `get_task_history`, `list_task_sessions`, `add_pull_request`, `link_tasks`,
+  `unlink_tasks`, `add_comment`, `delete_comment` (`create_task` and `update_task` take `parent` for
+  subtasks, and `start_date` and `due_date`)
+- Ideas: `add_idea`, `update_idea`, `get_idea`, `delete_idea`, `list_ideas`, `promote_idea` (onto a
+  board, one task or several)
+- Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`,
+  `list_sessions`, `get_session`
+- Analytics (project admins only, except People): `get_kpis`, `get_flow`, `get_blockers`,
+  `get_forecast`, `get_milestone_forecasts`, `get_people`, `get_kpi_tasks`, `export_analytics_csv`
+- Scheduled reports (project admins only): `list_report_schedules`, `create_report_schedule`,
+  `update_report_schedule`, `delete_report_schedule`, `run_report_schedule`, `list_report_runs`,
+  `get_report_run`, `get_report_file`. A webhook URL can only be set in the UI.
+- Roadmap and milestones (project admins only): `get_roadmap`, `create_milestone`,
+  `list_milestones`, `update_milestone`, `delete_milestone`. Setting a task's milestone needs
+  project admin.
+- Canvas: `list_notes`, `get_canvas`, `add_note`, `update_note`, `delete_note`, `note_to_idea`,
+  `note_to_task`, `create_note_group`, `update_note_group`, `delete_note_group`,
+  `list_note_comments`, `add_note_comment` (see [Canvas](#canvas))
 
-`board` arguments default to the project's first board. Deleting projects, boards, columns and fields is
-only possible in the UI.
+`board` arguments default to the project's first board. Deleting a board, column or field through MCP
+needs `confirm=true` and never drops tasks silently. Deleting a project, and everything about users,
+security, members and access, is only possible in the UI.
 
 ## Features
 
@@ -409,7 +424,8 @@ Who can do what:
 When two people move the same note at once, the last move wins, and nobody is warned. Notes move with the
 pointer only: the keyboard can edit, recolour, comment on and convert a note, but not move or resize it yet.
 
-Claude can list, add, update and convert notes too (`list_notes`, `add_note`, `update_note`, `note_to_idea`).
+Claude can do the same through MCP: read the canvas, add, change, delete and convert notes (to an idea
+or a task), manage groups, and read and add note comments (see [docs/mcp-tools.md](docs/mcp-tools.md#canvas)).
 
 ### Customisation
 
