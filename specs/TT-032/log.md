@@ -14,3 +14,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-04T08:30Z | 4 | claude (claude-opus-5-5, background agent) | Tasks 1-3 green with `iter_route_contexts` (1b536e0); a temporary stale entry and a temporary open route each failed the test, then reverted | backend/tests/test_permissions.py |
 | 2026-11-04T08:35Z | 5-6 | claude (claude-opus-5-5, background agent) | Task 4: full suite 372 passed, ruff clean, stdlib tests OK; CLAUDE.md and docs/architecture.md updated; verification.md filled; trace matrix written | verification.md, CLAUDE.md, docs/architecture.md, docs/samd/traceability.md |
 | 2026-11-04T08:35Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-04T08:00Z | 6 | maintainer | G4 approved; PR may be created and merged after CI | verification.md |
