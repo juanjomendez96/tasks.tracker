@@ -1,7 +1,7 @@
 # Design: TT-032
 
-_Status: draft for gate G3 (Class A: merged into G2). Follows the recommendations D1-a, D2-a, D3-ii, D4-x
-in scope.md; changes if G1 decides otherwise._
+_Status: G2+G3 approved (relayed, 2026-11-04). Follows D1 A, D2 a, D3 ii, D4 x as decided at G1 (scope.md);
+FastAPI stays unpinned._
 
 ## Approach
 All in `backend/tests/test_permissions.py`; no production code.

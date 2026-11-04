@@ -1,6 +1,6 @@
 # Requirements: TT-032
 
-_EARS wording. Status: draft for gate G2. Total: 4 requirements. They refine the test of REQ-TT-007-48; the
+_EARS wording. Status: G2 approved (relayed, 2026-11-04). Total: 4 requirements. They refine the test of REQ-TT-007-48; the
 runtime behaviour of REQ-TT-007-48 does not change._
 
 ### REQ-TT-032-01: The login test checks every served /api operation

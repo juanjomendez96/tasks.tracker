@@ -1,6 +1,6 @@
 # Tasks: TT-032
 
-_Ordered; one red-green-refactor cycle and one commit each. Only what is listed here gets built. Status: draft for gate G3._
+_Ordered; one red-green-refactor cycle and one commit each. Only what is listed here gets built. Status: G3 approved (relayed, 2026-11-04)._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|

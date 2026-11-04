@@ -1,6 +1,6 @@
 # Risk analysis: TT-032
 
-_Status: draft for gate G2. Class A, but security-relevant: TEST-TT-007-48 is the only automated control
+_Status: G2 approved (relayed, 2026-11-04). Class A, but security-relevant: TEST-TT-007-48 is the only automated control
 on route authentication (control of RISK-TT-007-08, "a route added without a check")._
 
 ## Security finding (top priority)

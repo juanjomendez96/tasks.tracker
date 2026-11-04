@@ -1,6 +1,6 @@
 # Scope: TT-032 The route login test checks no route
 
-_Change type: bug fix (IEC 62304 problem resolution; released as `fix:`, patch). Ticket: TT-032. Status: draft for gate G1._
+_Change type: bug fix (IEC 62304 problem resolution; released as `fix:`, patch). Ticket: TT-032. Status: G1 approved (relayed, 2026-11-04)._
 
 ## Goal
 `test_every_api_route_needs_a_login_unless_listed` (TEST-TT-007-48, REQ-TT-007-48) is the only control
@@ -40,7 +40,9 @@ and it must fail by itself if it ever stops seeing them.
   `test_mcp_coverage.py` on `origin/fix/tt-030-mcp-coverage` (OpenAPI, with a `> 100` guard: not affected).
   Only TEST-TT-007-48 iterates `app.routes`.
 
-## Decisions for G1 (proposed, to confirm)
+## Decisions for G1
+_Maintainer decisions (relayed, 2026-11-04): D1 A (`iter_route_contexts`); D2 a (OpenAPI set ⊆ checked set, at least 100); D3 ii (no shared helper); D4 x (a permanent negative test). FastAPI is not pinned in this change._
+
 | # | Question | Options | Recommendation |
 |---|---|---|---|
 | D1 | How to enumerate routes | **A** `fastapi.routing.iter_route_contexts(app.routes)`: the same walk OpenAPI uses, gives each route's effective dependant, includes routes hidden from the schema; not in FastAPI's documented API, so it could change again. **B** Black-box: for each OpenAPI `/api` operation send an anonymous request (dummy path values) and expect 401; public API only, but misses `include_in_schema=False` routes, needs the database and ~116 requests, and a 401 raised by the handler itself would also pass. **C** Walk `app.api.router` and the `_IncludedRouter.original_router` tree by hand, combining include dependencies ourselves: re-implements FastAPI, most fragile. **D** Pin an older FastAPI: hides the problem. | **A**, with the guard of D2 so a future change in FastAPI makes the test fail loudly instead of passing hollow. |
