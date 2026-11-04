@@ -1,6 +1,6 @@
 # Scope: TT-031 A dropdown to choose the board
 
-_Change type: improvement (released as `fix:`, patch). Ticket: TT-031. Status: draft for gate G1._
+_Change type: improvement (released as `fix:`, patch). Ticket: TT-031. Status: G1 approved (relayed, 2026-11-04)._
 
 ## Goal
 The project header chooses the shown board from one dropdown instead of a row of board tabs, so the
@@ -24,6 +24,16 @@ a project has.
 | D4 | Which menu component | (a) add `@radix-ui/react-dropdown-menu` (exact pin 2.2.1, MIT, released 2026-10-12), same family as the installed `@radix-ui/react-dialog`; (b) reuse the native `<details>` pattern of `ExportMenu.tsx` (no new dependency, but no arrow-key navigation, focus return or typeahead: the keyboard criterion would be hand-written); (c) a plain `<select>` like `PickBadge` (no colour dots, no "New board" entry) | **(a) the Radix dropdown menu.** Nothing in `src/components/ui` is a menu and no Radix menu package is installed (only `react-dialog` and `react-slot`). The ticket asks for a Radix menu operable with the keyboard, which (b) and (c) cannot give without custom code. It is new SOUP, so ADR-0010 (Proposed). A thin `components/ui/dropdown-menu.tsx` wrapper in the shadcn style. |
 | D5 | Existing e2e tests that find a board as a link inside `navigation "Boards"` | (a) update them in this change to read the dropdown's trigger; (b) keep a hidden `nav "Boards"` for them | **(a) update them.** The three assertions listed below only check that the user landed on the board; they will read the trigger's name instead. No markup kept only for tests. |
 | D6 | Trigger text on the project's other pages (Ideas, Canvas, Roadmap, Analytics, Settings) | (a) neutral "Boards"; (b) the last board visited | **(a) "Boards"**, as the ticket says; remembering the last board is new state (YAGNI). |
+
+### Decisions (maintainer, relayed 2026-11-04)
+| # | Decision |
+|---|---|
+| D1 | Always a dropdown. |
+| D2 | No search box. |
+| D3 | Reorder stays in Settings → Boards. |
+| D4 | `@radix-ui/react-dropdown-menu` at an exact pinned version (2.2.1, or the current release at least two weeks old). ADR-0010 stays Proposed until the maintainer accepts it. |
+| D5 | Update the three e2e assertions. |
+| D6 | The trigger reads "Boards" on the project's other pages. |
 
 ### e2e tests that rely on the board tabs (D5)
 - `e2e/tests/analytics.spec.ts:87`: `getByRole("navigation", { name: "Boards" }).getByRole("link", { name: "Board" })`

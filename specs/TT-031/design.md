@@ -1,12 +1,12 @@
 # Design: TT-031
 
-_Status: draft for gate G3 (Class A: approved together with G2). Assumes the proposals D1 to D6 in scope.md._
+_Status: G2+G3 approved (relayed, 2026-11-04). Follows decisions D1 to D6 as decided in scope.md (all as proposed); ADR-0010 stays Proposed._
 
 ## Approach
 - **Dependency (D4):** `@radix-ui/react-dropdown-menu` pinned exactly at `2.2.1` in `frontend/package.json`.
   `frontend/src/components/ui/dropdown-menu.tsx` is a thin shadcn-style wrapper (no logic): `DropdownMenu`
   (Root), `DropdownMenuTrigger`, `DropdownMenuContent` (Portal + Content, `align="start"`, `sideOffset={4}`,
-  card tokens from `theme.css`, `animate-fade-in`), `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`
+  card tokens from `theme.css`, `animate-pop-in` / `animate-pop-out` on `data-state`, which the reduced-motion block turns off), `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`
   (with a `Check` indicator), `DropdownMenuItem`, `DropdownMenuSeparator`. Only the parts this change uses.
 - **`BoardMenu`** in `features/projects/ProjectLayout.tsx` (it is small and used only there), props
   `{ slug, boards, current, canCreate, onNew }`. `current` is the `board` URL param, so the trigger always
