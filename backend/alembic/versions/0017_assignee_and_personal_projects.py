@@ -20,9 +20,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("projects", sa.Column("personal_owner_id", sa.Integer(), nullable=True))
-    op.create_unique_constraint(
-        "projects_personal_owner_id_key", "projects", ["personal_owner_id"]
-    )
+    op.create_unique_constraint("projects_personal_owner_id_key", "projects", ["personal_owner_id"])
     op.create_foreign_key(
         "projects_personal_owner_id_fkey", "projects", "users", ["personal_owner_id"], ["id"]
     )
