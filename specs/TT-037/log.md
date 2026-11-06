@@ -1,0 +1,11 @@
+# Activity log: TT-037
+
+_Append-only. Add a row when something happens, not afterwards. Never edit or delete earlier rows; correct with a new row._
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-11-06T21:40Z | 0 | claude (claude-opus-5-5, background agent) | Ticket TT-037 joins branch `fix/tt-033-036-copy-ports-ci-analytics` and PR #34 (TT-033 to TT-036) at the maintainer's request | conversation |
+| 2026-11-06T21:45Z | 0 | claude (claude-opus-5-5, background agent) | Reproduced on stack `tt-033-035` (1440 × 900): blank band of 377 px (Quarters, 3 months), 161 px (Quarters, 6 months), 46 px (Months, 3 months); screenshot `e2e/evidence/roadmap-quarter-before.png` (git-ignored). Cause: `layoutFor` width = days × fixed `PX_PER_DAY`, not tied to the box (`model.ts:78-83`) | scope.md |
+| 2026-11-06T21:50Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope with problem report and D1 as a proposal, 4 requirements, 3 risks, design, 4 tasks | specs/TT-037/ |
+| 2026-11-06T21:50Z | 1 | pending | G1 waiting for maintainer approval | scope.md |
+| 2026-11-06T21:50Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
