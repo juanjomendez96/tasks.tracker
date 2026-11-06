@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.33](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.32...v0.0.33) - 2026-11-06
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- copy over http, configurable ports, admin-only Analytics, CI minutes, roadmap fill (TT-033 to TT-037) ([`149e03c`](https://github.com/juanjomendez96/tasks.tracker/commit/149e03c234033cb5f997452c76f5246e6b05703e)) ([#34](https://github.com/juanjomendez96/tasks.tracker/pull/34)) - Juan José Méndez Torrero, 2026-11-06
+
 ## [0.0.32](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.31...v0.0.32) - 2026-11-04
 
 1 commit: 1 fix.
