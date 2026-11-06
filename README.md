@@ -191,7 +191,8 @@ Application roles, set by an application admin on the **Users** page:
 - **Admin**: manages accounts, creates projects and reads the security events. An admin has no access to
   a project unless it is given a project role.
 - **User**: works in the projects it is a member of.
-- **Auditor**: reads every project and the security events, and changes nothing. No membership is needed.
+- **Auditor**: reads every project (except other people's personal boards) and the security events, and
+  changes nothing. No membership is needed.
 
 Project roles, set by a project admin under the project's **Members** settings (pick a person from the
 list), or by an application admin from the **Users** page:
@@ -252,6 +253,24 @@ task count, done tick and WIP warning; » expands it again. You can still drop a
 column. Collapsing is your own view: it is remembered per board in your browser, and nobody else's board
 changes.
 
+### Assignee, Personal board and My work
+
+A task can be assigned to one person: in the task dialog, pick **Assignee** among the board's editors and
+admins (or **Unassigned**). The card shows their initials, and the history says who assigned whom. Someone
+who later loses access stays assigned, marked **no access**. On a board, the **Assignee** filter shows
+tasks assigned to you, to nobody, or to a username in the URL (`?assignee=ana.garcia`), and can be saved
+as a view.
+
+Each person has a **Personal** board (sidebar → **Personal**) for private to-dos. Nobody else can see it,
+not even application admins or auditors. It has no members and cannot be deleted; you manage its columns,
+fields and tags as its project admin. Claude reaches it with `project: "personal"`.
+
+**My work** (sidebar → **My work**, `/me`) lists every task assigned to you on a board you can see, plus
+your personal tasks, grouped by project and board or by due date (overdue, this week, later, no date).
+Done tasks show when you ask for them. The board's filters work here too and stay in the URL. Click a card
+to open the usual dialog; change its column with the picker under it (only where you may edit); add a
+personal task with **New personal task**. Claude's `list_my_tasks` gives the same list.
+
 ### Task keys
 
 Each task has a key such as `TT-001`. It is the project's key plus a number that counts per project,
@@ -301,7 +320,7 @@ you click any part (title, problem, outcome, notes, status, scores, tags, links)
 
 ### Views and filters
 
-On a board, the filter bar (search, priority, tags, who created it, due date, your own fields) can be
+On a board, the filter bar (search, priority, tags, who created it, due date, assignee, your own fields) can be
 saved as a **view** that appears as a tab. A filtered board is linkable, because its filters live in the
 URL.
 

@@ -13,7 +13,7 @@ security risks are the point of this analysis (ADR-0012)._
 - **Residual risk:** acceptable.
 
 ### RISK-TT-041-02: Someone is given a way into a personal project
-- **Category:** security (access control)
+- **Category:** security (access rights)
 - **Hazard / threat:** the owner or an application admin adds a member or a board role, or a grant of admin rights to every project includes personal ones.
 - **Sequence of events:** the members API, `set_board_member` or `grant_admin_everywhere` used on a personal project.
 - **Harm:** a lasting share of private data.
@@ -73,4 +73,13 @@ security risks are the point of this analysis (ADR-0012)._
 - **Harm:** loss of the owner's records (the history must keep them).
 - **Severity:** moderate  **Probability:** low  **Risk before mitigation:** acceptable
 - **Control:** REQ-TT-041-11 (nobody can delete a personal project)
+- **Residual risk:** acceptable.
+
+### RISK-TT-041-09: A uniqueness refusal hints that a personal project exists
+- **Category:** security (confidentiality)
+- **Hazard / threat:** a project admin who tries a key (e.g. `ANAOWNER`) or a name whose address is `personal-<username>` is told it is taken.
+- **Sequence of events:** project keys and slugs are unique across all projects, personal ones included.
+- **Harm:** someone learns that a person probably opened their personal board; no name, task or content.
+- **Severity:** negligible  **Probability:** low  **Risk before mitigation:** acceptable
+- **Control:** none (accepted: added during the build's security review; hiding it would need per-owner key spaces, a larger change than the harm)
 - **Residual risk:** acceptable.

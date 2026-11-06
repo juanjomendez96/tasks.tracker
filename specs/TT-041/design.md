@@ -94,7 +94,7 @@ digraph personal_rule {
 ## Rejected alternatives
 - A membership row for the owner: every member list, the Users page and People would show the personal project, and an admin could edit it from Access.
 - A separate "personal task" entity: duplicates boards, dialog and MCP tools (the maintainer's decision).
-- Filtering personal projects in each service: many places to forget; the rule belongs in `permissions.py` (ADR-0004).
+- Filtering personal projects in each service: many places to forget; the rule belongs in `permissions.py` (TT-007: the only place that decides access).
 - Assignee by username in REST: the picker has ids; usernames only at the MCP edge.
 - Clearing the assignee when access is lost: the maintainer chose to keep it (D2).
 - A `POST` to create the personal project: creation is idempotent and invisible; one `GET` that ensures it is simpler for the UI and MCP.

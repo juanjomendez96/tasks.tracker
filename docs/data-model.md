@@ -8,10 +8,10 @@ migrations disagree.
 
 | Entity (table) | What it is | Main relations |
 |---|---|---|
-| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas, Notes, NoteGroups and ProjectMemberships; has many ClaudeSessions (optional link) |
+| **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). A person's **personal project** has `personal_owner_id` set (unique: one each, TT-041). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas, Notes, NoteGroups and ProjectMemberships; has many ClaudeSessions (optional link) |
 | **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
 | **Column** (`columns`) | A lane on a board: name, position, optional WIP limit, "counts as done" flag, colour. | belongs to a Board; has many Tasks |
-| **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, start and due dates, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`); optional Milestone (`milestone_id`) |
+| **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, start and due dates, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`); optional Milestone (`milestone_id`); optional assignee User (`assignee_id`, TT-041) |
 | **TaskLink** (`task_links`) | A typed relationship between two tasks, stored once. | `source_id` and `target_id` both point at Tasks |
 | **NoteGroup** (`note_groups`) | A labelled area of the canvas, with a colour, position and size. | belongs to a Project; has many Notes through `Note.group_id` |
 | **Note** (`notes`) | A sticky note on the canvas: markdown text (up to 500 characters), colour, position and size, the author (`user` or `claude`) and the person who made it. A note may keep the idea or task it became. | belongs to a Project; optional NoteGroup (`group_id`); optional Idea (`became_idea_id`) and Task (`became_task_id`); has many Comments |
@@ -36,6 +36,9 @@ migrations disagree.
 Analytics adds no entity. It reads `activity_log`, `tasks`, `columns`, `boards`, `ideas` and `task_links`.
 Done flags and WIP limits are read as they are now, and a move into a deleted column never counts as done
 (see [architecture.md](architecture.md#analytics)).
+
+Migration `0017` (TT-041) adds `tasks.assignee_id` (indexed) and `projects.personal_owner_id` (unique),
+both nullable foreign keys to `users`, with no backfill.
 
 The roadmap adds one table, `milestones`, and two columns on `tasks`. It reads `boards`, `columns`, `tasks`,
 `task_links`, `ideas` and `milestones`. Nothing else is stored for it
@@ -165,6 +168,21 @@ The rules that follow from the tables:
   in `services/projects.py`), even without a role in it; that does not let them read its content. A project
   may have no project admin.
 - Claude sessions that belong to no project can be used by anyone except application auditors, who only read them.
+- A **personal project** (`projects.personal_owner_id`, TT-041, [ADR-0012](adr/0012-personal-projects-are-visible-only-to-their-owner.md))
+  belongs to one person. `permissions.project_role` checks it first: the owner is its project admin, and
+  nobody else has any role there, whatever memberships exist, application admins and application auditors
+  included (404 everywhere, never listed). The owner holds no membership row. It is made on first use
+  (`GET /api/me/personal`, or the project reference `personal`, which always means the caller's own): name
+  "Personal", slug `personal-<username>`, a key from the username, one board with the default columns. It
+  has no members or board roles, cannot be deleted or archived, has no People tab, and the first admin's
+  grant to every project and the Users page's project list skip it. Normal projects cannot take the slug
+  `personal`.
+- A task has at most one **assignee** (`tasks.assignee_id`, TT-041): someone with an enabled account who may
+  write on the task's board (`permissions.writers`: editors and admins after board overrides; the owner on
+  a personal project). An assignee who later loses access stays assigned; task responses then carry
+  `assignee_access: false`. Each change is an `assigned` row in the history.
+- **My work** (`GET /api/me/tasks`, `services/my_work.py`, read only) lists the tasks assigned to the caller
+  in projects they can see now (`visible_clause`) plus their personal project's tasks.
 - A subscriber receives a project's live events only while it may see the project (see
   [architecture.md](architecture.md)).
 
