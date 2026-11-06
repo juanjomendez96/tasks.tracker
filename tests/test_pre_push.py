@@ -1,10 +1,13 @@
 """The pre-push hook's decisions and how it runs its steps (TT-035), without Docker or a network."""
 
 import io
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -160,6 +163,35 @@ class Run(unittest.TestCase):
             Path(tmp, ".env").write_text("TRACKER_SECRET_KEY=x\nAPI_PORT=9000\nWEB_PORT=6173\n")
             ports = pre_push.ports(Path(tmp), {"WEB_PORT": "7173"})
         self.assertEqual(ports, {"WEB_PORT": "7173", "API_PORT": "9000", "DB_PORT": "5432"})
+
+
+GIT_LOCAL = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+)
+
+
+class StepEnvironment(unittest.TestCase):
+    """Git exports GIT_DIR and friends to hooks; the steps must not inherit them (TT-042)."""
+
+    def test_steps_get_the_environment_without_gits_local_variables(self):
+        """TEST-TT-042-01 verifies REQ-TT-042-01."""
+        kept = {"PATH": "/usr/bin", "SKIP_E2E": "1", "WEB_PORT": "6173", "API_PORT": "9000",
+                "DB_PORT": "6432", "GIT_SSH_COMMAND": "ssh"}
+        env = pre_push.step_env({**kept, **{name: "/elsewhere" for name in GIT_LOCAL}})
+        self.assertEqual(env, kept)
+
+    def test_a_steps_git_finds_its_own_repository_while_git_dir_is_set(self):
+        """TEST-TT-042-02 verifies REQ-TT-042-02: what broke the session-hook tests in the hook."""
+        with tempfile.TemporaryDirectory() as tmp:
+            other, mine = Path(tmp, "other"), Path(tmp, "mine")
+            for repo in (other, mine):
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git")}):
+                cmd = ["git", "-C", str(mine), "rev-parse", "--absolute-git-dir"]
+                code, out = pre_push.runner(cmd, capture=True)
+            self.assertEqual(code, 0)
+            self.assertEqual(Path(out.strip()).resolve(), (mine / ".git").resolve())
 
 
 if __name__ == "__main__":

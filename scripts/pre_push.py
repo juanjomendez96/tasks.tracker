@@ -24,6 +24,13 @@ ZERO = "0" * 40
 SKIPPED = ("refs/heads/main", "refs/heads/pr-evidence")
 PORT_DEFAULTS = {"WEB_PORT": "5173", "API_PORT": "8000", "DB_PORT": "5432"}
 HEALTH_WAIT = 180  # seconds
+# What `git rev-parse --local-env-vars` prints; the steps never inherit them (TT-042).
+GIT_LOCAL_VARS = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+    "GIT_SHALLOW_FILE", "GIT_COMMON_DIR",
+)
 EXEC = ["docker", "compose", "exec", "-T"]
 COMMANDS = {
     "lint": [
@@ -119,8 +126,17 @@ def ports(root, environ):
     return found
 
 
+def step_env(environ):
+    """The environment for a step: everything except git's local variables (TT-042).
+
+    Git exports some of them (GIT_DIR, ...) to hooks; a step's own `git -C <dir>` would obey them.
+    """
+    return {k: v for k, v in environ.items() if k not in GIT_LOCAL_VARS}
+
+
 def runner(cmd, capture=False):
-    done = subprocess.run(cmd, cwd=ROOT, capture_output=capture, text=True)
+    env = step_env(os.environ)
+    done = subprocess.run(cmd, cwd=ROOT, capture_output=capture, text=True, env=env)
     return done.returncode, done.stdout if capture else ""
 
 
