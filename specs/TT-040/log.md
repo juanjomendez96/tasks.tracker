@@ -1,0 +1,10 @@
+# Activity log: TT-040
+
+_Append-only. Add a row when something happens, not afterwards. Never edit or delete earlier rows; correct with a new row._
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-11-07T01:00Z | 0 | claude (claude-opus-5-5, background agent) | Started TT-040 in worktree branch `fix/tt-040-themes-user-menu`, stack `tt-040` (ports 6373/9200/6632/9280) | conversation |
+| 2026-11-07T01:00Z | 1 | main session (on the maintainer's behalf, delegated overnight 2026-11-07) | G1 approved: build the proposal as written; D1 the choice is saved on the account (maintainer's decision), localStorage as a guarded cache; D2 System is the default mode; D3 Security moves into the menu; D4 the five presets | scope.md |
+| 2026-11-07T01:00Z | 2+3 | main session (on the maintainer's behalf, delegated overnight 2026-11-07) | G2+G3 approved (Class A): JSONB `users.preferences`, `GET`/`PATCH /api/me/preferences` validated against known presets and modes, not a security event, routes excluded from MCP with a reason, contrast test ink/surface >= 4.5:1 per preset x mode | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-07T01:05Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec written to the approved decisions: 9 requirements, 4 risks, design, 4 tasks | specs/TT-040/ |
