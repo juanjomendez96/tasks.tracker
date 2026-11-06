@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.34](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.33...v0.0.34) - 2026-11-06
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- project Ideas page waits for its project; pre-push hook drops git's local variables (TT-038, TT-042) ([`25b3af1`](https://github.com/juanjomendez96/tasks.tracker/commit/25b3af1629e05f3e9212c3602659fee4c633db73)) ([#35](https://github.com/juanjomendez96/tasks.tracker/pull/35)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.33](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.32...v0.0.33) - 2026-11-06
 
 1 commit: 1 fix.
