@@ -49,8 +49,9 @@ admin-qr:
 migrate:
 	docker compose exec api alembic upgrade head
 
+# Backend tests on up to 4 workers, one database each (TT-039). PYTEST_ADDOPTS="-n 0" runs them serially.
 test:
-	docker compose exec api pytest
+	docker compose exec -e PYTEST_ADDOPTS api pytest
 
 fmt:
 	docker compose exec api ruff format app tests

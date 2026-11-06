@@ -278,8 +278,9 @@ test.describe("the timeline", () => {
     await section.getByRole("button", { name: "Delete Beta 2" }).click();
     await page.getByRole("button", { name: "Delete milestone" }).click();
     await expect(section.getByRole("button", { name: /Name of Beta 2/ })).toHaveCount(0);
-    const left = (await (await plan.seed.api.get(`/api/projects/${plan.seed.project.id}/milestones`)).json()) as { name: string }[];
-    expect(left.map((m) => m.name)).toEqual(["v1", "v2"]);
+    // The API right after a click: poll, the delete may still be on its way (TT-039, under load).
+    const left = async () => ((await (await plan.seed.api.get(`/api/projects/${plan.seed.project.id}/milestones`)).json()) as { name: string }[]).map((m) => m.name);
+    await expect.poll(left).toEqual(["v1", "v2"]);
   });
 
   test("a date change made elsewhere reaches every open roadmap", async ({ page, context }) => {
@@ -520,7 +521,9 @@ test.describe("moving the plan", () => {
     await drag(page, { x: front.x0 + 2, y: front.y }, -2 * front.ppd);
     await expect.poll(async () => (await stored(ids.edger)).start_date).toBe(isoIn(1));
     expect(started.map((b) => JSON.parse(b)).at(-1)).toEqual({ start_date: isoIn(1) });
-    // a bar cannot be dragged past its other end: it stops at one day
+    // a bar cannot be dragged past its other end: it stops at one day. Wait for the page to show the
+    // new start first, as above for the end: on a busy machine the refetch lags (TT-039).
+    await expect(page.locator(`button[data-task-id="${ids.edger}"]`)).toHaveAttribute("data-start", isoIn(1));
     const squeeze = await bar(page, ids.edger);
     await drag(page, { x: squeeze.x1 - 2, y: squeeze.y }, -40 * squeeze.ppd);
     await expect.poll(async () => (await stored(ids.edger)).due_date).toBe(isoIn(1));
@@ -593,7 +596,7 @@ test.describe("moving the plan", () => {
 
 // --- 500 tasks ----------------------------------------------------------------------------------
 
-test("500 tasks stay responsive: the API answers fast and the page draws within two seconds", async ({ page }) => {
+test("500 tasks stay responsive: the API answers fast and the page draws within two seconds", { tag: "@alone" }, async ({ page }) => {
   // TEST-TT-010-30 verifies REQ-TT-010-29 (the page side; the API side is a backend test too).
   test.setTimeout(180_000);
   const big = await seedProject("roadmap 500");

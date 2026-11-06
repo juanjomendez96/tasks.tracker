@@ -1,9 +1,8 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
-import path from "node:path";
-import { AUTH_DIR, createPerson, retire } from "../auth";
+import { createPerson, retire, runFiles } from "../auth";
 import { type Seed, evidence, runAccount, seedProject, sessionApi } from "../helpers";
 
-const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
+const ADMIN_STATE = runFiles().state;
 
 let seed: Seed;
 
@@ -164,7 +163,9 @@ test.describe("notes on the canvas", () => {
     await page.mouse.move(box.x + 500, box.y + 300);
     await page.mouse.wheel(0, 400);
     await expect(level).not.toHaveText("200%");
-    expect(requests.filter((r) => !r.includes("/api/events"))).toEqual([]);
+    // Nothing saved, the canvas not reloaded. Other files' live events (a deleted project is told to
+    // everyone) may refetch the project list meanwhile: they run at the same time (TT-039).
+    expect(requests.filter((r) => !r.startsWith("GET ") || r.includes("/canvas") || r.includes("/notes"))).toEqual([]);
 
     // fit all brings every note into view
     const far = await addNote(seed, "Far away", 3000, 2000);
@@ -280,7 +281,7 @@ test.describe("notes on the canvas", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("300 notes show within two seconds and a drag starts within 100 ms", async ({ page }) => {
+  test("300 notes show within two seconds and a drag starts within 100 ms", { tag: "@alone" }, async ({ page }) => {
     // TEST-TT-011-31 verifies REQ-TT-011-28. Measured on the dev stack (Vite dev server, not a build),
     // from a click on the Canvas tab in a running app: a cold page load would time the dev server
     // serving every module of the app, which a build bundles.

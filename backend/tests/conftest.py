@@ -1,8 +1,20 @@
 import os
+import re
+
+
+def worker_database(worker: str | None) -> str:
+    """The test database of a pytest-xdist worker (`gw0` -> `tracker_test_gw0`), so parallel
+    workers never empty each other's tables (TT-039). Without xdist: `tracker_test`."""
+    if not worker:
+        return "tracker_test"
+    if not re.fullmatch(r"gw\d+", worker):
+        raise ValueError(f"unexpected xdist worker id {worker!r}")
+    return f"tracker_test_{worker}"
+
 
 # Must happen before any `app` import: point the app at a dedicated test database.
 _base = os.environ.get("DATABASE_URL", "postgresql+asyncpg://tracker:tracker@db:5432/tracker")
-TEST_DB = "tracker_test"
+TEST_DB = worker_database(os.environ.get("PYTEST_XDIST_WORKER"))
 os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
 os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE="  # 32 bytes
 os.environ["TRACKER_ADMIN_USERNAME"] = ""

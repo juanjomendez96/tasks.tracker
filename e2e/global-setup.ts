@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { AUTH_DIR, adminAccount, createPerson, signIn } from "./auth";
+import type { FullConfig } from "@playwright/test";
+import { AUTH_DIR, adminAccount, createPerson, runFiles, signIn } from "./auth";
 
 /**
- * Signs in once as the bootstrap admin, creates this run's own admin account (disabled again in the
- * teardown), gives it a personal API token and saves its browser session. The tests use the token
- * to seed data, as Claude would, and the session to drive the browser.
+ * Signs in once as the bootstrap admin and creates this run's admin accounts, one per worker
+ * (disabled again in the teardown), each with a personal API token and a saved browser session. The
+ * tests use the token to seed data, as Claude would, and the session to drive the browser.
  */
-export default async function globalSetup() {
+export default async function globalSetup(config: FullConfig) {
   mkdirSync(AUTH_DIR, { recursive: true });
   const { api: bootstrap, csrf } = await signIn(adminAccount());
   const admin = await (async () => {
@@ -20,10 +20,14 @@ export default async function globalSetup() {
       extraHTTPHeaders: { "X-CSRF-Token": csrf },
     });
   })();
-  const person = await createPerson(admin, "admin");
-  const made = await person.api.post("/api/tokens", { data: { name: "e2e run" } });
-  const token = (await made.json()).token as string;
-  writeFileSync(path.join(AUTH_DIR, "admin.json"), JSON.stringify(await person.api.storageState()));
-  writeFileSync(path.join(AUTH_DIR, "run.json"), JSON.stringify({ username: person.username, id: person.id, token }));
-  await Promise.all([bootstrap.dispose(), admin.dispose(), person.api.dispose()]);
+  for (let slot = 0; slot < config.workers; slot++) {
+    const person = await createPerson(admin, "admin");
+    const made = await person.api.post("/api/tokens", { data: { name: "e2e run" } });
+    const token = (await made.json()).token as string;
+    const files = runFiles(slot);
+    writeFileSync(files.state, JSON.stringify(await person.api.storageState()));
+    writeFileSync(files.run, JSON.stringify({ username: person.username, id: person.id, token }));
+    await person.api.dispose();
+  }
+  await Promise.all([bootstrap.dispose(), admin.dispose()]);
 }

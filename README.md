@@ -513,7 +513,8 @@ are plain code you own.
 
 ## Development
 
-- `make test`: backend tests (pytest) against a real Postgres.
+- `make test`: backend tests (pytest) against a real Postgres, on up to 4 workers with a database each
+  (`tracker_test_gw0`, ...). `PYTEST_ADDOPTS="-n 0" make test` runs them one at a time, for debugging.
 - `make fmt`: format the backend code with ruff.
 - `make logs`: follow the containers' logs.
 - `make shell-db`: open a `psql` shell on the database.
@@ -564,9 +565,14 @@ PR comment that shows them, so the PR reviewer sees what the UI looked like at t
 points the tests at this checkout's stack (`E2E_BASE_URL` and `E2E_API_URL` from `WEB_PORT` and
 `API_PORT`); set them yourself to test another instance. The tests sign in as an application admin, taken
 from `E2E_ADMIN_USERNAME`, `E2E_ADMIN_PASSWORD` and `E2E_ADMIN_TOTP_SECRET` or, if those are unset, from
-the `TRACKER_ADMIN_*` values in `.env`. Each run then creates its own account and token and disables the
-account at the end. The browser runs on the host;
+the `TRACKER_ADMIN_*` values in `.env`. Each run then creates one account and token per worker and
+disables them at the end. The browser runs on the host;
 only the app is in Docker.
+
+The spec files run on 4 workers at once (`E2E_WORKERS=2 make e2e`, or `E2E_WORKERS=50%`, changes that);
+the tests of one file run in order on one worker. Tests that measure speed or seed hundreds of tasks are
+tagged `@alone` and run after the others, one at a time. A new spec file must not depend on another
+file, and makes its own projects and accounts (`seedProject`, `createPerson`).
 
 ## CI and releases
 
