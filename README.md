@@ -81,6 +81,8 @@ HTTPS, and this repository has no TLS setup.
    with your `WEB_PORT`)
    from your phone, tablet or laptop on the same Wi-Fi.
 3. If macOS asks, allow incoming connections for Docker in the firewall.
+   Copy buttons work there too: over plain HTTP the browser has no Clipboard API, so the app falls back
+   to the older copy command, and if even that is blocked it says so and selects the text for Ctrl+C / ⌘C.
 4. For daily phone use prefer the production build on port 8080 (`WEB_PROD_PORT`):
    `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
 

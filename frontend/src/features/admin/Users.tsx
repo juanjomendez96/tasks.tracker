@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -228,6 +229,9 @@ function Credentials({ username, password }: { username: string; password: strin
       <p>
         Temporary password <code className="text-ink select-all">{password}</code>
       </p>
+      <div className="mt-2 flex flex-col items-start gap-2">
+        <CopyButton value={`Username: ${username}\nTemporary password: ${password}`} />
+      </div>
       <p className="mt-2 text-ink-soft">
         Pass these on in person: there is no email. They are asked to choose their own password, and to set up an
         authenticator app, at the first sign-in.

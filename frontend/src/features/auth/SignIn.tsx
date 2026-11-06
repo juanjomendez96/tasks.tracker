@@ -1,6 +1,7 @@
-import { Check, Copy, KeyRound, ShieldCheck, SquareKanban } from "lucide-react";
+import { KeyRound, ShieldCheck, SquareKanban } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { api } from "@/lib/api";
 import { useSignedIn } from "@/lib/auth";
 import type { EnrolStart, Me } from "@/lib/types";
@@ -184,15 +185,6 @@ export function SignIn() {
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
-    } catch {
-      /* clipboard can be blocked; the codes are on screen */
-    }
-  };
   return (
     <div className="flex flex-col gap-4">
       <Heading
@@ -207,10 +199,9 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           <li key={c}>{c}</li>
         ))}
       </ul>
-      <Button type="button" variant="outline" size="sm" onClick={copy} className="self-start">
-        {copied ? <Check size={13} /> : <Copy size={13} />}
-        {copied ? "Copied" : "Copy all"}
-      </Button>
+      <div className="flex flex-col items-start gap-2">
+        <CopyButton value={codes.join("\n")} label="Copy all" />
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />I have saved
         these codes

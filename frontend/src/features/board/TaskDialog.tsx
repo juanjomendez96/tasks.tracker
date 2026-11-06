@@ -1,9 +1,10 @@
-import { Ban, CalendarDays, Check, ClipboardCheck, Copy, CornerLeftUp, FileText, Flag, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Ban, CalendarDays, Check, ClipboardCheck, CornerLeftUp, FileText, Flag, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
@@ -248,7 +249,6 @@ function TaskDetails({
 }) {
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [copied, setCopied] = useState(false);
   const keys = ["board", "idea", "links", "activity", "roadmap"];
   const patch = useInvalidating((data: Parameters<typeof api.updateTask>[1]) => api.updateTask(task.id, data), keys);
   const moveColumn = useInvalidating((columnId: number) => api.moveTask(task.id, { column_id: columnId }), keys);
@@ -267,12 +267,6 @@ function TaskDetails({
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
   const error = patch.error ?? moveColumn.error ?? moveBoard.error;
 
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
-  const copyKey = () => navigator.clipboard?.writeText(task.key).then(() => setCopied(true), () => {});
 
   const main = (
     <>
@@ -340,16 +334,15 @@ function TaskDetails({
       <SideSection title="Properties">
         <dl className="flex flex-col gap-2">
           <Fact label="Key">
-            <button
-              type="button"
-              onClick={copyKey}
-              title="Copy the task key"
-              aria-label={`Task key ${task.key}. Click to copy`}
+            <CopyButton
+              plain
+              value={task.key}
+              ariaLabel={`Task key ${task.key}. Click to copy`}
+              iconSize={11}
               className="inline-flex w-fit items-center gap-1 rounded px-1 py-0.5 font-mono text-xs font-semibold text-ink-soft hover:bg-surface hover:text-ink"
             >
               {task.key}
-              {copied ? <Check size={11} className="text-ok" /> : <Copy size={11} />}
-            </button>
+            </CopyButton>
           </Fact>
           <Fact label="Status">
             <PickBadge

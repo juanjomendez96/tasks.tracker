@@ -1,7 +1,8 @@
-import { Check, Copy, KeyRound, Trash2 } from "lucide-react";
+import { KeyRound, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { api } from "@/lib/api";
 import { useInvalidating, useTokens } from "@/lib/queries";
 
@@ -14,7 +15,6 @@ export function Tokens() {
   const [name, setName] = useState("");
   const [expires, setExpires] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const create = useInvalidating(api.createToken, ["tokens"]);
   const revoke = useInvalidating(api.revokeToken, ["tokens"]);
 
@@ -26,20 +26,11 @@ export function Tokens() {
       {
         onSuccess: (made) => {
           setFresh(made.token);
-          setCopied(false);
           setName("");
           setExpires("");
         },
       },
     );
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(fresh ?? "");
-      setCopied(true);
-    } catch {
-      /* clipboard can be blocked; the token is on screen */
-    }
   };
 
   return (
@@ -51,10 +42,7 @@ export function Tokens() {
             {fresh}
           </code>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={copy}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy"}
-            </Button>
+            <CopyButton value={fresh} />
             <Button size="sm" variant="ghost" onClick={() => setFresh(null)}>
               I have saved it
             </Button>
