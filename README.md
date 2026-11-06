@@ -494,9 +494,30 @@ are plain code you own.
 - `make fmt`: format the backend code with ruff.
 - `make logs`: follow the containers' logs.
 - `make shell-db`: open a `psql` shell on the database.
-- `python3 -m unittest discover -s tests`: the release tooling tests. They use only the standard library
-  and run on the host without Docker.
-- `make e2e`: the browser tests (see below).
+- `python3 -m unittest discover -s tests` (or `make unit`): the release tooling, script and docs tests.
+  They use only the standard library and run on the host without Docker.
+- `make e2e`: the browser tests (see below); `make e2e-changed` runs only those affected by your changes
+  since `origin/main`, for quick runs while working.
+- `make check`: everything CI runs (backend tests, ruff, `alembic check`, typecheck and build, unit tests)
+  plus the browser tests. Green here means green in CI.
+
+### Checks before every push
+
+CI no longer runs the browser tests (TT-035, [ADR-0011](docs/adr/0011-run-browser-tests-locally-before-push.md)):
+they run on your machine, before every push, through a versioned git hook. Install it once per clone
+(every worktree shares it):
+
+```bash
+make install-git-hooks   # git config core.hooksPath .githooks
+```
+
+`git push` then runs [`scripts/pre_push.py`](scripts/pre_push.py) against this checkout's own stack
+(starting it with `make up` if it is down): ruff, typecheck and the unit tests, then `make e2e`. A failure
+stops the push and says which step failed (Playwright's output is in `e2e/test-results`). Pushes of only
+`*.md`, `docs/` or `specs/` run just the unit tests; pushes to `main` or `pr-evidence`, tags and branch
+deletions run nothing. `SKIP_E2E=1 git push` skips the browser tests, and `git push --no-verify` skips
+everything: use them only when you know why. The hook refuses to push a branch that is not checked out in
+the folder you push from, because it would test another tree: push from the worktree that has it.
 
 Production-like run: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`
 (UI on :8080, or `WEB_PROD_PORT`). The built UI holds no secret: everyone signs in with their own account, as in development.
@@ -513,8 +534,8 @@ make e2e           # run the tests; screenshots land in e2e/evidence/ (git-ignor
 make evidence      # run them, then attach the screenshots to this branch's PR
 ```
 
-A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence` (and the
-`e2e` CI job, on every PR from this repository) runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
+A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence`, run from your
+machine once the PR exists, runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
 It pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
 PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. `make e2e`
 points the tests at this checkout's stack (`E2E_BASE_URL` and `E2E_API_URL` from `WEB_PORT` and
@@ -528,7 +549,7 @@ only the app is in Docker.
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | every PR and push to `main` | unit tests for the version logic; backend: ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend: typecheck and build; end-to-end browser tests with Playwright; and a check that the PR title is a Conventional Commit |
+| [`ci.yml`](.github/workflows/ci.yml) | every PR (and by hand), not on merges to `main`; a newer push cancels the older run | one quick job: the PR title is a Conventional Commit, the unit tests, and which folders changed ([`scripts/changes.py`](scripts/changes.py)); backend (only when `backend/` or `.github/` changed): ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend (only when `frontend/` or `.github/` changed): typecheck and build. The browser tests run locally before each push (see [Checks before every push](#checks-before-every-push)) |
 | [`release.yml`](.github/workflows/release.yml) | push to `main` | works out the next version, updates the version in `backend/pyproject.toml` and `frontend/package.json` (and its lockfile), adds the release entry to [`CHANGELOG.md`](CHANGELOG.md), commits `chore(release): vX.Y.Z`, creates the `vX.Y.Z` tag and a GitHub release with the same notes |
 
 Versioning follows Conventional Commits since the last `v*` tag. The highest bump wins:

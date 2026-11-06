@@ -59,12 +59,15 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 ## Browser tests and evidence
 - `e2e/` is a Playwright package that drives the running stack (`make e2e`; first `make e2e-install`). Tests seed their own project via `seedProject()` in `e2e/helpers.ts` and delete it in `afterAll`; never rely on or modify the user's real projects. Prefer role/label selectors, and `expect.poll` for anything that reads the API right after a click.
 - A UI change needs a test and a screenshot: call `evidence(page, "kebab-name")` at the state worth showing, then `make evidence` attaches the PNGs to the PR as a comment (`scripts/publish_evidence.py`, images pushed to the `pr-evidence` branch). Look at the PNGs yourself (Read tool) before posting; they are the only way to see the UI in a session without a browser tool.
-- The `e2e` job in `ci.yml` does the same on every same-repo PR, so the PR comment stays current with each push.
+- CI does not run e2e (TT-035, ADR-0011): the versioned pre-push hook (`.githooks/pre-push` → `scripts/pre_push.py`, installed by `make install-git-hooks`) runs ruff, typecheck, the unit tests and `make e2e` against the checkout's own stack before every push (docs-only pushes: unit tests only; `SKIP_E2E=1` skips e2e; `--no-verify` skips all). Its decisions are a pure `plan()` unit-tested in `tests/test_pre_push.py`. Post evidence with `make evidence` from the laptop after the PR exists.
+- `ci.yml` runs on pull requests only, cancels older runs of the same ref, and its one quick `checks` job (PR title, unit tests, `scripts/changes.py`) decides through job outputs whether `backend` and `frontend` run (`.github/**` runs both). Skip jobs with `if:` on those outputs, never with workflow-level `paths:`.
 
 ## Commands
 - `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`, with a generated `TRACKER_SECRET_KEY` and admin password, printed once; `WEB_PORT`, `API_PORT`, `DB_PORT`, `WEB_PROD_PORT` and `COMPOSE_PROJECT_NAME` set in the environment go into the new `.env`, and `CORS_ORIGINS` / `TRACKER_PUBLIC_URL` follow `WEB_PORT`)
 - `make admin-qr`: prints the QR code for `TRACKER_ADMIN_TOTP_SECRET`
 - `make migrate`, `make test`, `make fmt`, `make shell-db`
+- `make check`: everything CI runs plus e2e; `make lint`, `make typecheck`, `make unit` are its parts (run in the containers, unit on the host); `make e2e-changed` runs only the specs changed since `origin/main`
+- `make install-git-hooks`: the pre-push hook (TT-035)
 - New migration: `docker compose run --rm --no-deps -v "$PWD/backend/alembic:/app/alembic" api alembic revision --autogenerate -m "msg"`
 
 ## Conventions

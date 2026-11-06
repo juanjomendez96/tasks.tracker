@@ -33,11 +33,17 @@ another task's session:
   `docker compose` calls there use that stack; set `TRACKER_ADMIN_TOTP_SECRET` in that `.env` for e2e.
 - Agents cannot ask the maintainer: the session that started them relays the gates (G1, G2+G3, G4) and
   the decisions, and opens and merges the PR only after G4.
+- Pushing runs the pre-push hook (`make install-git-hooks`, TT-035): the checks and the whole browser suite
+  against the worktree's own stack, which takes several minutes. Claude runs `git push` from the task's
+  worktree with `run_in_background` (the foreground limit is 10 minutes), never from another checkout
+  (the hook refuses) and never with `--no-verify` or `SKIP_E2E=1` unless the maintainer says so.
 
 ## Definition of done
 - The tests that describe the change were written first and now pass, together with the rest of the
-  suite (`make test`, `python3 -m unittest discover -s tests`, `make e2e`).
+  suite: `make check` (backend tests, ruff, `alembic check`, typecheck and build, unit tests, `make e2e`).
+  CI no longer runs the browser tests; the pre-push hook does, and `make check` is the proof at G4.
 - Linters and typecheck are clean (ruff, `tsc`), and `alembic check` is clean for model changes.
 - Docs that describe the behaviour (README, CLAUDE.md) are updated in the same change.
-- UI changes have a Playwright test with a screenshot (`evidence(page, "name")`) for the PR.
+- UI changes have a Playwright test with a screenshot (`evidence(page, "name")`), posted to the PR with
+  `make evidence` from the laptop.
 - The change followed the development lifecycle in [docs/samd/sdlc.md](docs/samd/sdlc.md).
