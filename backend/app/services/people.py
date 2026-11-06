@@ -57,7 +57,8 @@ async def _access(db: AsyncSession, principal: Principal, project_ref: int | str
     """The project, if the person is one of its admins and it shows per-person numbers."""
     project = await projects.get_project(db, principal, project_ref)
     await analytics.admin_or_404(db, principal, project.id, project_ref)
-    if (project.settings or {}).get("people_metrics", True) is False:
+    if (project.settings or {}).get("people_metrics", True) is False or project.personal:
+        # A personal project has one person in it: no People tab (TT-041).
         raise NotFound(f"project {project_ref!r} has no per-person numbers")
     return project
 

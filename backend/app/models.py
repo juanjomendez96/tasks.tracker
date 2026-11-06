@@ -129,6 +129,14 @@ class Project(TimestampMixin, Base):
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     # e.g. {"priority_colors": {"urgent": "#e5483a"}}
     settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Set on a person's personal project (TT-041, ADR-0012): only that person can see it.
+    personal_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, unique=True
+    )
+
+    @property
+    def personal(self) -> bool:
+        return self.personal_owner_id is not None
 
     # Not a column: set by services.projects.annotate_roles() for the person asking.
     my_role = None  # str | None
@@ -271,16 +279,26 @@ class Task(TimestampMixin, Base):
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Who the task is for (TT-041): someone who may write on its board when assigned.
+    assignee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
 
     column: Mapped[Column] = relationship(back_populates="tasks")
     # Only read, to build `key`; always loaded together with the task.
     project: Mapped[Project] = relationship(lazy="joined", innerjoin=True, viewonly=True)
     # Loaded with the task so responses can name it; set through `milestone_id` (services.tasks).
     milestone: Mapped[Milestone | None] = relationship(lazy="joined")
+    # Loaded with the task so responses can name the assignee; set through services.tasks.
+    assignee_user: Mapped["User | None"] = relationship(lazy="joined")
 
     @property
     def key(self) -> str:
         return f"{self.project.key}-{self.number:03d}"
+
+    @property
+    def assignee(self) -> str | None:
+        return self.assignee_user.username if self.assignee_user else None
 
     # Not columns: filled in by services.links.annotate() so cards can show link indicators.
     link_count = 0
@@ -288,6 +306,7 @@ class Task(TimestampMixin, Base):
     subtask_count = 0
     subtasks_done = 0
     parent_key = None
+    assignee_access = True  # False when the assignee can no longer see the task (TT-041)
 
 
 class Comment(Base):

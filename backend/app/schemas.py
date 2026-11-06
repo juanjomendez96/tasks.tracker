@@ -98,6 +98,8 @@ class ProjectOut(ORM):
     settings: ProjectSettings
     # The caller's role in this project (admin, editor, reviewer, auditor); the UI hides what it forbids.
     my_role: str | None = None
+    # The caller's own personal project (TT-041): nobody else ever sees one.
+    personal: bool = False
 
 
 # --- Boards & columns --------------------------------------------------------

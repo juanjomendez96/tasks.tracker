@@ -121,7 +121,9 @@ async def grant_admin_everywhere(db: AsyncSession, user: User) -> None:
             )
         ).all()
     )
-    for project_id in (await db.scalars(select(Project.id))).all():
+    # Never someone's personal project: nobody but its owner has a role there (TT-041).
+    everyone_s = select(Project.id).where(Project.personal_owner_id.is_(None))
+    for project_id in (await db.scalars(everyone_s)).all():
         if project_id not in member_of:
             db.add(ProjectMembership(project_id=project_id, user_id=user.id, role="admin"))
 
