@@ -16,3 +16,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T21:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
 | 2026-11-06T21:20Z | 5 | claude (claude-opus-5-5, background agent) | Docs-only push check: the hook, fed the range from 3e223f9 to the commit that adds this row (only `specs/TT-035/log.md`), plans the unit tests only; result in the next row | specs/TT-035/log.md |
 | 2026-11-06T21:22Z | 5 | claude (claude-opus-5-5, background agent) | Docs-only push check result: `scripts/pre_push.py` (what `.githooks/pre-push` runs) ran only `unit` (105 OK) and exited 0 for 3e223f9..fb714cd | specs/TT-035/log.md |
+| 2026-11-06T21:30Z | 6 | maintainer | G4 approved (relayed): docs, PR summary and verification; push once with --no-verify (make check green on c6f4553, later commits docs only) | verification.md |

@@ -14,3 +14,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T21:10Z | 4 | claude (claude-opus-5-5, background agent) | Built test-first (a693ece, c6f4553): 24 pytest and 2 Playwright tests seen failing, then green; docs updated | specs/TT-036/tasks.md |
 | 2026-11-06T21:10Z | 5 | claude (claude-opus-5-5, background agent) | `make check` green on c6f4553; verification.md filled (self-review); trace check run | specs/TT-036/verification.md |
 | 2026-11-06T21:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-06T21:30Z | 6 | maintainer | G4 approved (relayed): docs, PR summary and verification; push once with --no-verify (make check green on c6f4553, later commits docs only) | verification.md |
