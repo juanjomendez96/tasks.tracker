@@ -1,3 +1,4 @@
+import re
 import sys
 import tempfile
 import unittest
@@ -53,7 +54,7 @@ class PortsTests(unittest.TestCase):
         for line in ("WEB_PORT=6173", "API_PORT=9000", "DB_PORT=6432", "WEB_PROD_PORT=9080",
                      "COMPOSE_PROJECT_NAME=tt-x", 'CORS_ORIGINS=["http://localhost:6173"]',
                      "TRACKER_PUBLIC_URL=http://localhost:6173"):
-            self.assertRegex(text, rf"(?m)^{line.replace('[', '[[]')}$")
+            self.assertRegex(text, rf"(?m)^{re.escape(line)}$")
 
     def test_a_port_must_be_a_number(self):
         with self.assertRaises(SystemExit):
