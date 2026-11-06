@@ -8,3 +8,5 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T19:25Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope, 6 requirements, 4 risks, design, 6 tasks; `.mcp.json` `${VAR:-default}` expansion confirmed in the Claude Code docs (code.claude.com/docs/en/mcp) | specs/TT-034/ |
 | 2026-11-06T19:25Z | 1 | pending | G1 waiting for maintainer approval | scope.md |
 | 2026-11-06T19:25Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T19:40Z | 1 | maintainer | G1 approved (relayed); decisions: as proposed | scope.md |
+| 2026-11-06T19:40Z | 2+3 | maintainer | G2+G3 approved (relayed) | requirements.md, risk.md, design.md, tasks.md |

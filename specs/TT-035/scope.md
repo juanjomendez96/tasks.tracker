@@ -1,6 +1,6 @@
 # Scope: TT-035 Cut CI minutes: browser tests run locally before every push
 
-_Change type: improvement (released as `fix:`, patch). Ticket: TT-035. Status: draft for gate G1._
+_Change type: improvement (released as `fix:`, patch). Ticket: TT-035. Status: G1 approved (relayed, 2026-11-06)._
 _Shares one branch (`fix/tt-033-036-copy-ports-ci-analytics`) and one PR with TT-033, TT-034 and TT-036, at the
 maintainer's request, to save GitHub Actions minutes. Built last: the hook runs the suite the other three
 change, and needs TT-034's ports to run in a worktree._

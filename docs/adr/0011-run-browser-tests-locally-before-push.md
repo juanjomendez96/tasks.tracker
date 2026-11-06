@@ -1,6 +1,6 @@
 # ADR-0011: Run browser tests locally before push, not in CI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-06
 - **Change:** TT-035
 - **Requirements:** REQ-TT-035-01, REQ-TT-035-03, REQ-TT-035-04, REQ-TT-035-06, REQ-TT-035-08, REQ-TT-035-09

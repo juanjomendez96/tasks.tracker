@@ -8,3 +8,6 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T19:25Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope with D1-D7 as proposals, 10 requirements, 5 risks, design, 8 tasks; ADR-0011 (Proposed); xdist and parallel e2e proposed out of scope (shared test database) | specs/TT-035/ |
 | 2026-11-06T19:25Z | 1 | pending | G1 waiting for maintainer approval | scope.md |
 | 2026-11-06T19:25Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T19:40Z | 1 | maintainer | G1 approved (relayed); decisions: D1-D6 as proposed (D3, D4 logged as ideas by the coordinator), check names and points 13-15 as proposed | scope.md |
+| 2026-11-06T19:40Z | 2+3 | maintainer | G2+G3 approved (relayed) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T19:40Z | 3 | maintainer | ADR-0011 accepted (relayed) | docs/adr/0011-run-browser-tests-locally-before-push.md |

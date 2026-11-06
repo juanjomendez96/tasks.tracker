@@ -1,6 +1,6 @@
 # Requirements: TT-033
 
-_EARS wording. Status: draft for gate G2. Total: 5 requirements._
+_EARS wording. Status: G2 approved (relayed, 2026-11-06). Total: 5 requirements._
 
 ### REQ-TT-033-01: Copy with the Clipboard API
 - **Statement:** WHEN a Copy button is activated AND `navigator.clipboard.writeText` is available and succeeds, the application shall put exactly the button's value on the clipboard and show "Copied" on the button for about 1.5 seconds.

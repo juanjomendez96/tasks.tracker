@@ -1,7 +1,7 @@
 # Tasks: TT-033
 
 _Ordered; one red-green-refactor cycle each; one commit for the whole task (`fix(TT-033): ...`). Built
-third, on stack `tt-033-035`. Status: draft for gate G3._
+third, on stack `tt-033-035`. Status: G3 approved (relayed, 2026-11-06)._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|

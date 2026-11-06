@@ -1,6 +1,6 @@
 # Requirements: TT-034
 
-_EARS wording. Status: draft for gate G2. Total: 6 requirements._
+_EARS wording. Status: G2 approved (relayed, 2026-11-06). Total: 6 requirements._
 
 ### REQ-TT-034-01: Today's ports by default
 - **Statement:** WHERE none of `WEB_PORT`, `API_PORT`, `DB_PORT` and `WEB_PROD_PORT` is set, the compose files shall publish db on `127.0.0.1:5432`, api on `127.0.0.1:8000`, web on `${BIND_ADDRESS}:5173` and the production web on `${BIND_ADDRESS}:8080`.

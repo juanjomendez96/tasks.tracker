@@ -1,7 +1,7 @@
 # Design: TT-035
 
-_Status: draft for gate G3 (Class A: one approval with G2). Assumes D1 to D7 as proposed. ADR-0011
-(Proposed) records moving e2e from CI to the pre-push hook._
+_Status: G2+G3 approved (relayed, 2026-11-06). D1 to D7 approved as proposed. ADR-0011
+(Accepted) records moving e2e from CI to the pre-push hook._
 
 ## Approach
 

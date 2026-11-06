@@ -1,6 +1,6 @@
 # Design: TT-034
 
-_Status: draft for gate G3 (Class A: one approval with G2). No ADR: no new item, interface or SOUP._
+_Status: G2+G3 approved (relayed, 2026-11-06). No ADR: no new item, interface or SOUP._
 
 ## Approach
 - **Compose** (only the host side changes):

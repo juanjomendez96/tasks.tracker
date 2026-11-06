@@ -1,6 +1,6 @@
 # Scope: TT-034 Host ports from environment variables
 
-_Change type: improvement (released as `fix:`, patch). Ticket: TT-034. Status: draft for gate G1._
+_Change type: improvement (released as `fix:`, patch). Ticket: TT-034. Status: G1 approved (relayed, 2026-11-06)._
 _Shares one branch (`fix/tt-033-036-copy-ports-ci-analytics`) and one PR with TT-033, TT-035 and TT-036, at the
 maintainer's request, to save GitHub Actions minutes. Built first, so the branch can run its own stack._
 

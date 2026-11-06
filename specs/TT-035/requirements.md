@@ -1,6 +1,6 @@
 # Requirements: TT-035
 
-_EARS wording. Status: draft for gate G2. Total: 10 requirements._
+_EARS wording. Status: G2 approved (relayed, 2026-11-06). Total: 10 requirements._
 
 ### REQ-TT-035-01: CI has no browser tests and runs only for pull requests
 - **Statement:** The CI workflow shall have no Playwright job and no screenshot step, shall run on `pull_request` and `workflow_dispatch` only (not on push to `main`), and shall request no write permission.

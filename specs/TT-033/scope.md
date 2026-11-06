@@ -1,6 +1,6 @@
 # Scope: TT-033 Copy buttons copy, also over plain http
 
-_Change type: bug fix (released as `fix:`, patch). Ticket: TT-033. Status: draft for gate G1._
+_Change type: bug fix (released as `fix:`, patch). Ticket: TT-033. Status: G1 approved (relayed, 2026-11-06)._
 _Shares one branch (`fix/tt-033-036-copy-ports-ci-analytics`) and one PR with TT-034, TT-035 and TT-036, at the
 maintainer's request, to save GitHub Actions minutes. Built third, after TT-034 and TT-036._
 

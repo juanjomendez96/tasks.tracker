@@ -1,6 +1,6 @@
 # Risk analysis: TT-033
 
-_Status: draft for gate G2. Class A screen._
+_Status: G2 approved (relayed, 2026-11-06). Class A screen._
 
 ### RISK-TT-033-01: A wrong or partial value is copied
 - **Category:** usability / data integrity

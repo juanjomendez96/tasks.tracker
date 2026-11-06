@@ -1,7 +1,7 @@
 # Tasks: TT-034
 
 _Ordered; one red-green-refactor cycle each; one commit for the whole task (`fix(TT-034): ...`), as
-agreed for this shared branch. Built first. Status: draft for gate G3._
+agreed for this shared branch. Built first. Status: G3 approved (relayed, 2026-11-06)._
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|

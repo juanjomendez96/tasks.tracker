@@ -1,6 +1,6 @@
 # Risk analysis: TT-034
 
-_Status: draft for gate G2. Class A screen._
+_Status: G2 approved (relayed, 2026-11-06). Class A screen._
 
 ### RISK-TT-034-01: api or db exposed to the network
 - **Category:** security (network exposure)

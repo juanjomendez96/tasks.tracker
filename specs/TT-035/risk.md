@@ -1,6 +1,6 @@
 # Risk analysis: TT-035
 
-_Status: draft for gate G2. Class A screen._
+_Status: G2 approved (relayed, 2026-11-06). Class A screen._
 
 ### RISK-TT-035-01: A change merges without browser tests
 - **Category:** verification

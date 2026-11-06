@@ -1,6 +1,6 @@
 # Risk analysis: TT-036
 
-_Status: draft for gate G2. Class A screen._
+_Status: G2 approved (relayed, 2026-11-06); RISK-TT-036-04 added for D1 (c). Class A screen._
 
 ### RISK-TT-036-01: Per-person figures still reachable by non-admins
 - **Category:** security / privacy (authorization)
@@ -25,6 +25,15 @@ _Status: draft for gate G2. Class A screen._
 - **Harm:** Confusing UI. No data exposure (the server decides).
 - **Severity:** minor  **Probability:** low  **Risk before mitigation:** acceptable
 - **Control:** REQ-TT-036-03
+- **Residual risk:** acceptable.
+
+### RISK-TT-036-04: The 404 rule leaks into other areas, or misses an analytics route
+- **Category:** security (authorization) / usability
+- **Hazard / threat:** Changing the refusal globally turns every 403 in the application into 404 (confusing errors, broken UI handling of 403 elsewhere); or one analytics or report route keeps 403 and so reveals the page to members.
+- **Sequence of events:** `permissions.authorize` is edited instead of the analytics services; a route uses its own check.
+- **Harm:** Wrong error codes elsewhere; a member learns that Analytics exists (no figures leak: the route still refuses).
+- **Severity:** minor  **Probability:** medium  **Risk before mitigation:** acceptable
+- **Control:** REQ-TT-036-05 (one helper in the analytics service, used by `_context`, people and reports; every TT-009 to TT-023 role test asserts 404; a non-analytics refusal is tested to stay 403), REQ-TT-036-04 (MCP)
 - **Residual risk:** acceptable.
 
 ## Privacy screen (GDPR)

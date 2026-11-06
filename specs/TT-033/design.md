@@ -1,6 +1,6 @@
 # Design: TT-033
 
-_Status: draft for gate G3 (Class A: one approval with G2). Assumes D1 (a) and D2 (a). No ADR, no SOUP._
+_Status: G2+G3 approved (relayed, 2026-11-06). D1 (a) and D2 (a) approved. No ADR, no SOUP._
 
 ## Approach
 - **`lib/clipboard.ts`** (no React):
