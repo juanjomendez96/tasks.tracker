@@ -185,7 +185,7 @@ async def test_project_admins_see_everyone(client, project, seed, make_user):
     assert r.status_code == 200, r.text
 
     data = await people(client, project)
-    assert "scope" not in data  # TEST-TT-036-02: admins only, so no scope to tell (TT-036)
+    assert "scope" not in data  # TEST-TT-036-02 verifies REQ-TT-036-02: no scope (TT-036)
     names = [r["username"] for r in data["rows"]]
     assert {"eve.editor", "zed.gone", "quiet.member", client.user.username} <= set(names)
     assert row(data, gone.id)["status"] in ("disabled", "removed")
