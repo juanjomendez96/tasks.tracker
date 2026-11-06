@@ -26,6 +26,7 @@ from app.services import (
     ideas,
     links,
     milestones,
+    my_work,
     people,
     projects,
     reports,
@@ -1431,6 +1432,31 @@ async def move_task(
             db, principal, task_id, schemas.TaskMove(column_id=col.id, before_id=first)
         )
         return _task(moved)
+
+
+@tool
+async def list_my_tasks(
+    status: Literal["open", "done", "all"] = "open",
+    project: str | None = None,
+    due: Literal["overdue", "week", "later", "none"] | None = None,
+) -> list[dict]:
+    """My work: every task assigned to me on a board I can see, plus my personal tasks.
+
+    `status` is open (default), done or all. `project` narrows it to one project (slug, id, or
+    "personal" for my personal project). `due` is overdue, week (the next 7 days), later or none.
+    Each task names its `project` (slug), `board` and `column`.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        work = await my_work.list_my_tasks(db, principal, status, project, due)
+        where = {c.id: (b.project_slug, b.name, c.name) for b in work.boards for c in b.columns}
+        return [
+            {
+                **t.model_dump(mode="json"),
+                **dict(zip(("project", "board", "column"), where[t.column_id], strict=True)),
+            }
+            for t in work.tasks
+        ]
 
 
 # --- Ideas -------------------------------------------------------------------

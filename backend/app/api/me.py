@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
+from app.services import my_work, projects
 from app.services import preferences as svc
-from app.services import projects
 from app.services.principal import Principal
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -31,3 +31,15 @@ async def update_preferences(
 async def personal_project(db: AsyncSession = DB, who: Principal = WHO):
     """The caller's personal project, made on first use (only they can see it)."""
     return await projects.get_project(db, who, projects.PERSONAL)
+
+
+@router.get("/tasks", response_model=schemas.MyWorkOut)
+async def my_tasks(
+    status: my_work.Status = "open",
+    project: str | None = None,
+    due: my_work.Due | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """My work: tasks assigned to me where I can see them, and my personal tasks."""
+    return await my_work.list_my_tasks(db, who, status, project, due)

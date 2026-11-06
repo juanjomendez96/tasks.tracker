@@ -392,6 +392,28 @@ class BoardViewOut(BaseModel):
     tags: list[TagOut]
 
 
+# --- My work (TT-041) --------------------------------------------------------
+class MyBoardOut(BaseModel):
+    """A board that holds some of my work, with what a card needs to be moved there."""
+
+    id: int
+    slug: str
+    name: str
+    project_id: int
+    project_slug: str
+    project_name: str
+    project_color: str
+    personal: bool
+    can_write: bool  # may I move cards there (editor or admin on this board)
+    columns: list[ColumnOut]
+
+
+class MyWorkOut(BaseModel):
+    personal: ProjectOut  # my personal project, made on first use
+    boards: list[MyBoardOut]
+    tasks: list[TaskOut]
+
+
 # --- Ideas -------------------------------------------------------------------
 class IdeaCreate(BaseModel):
     project_id: int
