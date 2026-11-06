@@ -30,9 +30,9 @@ export interface Plan {
 }
 
 /** Everything that depends on the data and the zoom, and nothing on the theme. */
-export function planFor(roadmap: Roadmap, zoom: Zoom): Plan {
+export function planFor(roadmap: Roadmap, zoom: Zoom, available = 0): Plan {
   const rows = flatten(roadmap);
-  const layout = layoutFor(roadmap, zoom);
+  const layout = layoutFor(roadmap, zoom, available);
   const bars = new Map<number, BarItem>();
   rows.forEach((r, row) => r.kind === "bar" && bars.set(r.bar.task.id, { t: "bar", row, bar: r.bar }));
 

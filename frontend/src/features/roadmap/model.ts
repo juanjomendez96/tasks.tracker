@@ -75,11 +75,16 @@ export interface Layout {
   width: number;
 }
 
-export function layoutFor(roadmap: Roadmap, zoom: Zoom): Layout {
+/**
+ * The window at the zoom's scale. A window narrower than `available` (the box beside the rail) is drawn
+ * wider so it fills the box (TT-037); a wide one keeps its zoom's scale and scrolls.
+ */
+export function layoutFor(roadmap: Roadmap, zoom: Zoom, available = 0): Layout {
   const startDay = dayOf(roadmap.window.start);
   const endDay = dayOf(roadmap.window.end) + 1;
-  const pxPerDay = PX_PER_DAY[zoom];
-  return { startDay, endDay, pxPerDay, width: Math.round((endDay - startDay) * pxPerDay) };
+  const days = endDay - startDay;
+  const pxPerDay = Math.max(PX_PER_DAY[zoom], available / days);
+  return { startDay, endDay, pxPerDay, width: Math.round(days * pxPerDay) };
 }
 
 /** Browsers refuse a canvas wider than 32,767 px or larger than 2^28 px: draw at ratio 1 rather than blank. */

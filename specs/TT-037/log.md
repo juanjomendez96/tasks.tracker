@@ -9,3 +9,5 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T21:50Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope with problem report and D1 as a proposal, 4 requirements, 3 risks, design, 4 tasks | specs/TT-037/ |
 | 2026-11-06T21:50Z | 1 | pending | G1 waiting for maintainer approval | scope.md |
 | 2026-11-06T21:50Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T22:05Z | 1 | maintainer | G1 approved (relayed); D1 = (a) stretch the scale | scope.md |
+| 2026-11-06T22:05Z | 2+3 | maintainer | G2+G3 approved (relayed) | requirements.md, risk.md, design.md, tasks.md |
