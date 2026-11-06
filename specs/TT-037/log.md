@@ -11,3 +11,6 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T21:50Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-06T22:05Z | 1 | maintainer | G1 approved (relayed); D1 = (a) stretch the scale | scope.md |
 | 2026-11-06T22:05Z | 2+3 | maintainer | G2+G3 approved (relayed) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T22:30Z | 4 | claude (claude-opus-5-5, background agent) | Tasks 1-4 built test-first (047b078): 4 Playwright tests seen failing on the blank band, then green; evidence roadmap-quarter-filled looked at; before PNG deleted; CLAUDE.md roadmap line | specs/TT-037/tasks.md |
+| 2026-11-06T22:30Z | 5 | claude (claude-opus-5-5, background agent) | `make check` green on 047b078 (pytest 430, unittest 105, Playwright 145); verification.md filled (self-review); trace check clean; matrix regenerated | specs/TT-037/verification.md, docs/samd/traceability.md |
+| 2026-11-06T22:30Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
