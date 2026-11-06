@@ -96,6 +96,7 @@ COVERED = {
 }
 
 SECURITY = "security and users stay out of MCP (TT-030)"
+PREFERENCES = "users stay out of MCP (TT-030): a person's own display preference (TT-040)"
 MEMBERS = "members and access count as security (TT-030 D2)"
 
 # (method, path) -> why there is no MCP tool. Adding a route here is a reviewed decision.
@@ -117,6 +118,8 @@ EXCLUDED = {
     ("POST", "/api/users/{user_id}/mfa-reset"): SECURITY,
     ("POST", "/api/users/{user_id}/password-reset"): SECURITY,
     ("POST", "/api/users/{user_id}/remove"): SECURITY,
+    ("GET", "/api/me/preferences"): PREFERENCES,
+    ("PATCH", "/api/me/preferences"): PREFERENCES,
     ("GET", "/api/projects/access"): MEMBERS,
     ("GET", "/api/projects/{project_id}/member-candidates"): MEMBERS,
     ("GET", "/api/projects/{project_id}/members"): MEMBERS,

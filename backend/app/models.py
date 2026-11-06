@@ -499,6 +499,8 @@ class User(TimestampMixin, Base):
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     failed_sign_ins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Theme and mode (TT-040), so they follow the person across devices; see services/preferences.py.
+    preferences: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class TotpCredential(Base):

@@ -556,6 +556,19 @@ class EnrolConfirmOut(MeOut):
     recovery_codes: list[str]
 
 
+class PreferencesIn(BaseModel):
+    """A change to the caller's own preferences (TT-040); omitted keys stay as they are."""
+
+    model_config = ConfigDict(extra="forbid")
+    theme: str = ""
+    mode: str = ""
+
+
+class PreferencesOut(BaseModel):
+    theme: str
+    mode: str
+
+
 # --- Users --------------------------------------------------------------------------------
 Username = Annotated[str, StringConstraints(min_length=3, max_length=40, strip_whitespace=True)]
 
