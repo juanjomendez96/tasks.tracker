@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.config import settings
 from app.models import MemberRole, Project, ProjectMembership, ReportRun, ReportSchedule, User
-from app.services import analytics, audit, boards, clock, crypto, export, permissions, projects
+from app.services import analytics, audit, boards, clock, crypto, export, projects
 from app.services.errors import Forbidden, Invalid, NotFound
 from app.services.principal import Principal
 
@@ -60,11 +60,9 @@ _transport: httpx.AsyncBaseTransport | None = None  # tests put a fake receiver 
 
 # --- Access -------------------------------------------------------------------------------
 async def _admin_project(db: AsyncSession, principal: Principal, ref: int | str) -> Project:
-    """The project, if the person is one of its admins: 404 for outsiders, 403 for other roles."""
+    """The project, if the person is one of its admins; 404 for anyone else (TT-036)."""
     project = await projects.get_project(db, principal, ref)
-    await permissions.authorize(
-        db, principal, project.id, "administer", missing=f"project {ref!r} not found"
-    )
+    await analytics.admin_or_404(db, principal, project.id, ref)
     return project
 
 

@@ -33,8 +33,8 @@ The role each group of tools needs:
 | Projects | `create_project` | Application admin. |
 | Claude sessions | `start_session`, `log_session_note`, `link_task_to_session`, `end_session` | Not an application auditor, and only the session's owner. `start_session` for a project also needs editor on that project. |
 | Claude sessions (read) | `list_sessions`, `get_session` | Sessions of the projects the person can see, and their own sessions without a project (application admins see those of everyone). |
-| Analytics and roadmap | `get_kpis`, `get_flow`, `get_blockers`, `get_forecast`, `get_milestone_forecasts`, `get_kpi_tasks`, `export_analytics_csv`, `get_roadmap` | Project admin. `get_kpi_tasks` also serves the People lists, where other members get their own rows. |
-| People | `get_people` | Any member: project admins see every row, others only their own. Not found when the project turned people metrics off. |
+| Analytics and roadmap | `get_kpis`, `get_flow`, `get_blockers`, `get_forecast`, `get_milestone_forecasts`, `get_kpi_tasks`, `export_analytics_csv`, `get_roadmap` | Project admin; anyone else gets "not found", as if there were no Analytics (TT-036). `get_kpi_tasks` also serves the People lists. |
+| People | `get_people` | Project admin; anyone else gets "not found" (TT-036). Not found either when the project turned people metrics off. |
 | Scheduled reports | `list_report_schedules`, `create_report_schedule`, `update_report_schedule`, `delete_report_schedule`, `run_report_schedule`, `list_report_runs`, `get_report_run`, `get_report_file` | Project admin. |
 | Canvas | `list_notes`, `get_canvas`, `list_note_comments` | Any role on the project. |
 | Canvas | `add_note`, `update_note`, `delete_note`, `note_to_idea`, `note_to_task`, `create_note_group`, `update_note_group`, `delete_note_group` | Editor or above. |
@@ -176,7 +176,7 @@ for every other tool.
 | `get_blockers` | `project`, `period`, `board`, `tag`, `tz` | The Blockers tab: time blocked, blocked tasks per week, top blockers. |
 | `get_forecast` | `project`, `target` (`open` or `milestone:<id>`), `by` (`YYYY-MM-DD`), `board`, `tag`, `tz` | When the target's open tasks are likely done (Monte Carlo over 42 days of throughput). |
 | `get_milestone_forecasts` | `project`, `board`, `tag`, `tz` | The 85 % date of every milestone against its target date. |
-| `get_people` | `project`, `period`, `board`, `tag`, `tz`, `review` | The People tab. Admins see every member, others only their own row. |
+| `get_people` | `project`, `period`, `board`, `tag`, `tz`, `review` | The People tab, project admins only: every member, Claude last. |
 | `get_kpi_tasks` | `project`, `kpi` (str), `period`, `board`, `tag`, `tz`, `week`, `column`, `actor`, `group`, `days`, `bucket`, `milestone`, `review`, `target`, `person` | The tasks behind one number (the page's drill-down), with the same parameters as `GET /analytics/tasks`. |
 | `export_analytics_csv` | `project`, `kind` (str), and the drill parameters of `get_kpi_tasks` except `person` | One list as CSV text: `{"file_name", "csv"}`, the same file as the page's export. Each call is an `analytics.exported` security event, as a download is. |
 

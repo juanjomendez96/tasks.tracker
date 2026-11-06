@@ -636,8 +636,8 @@ async def get_people(
 ) -> dict:
     """The Analytics People tab: done, in progress and reviews per person (Claude last).
 
-    Project admins see every member; other members only their own row. Not available when the
-    project turned people metrics off.
+    Project admins only: anyone else gets "not found". Not available when the project turned
+    people metrics off.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -672,7 +672,7 @@ async def get_kpi_tasks(
     created and activity; `group` (board:<slug>, tag:<name>, priority:<p>) for done_by; `days`
     (7 or 14) for due_soon; `bucket` (1-7, 8-30, 31+) for overdue_age; `milestone` (id);
     `target` (open or milestone:<id>) for the forecast lists; `person` (a user id or "claude")
-    for the People tab lists. Project admins; other members only their own People lists.
+    for the People tab lists. Project admins only: anyone else gets "not found".
     """
     principal = _principal()
     async with SessionLocal() as db:

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Milestone, Task, TaskLink
 from app.services import boards, clock, permissions, projects
-from app.services.errors import Invalid
+from app.services.errors import Forbidden, Invalid, NotFound
 from app.services.principal import Principal
 
 PERIODS = (7, 30, 90, 180, 365)
@@ -161,22 +161,26 @@ def _filters(period: int, board, tag: str | None, tz: str) -> Filters:
     return Filters(period, board, tag or None, tz)
 
 
-async def _context(
-    db: AsyncSession,
-    principal: Principal,
-    project_ref: int | str,
-    filters: Filters,
-    *,
-    admin: bool = True,
-) -> Ctx:
-    """Check the person may see analytics here, then load what every KPI needs.
+async def admin_or_404(
+    db: AsyncSession, principal: Principal, project_id: int, project_ref: int | str
+) -> None:
+    """Analytics exists only for project admins: anyone else gets the outsider's 404 (TT-036).
 
-    `admin=False` is only for `services/people.py`, which makes its own, narrower check first."""
+    Only Analytics (KPIs, people, forecasts, export, reports) answers this way; elsewhere a role that
+    is too low still gets 403 from `permissions.authorize`."""
+    missing = f"project {project_ref!r} not found"
+    try:
+        await permissions.authorize(db, principal, project_id, "administer", missing=missing)
+    except Forbidden as exc:
+        raise NotFound(missing) from exc
+
+
+async def _context(
+    db: AsyncSession, principal: Principal, project_ref: int | str, filters: Filters
+) -> Ctx:
+    """Check the person may see analytics here, then load what every KPI needs."""
     project = await projects.get_project(db, principal, project_ref)
-    if admin:
-        await permissions.authorize(
-            db, principal, project.id, "administer", missing=f"project {project_ref!r} not found"
-        )
+    await admin_or_404(db, principal, project.id, project_ref)
     board_id = None
     if filters.board is not None:
         board_id = (await boards.get_board_row(db, project.id, filters.board)).id

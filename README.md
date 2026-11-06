@@ -321,9 +321,8 @@ can change it, and a session without a project is visible to them and to applica
 
 ### Analytics
 
-Each project has an **Analytics** tab. Project admins see all of it. Other members of the project see
-only its People tab, with their own row (see below); the API refuses them everything else. It has its
-own tabs:
+Each project has an **Analytics** tab, for project admins only. Other members of the project do not see
+it, and the API answers them as if it did not exist (404), People included. It has its own tabs:
 
 - **Overview**: how the work flows.
   - Throughput and created vs completed, per week, and the completion rate (done for every task created)
@@ -369,8 +368,8 @@ own tabs:
   column), created and commented on; reviews (moves out of the review column, passed or sent back); the
   median lead and cycle time of the tasks they finished; open tasks they created. Work done through
   Claude counts on Claude's row, and the person's row says "+N via Claude".
-  - Project admins see everyone with activity in the period or a membership. Every other member sees
-    only their own row, and the API refuses anyone else's numbers or lists.
+  - Project admins see everyone with activity in the period or a membership. Nobody else sees any row,
+    not even their own.
   - Rows are in username order with Claude last. On purpose there is no sorting, colouring or chart by a
     number: these are not rankings.
   - A project admin can turn the tab off in the project's settings (General → "Show per-person

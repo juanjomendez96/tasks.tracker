@@ -98,7 +98,8 @@ async def test_csv_rows_match_the_drill_down_for_every_kind(client, project, see
 
 
 async def test_export_follows_the_page_access_rules(client, project, make_user, as_user):
-    """TEST-TT-022-02 verifies REQ-TT-022-02: 403 for other members, 404 for outsiders."""
+    """TEST-TT-022-02 verifies REQ-TT-022-02, TEST-TT-036-05 verifies REQ-TT-036-05: 404 for
+    other members as for outsiders."""
     for role in ("editor", "reviewer", "auditor"):
         await make_user(f"the.{role}")
         r = await client.post(
@@ -113,7 +114,7 @@ async def test_export_follows_the_page_access_rules(client, project, make_user, 
         uid = next(u["id"] for u in user if u["username"] == f"the.{role}")
         member = await as_user(await _user(uid))
         r = await member.get(f"/api/projects/{project['id']}/analytics/export.csv?kind=wip")
-        assert r.status_code == 403, role
+        assert r.status_code == 404, role
     outsider = await as_user(await make_user("out.sider"))
     r = await outsider.get(f"/api/projects/{project['id']}/analytics/export.csv?kind=wip")
     assert r.status_code == 404

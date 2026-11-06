@@ -71,9 +71,9 @@ test("the tiles show what the API says and the filters live in the URL", async (
   await expect(page).toHaveURL(/board=/);
 });
 
-test("only project admins see the KPI tabs; other members get only the People tab", async ({ browser }) => {
-  // TEST-TT-009-12 verifies REQ-TT-009-12 in the browser, as changed by TT-024 (P1): members who are not
-  // project admins open Analytics but see only the People tab, and the KPI endpoints refuse them.
+test("only project admins see Analytics; other members get no link and a 404", async ({ browser }) => {
+  // TEST-TT-009-12 verifies REQ-TT-009-12 in the browser, as changed by TT-036 (TEST-TT-036-05 verifies
+  // REQ-TT-036-05): members who are not project admins get no Analytics, and the API answers 404.
   const admin = await sessionApi();
   const editor = await createPerson(admin);
   try {
@@ -85,13 +85,12 @@ test("only project admins see the KPI tabs; other members get only the People ta
     const page = await context.newPage();
     await page.goto(`/p/${seed.project.slug}`);
     await expect(page.getByRole("button", { name: "Board: Board" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Analytics", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Analytics", exact: true })).toHaveCount(0);
     await page.goto(`/p/${seed.project.slug}/analytics`);
-    await expect(page.getByRole("tab")).toHaveCount(1);
-    await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Overview" })).toHaveCount(0);
+    await expect(page.getByText("Analytics is for project admins.")).toBeVisible();
+    await expect(page.getByRole("tab")).toHaveCount(0);
     const direct = await editor.api.get(`/api/projects/${seed.project.id}/analytics`);
-    expect(direct.status()).toBe(403);
+    expect(direct.status()).toBe(404);
     await context.close();
   } finally {
     await retire(admin, editor);

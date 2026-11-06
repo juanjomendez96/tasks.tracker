@@ -1,10 +1,10 @@
 """Per-person figures for the Analytics People tab (TT-024). Read only; nothing is written.
 
-Who sees what (TT-016 D8) is decided here, not in the router or the page:
-- the project's `people_metrics` setting off: nobody (404);
-- not a member of the project (application auditors included): nothing (404);
-- project admins: one row per person with activity in the window or a membership, and Claude;
-- every other member: only their own row, and only their own lists (403 for anyone else's).
+Who sees what is decided here, not in the router or the page:
+- project admins only: one row per person with activity in the window or a membership, and Claude;
+- everyone else, members included, gets 404, as for the rest of Analytics (TT-036 reverses TT-024's
+  own-row view);
+- the project's `people_metrics` setting off: nobody (404).
 
 Attribution: an activity row with `actor = "claude"` belongs to Claude (P2), whoever's token it ran
 on; that person's row counts it as "via Claude". Every count is the length of the list behind it.
@@ -16,10 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, MemberRole, Project, ProjectMembership, Task, User
+from app.models import ActivityLog, Project, ProjectMembership, Task, User
 from app.services import analytics, projects
 from app.services.analytics import Ctx, Item
-from app.services.errors import Forbidden, Invalid, NotFound
+from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
 
 CLAUDE = "claude"
@@ -53,22 +53,13 @@ class Row:
     payload: dict
 
 
-async def _access(
-    db: AsyncSession, principal: Principal, project_ref: int | str
-) -> tuple[Project, bool]:
-    """The project and whether the person sees everyone (True) or only themselves (False)."""
+async def _access(db: AsyncSession, principal: Principal, project_ref: int | str) -> Project:
+    """The project, if the person is one of its admins and it shows per-person numbers."""
     project = await projects.get_project(db, principal, project_ref)
+    await analytics.admin_or_404(db, principal, project.id, project_ref)
     if (project.settings or {}).get("people_metrics", True) is False:
         raise NotFound(f"project {project_ref!r} has no per-person numbers")
-    role = await db.scalar(
-        select(ProjectMembership.role).where(
-            ProjectMembership.project_id == project.id,
-            ProjectMembership.user_id == principal.user_id,
-        )
-    )
-    if role is None:  # application auditors read projects, but not people's numbers
-        raise NotFound(f"project {project_ref!r} not found")
-    return project, role == MemberRole.admin.value
+    return project
 
 
 def _subject(row: Row) -> int | str | None:
@@ -214,12 +205,12 @@ async def _people(db: AsyncSession, ids: set[int]) -> dict[int, tuple[str, str, 
 
 
 async def _setup(db, principal, project_ref, period, board, tag, tz, review):
-    project, everyone = await _access(db, principal, project_ref)
+    project = await _access(db, principal, project_ref)
     filters = analytics._filters(period, board, tag, tz)
-    ctx = await analytics._context(db, principal, project.id, filters, admin=False)
+    ctx = await analytics._context(db, principal, project.id, filters)
     rows = await _rows(db, ctx)
     figs, reviews_known = figures(ctx, rows, review)
-    return project, everyone, ctx, figs, reviews_known
+    return project, ctx, figs, reviews_known
 
 
 async def people(
@@ -233,24 +224,19 @@ async def people(
     tz: str = "UTC",
     review: int | None = None,
 ) -> schemas.PeopleOut:
-    """The People tab: everyone for project admins, otherwise only the caller's own row."""
-    project, everyone, ctx, figs, reviews_known = await _setup(
+    """The People tab: every member and active person, then Claude (project admins only)."""
+    project, ctx, figs, reviews_known = await _setup(
         db, principal, project_ref, period, board, tag, tz, review
     )
     cycle = {i.task.id: i.started_at for i in analytics.cycle_items(ctx)}
-    if everyone:
-        members = set(
-            (
-                await db.scalars(
-                    select(ProjectMembership.user_id).where(
-                        ProjectMembership.project_id == project.id
-                    )
-                )
-            ).all()
-        )
-        ids = members | {s for s, f in figs.items() if isinstance(s, int) and f.active}
-    else:
-        ids = {principal.user_id}
+    members = set(
+        (
+            await db.scalars(
+                select(ProjectMembership.user_id).where(ProjectMembership.project_id == project.id)
+            )
+        ).all()
+    )
+    ids = members | {s for s, f in figs.items() if isinstance(s, int) and f.active}
     users = await _people(db, ids)
     rows = [
         _row(uid, figs.get(uid, Figures()), cycle, users[uid], reviews_known)
@@ -258,8 +244,7 @@ async def people(
         if uid in users
     ]
     rows.sort(key=lambda r: r.username)
-    if everyone:
-        rows.append(_row(CLAUDE, figs.get(CLAUDE, Figures()), cycle, None, reviews_known))
+    rows.append(_row(CLAUDE, figs.get(CLAUDE, Figures()), cycle, None, reviews_known))
     col = None
     if review is not None:
         col = ctx.columns[review]
@@ -271,7 +256,6 @@ async def people(
         tz=ctx.filters.tz,
         window_start=ctx.start,
         window_end=ctx.now,
-        scope="all" if everyone else "self",
         review_column_id=col.id if col else None,
         has_review_column=reviews_known,
         columns=[
@@ -311,11 +295,7 @@ async def items_for(
 ) -> tuple[Ctx, list[Item]]:
     """The tasks behind one person's number, under the same rules as the numbers."""
     subject = _person(person)
-    _, everyone, ctx, figs, _ = await _setup(
-        db, principal, project_ref, period, board, tag, tz, review
-    )
-    if not everyone and subject != principal.user_id:
-        raise Forbidden("you can see only your own numbers")
+    _, ctx, figs, _ = await _setup(db, principal, project_ref, period, board, tag, tz, review)
     f = figs.get(subject, Figures())
     lists = {
         "person_done": f.done,

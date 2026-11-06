@@ -5,12 +5,12 @@ second, after TT-034, on stack `tt-033-035`. Status: G3 approved (relayed), amen
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | pytest: People role matrix (editor, reviewer, auditor: 404 on People and `person_done` for self, admin, claude; app auditor and outsider 404); seen failing. Then `people.py` through the helper, own-row branch removed | REQ-TT-036-01 | TEST-TT-036-01 | todo |
-| 2 | pytest: TT-009/018/019/021/022/023 role tests 403 → 404 (and the application admin who is only an editor); a non-admin settings change stays 403; seen failing. Then `admin_or_404` in `analytics._context` and `reports._admin_project` | REQ-TT-036-05 | TEST-TT-036-05 | todo |
-| 3 | pytest: admin tests without `scope` and `scope` absent; seen failing. Then drop `scope` from `PeopleOut` and `types.ts`; remove `_context(admin=...)` | REQ-TT-036-02 | TEST-TT-036-02 | todo |
-| 4 | pytest (MCP): every analytics and report tool as an editor raises `ToolError` "not found"; `get_people` as admin returns rows; seen failing. Then docstrings | REQ-TT-036-04 | TEST-TT-036-04 | todo |
-| 5 | Playwright: editor sees no Analytics link, direct URL shows the message, API 404; admin still sees People; `analytics.spec.ts` 404; seen failing. Then `ProjectLayout`, `AnalyticsPage`, `PeopleTab` note; `evidence(page, "analytics-admins-only")` | REQ-TT-036-03 | TEST-TT-036-03 | todo |
-| 6 | Docs: CLAUDE.md Analytics/People paragraph, `docs/mcp-tools.md`, README if it mentions own rows or 403 | all (documentation) | `tests/test_docs_mcp_tools.py` still passes | todo |
+| 1 | pytest: People role matrix (editor, reviewer, auditor: 404 on People and `person_done` for self, admin, claude; app auditor and outsider 404); seen failing. Then `people.py` through the helper, own-row branch removed | REQ-TT-036-01 | TEST-TT-036-01 | done |
+| 2 | pytest: TT-009/018/019/021/022/023 role tests 403 → 404 (and the application admin who is only an editor); a non-admin settings change stays 403; seen failing. Then `admin_or_404` in `analytics._context` and `reports._admin_project` | REQ-TT-036-05 | TEST-TT-036-05 | done |
+| 3 | pytest: admin tests without `scope` and `scope` absent; seen failing. Then drop `scope` from `PeopleOut` and `types.ts`; remove `_context(admin=...)` | REQ-TT-036-02 | TEST-TT-036-02 | done |
+| 4 | pytest (MCP): every analytics and report tool as an editor raises `ToolError` "not found"; `get_people` as admin returns rows; seen failing. Then docstrings | REQ-TT-036-04 | TEST-TT-036-04 | done |
+| 5 | Playwright: editor sees no Analytics link, direct URL shows the message, API 404; admin still sees People; `analytics.spec.ts` 404; seen failing. Then `ProjectLayout`, `AnalyticsPage`, `PeopleTab` note; `evidence(page, "analytics-admins-only")` | REQ-TT-036-03 | TEST-TT-036-03 | done |
+| 6 | Docs: CLAUDE.md Analytics/People paragraph, `docs/mcp-tools.md`, README if it mentions own rows or 403 | all (documentation) | `tests/test_docs_mcp_tools.py` still passes | done |
 
 ## Test plan
 | Test | Where | Verifies |

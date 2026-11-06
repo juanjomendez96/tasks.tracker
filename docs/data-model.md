@@ -156,7 +156,8 @@ The rules that follow from the tables:
 - The role of a person on a board is the board override if one exists. Otherwise it is the project
   membership. Otherwise it is `auditor` for an application auditor. Otherwise the person has no role.
 - A project the person has no role on does not exist for them. The API and MCP answer "not found", the same
-  answer as for a project that does not exist (404). A role that is too low gets "forbidden" (403).
+  answer as for a project that does not exist (404). A role that is too low gets "forbidden" (403), except on Analytics and scheduled reports, which
+  answer "not found" (404) to anyone who is not a project admin (TT-036).
 - Application auditors get no membership rows. Removing the application role ends their access at once.
 - Only application admins create projects. Naming a first project admin is optional; without one the
   project starts with no members (TT-026).

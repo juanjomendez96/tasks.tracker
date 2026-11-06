@@ -170,12 +170,13 @@ async def test_too_little_history(client, project, seed):
 
 
 async def test_only_project_admins_get_forecasts(client, project, team):
-    """TEST-TT-021-09 verifies REQ-TT-021-09: 403 below admin, 404 for strangers."""
+    """TEST-TT-021-09 verifies REQ-TT-021-09, TEST-TT-036-05 verifies REQ-TT-036-05: 404 below
+    admin as for strangers."""
     for path in (FORECAST, MILESTONES):
         target = path.format(id=project["id"])
         assert (await team["admin"].get(target)).status_code == 200
         for role in ("editor", "reviewer", "auditor", "app_auditor"):
-            assert (await team[role].get(target)).status_code == 403, (path, role)
+            assert (await team[role].get(target)).status_code == 404, (path, role)
         assert (await team["outsider"].get(target)).status_code == 404
 
 
