@@ -10,3 +10,6 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T19:25Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
 | 2026-11-06T19:40Z | 1 | maintainer | G1 approved (relayed); decisions: D1 (Credentials copies both lines) and D2 (message plus focused, selected field) as proposed | scope.md |
 | 2026-11-06T19:40Z | 2+3 | maintainer | G2+G3 approved (relayed) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-06T21:10Z | 4 | claude (claude-opus-5-5, background agent) | Built test-first (fd9a5c3): 5 of 6 Playwright tests seen failing, then green; evidence looked at; docs updated | specs/TT-033/tasks.md |
+| 2026-11-06T21:10Z | 5 | claude (claude-opus-5-5, background agent) | `make check` green on c6f4553; verification.md filled (self-review); trace check run | specs/TT-033/verification.md |
+| 2026-11-06T21:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |

@@ -45,6 +45,7 @@ board and tag filters select the tasks and the window as on the other tabs.
   - Disabled or removed people still appear by username, marked as such, when they have activity in the window.
 
 ### REQ-TT-024-06: Everyone else sees only themselves
+- **Status:** superseded by REQ-TT-036-01 (TT-036, maintainer's decision 2026-11-06): non-admins get 404, own row included.
 - **Statement:** WHEN a project member who is not a project admin asks for per-person figures, the system shall return only their own row and refuse any other person's row or list with 403.
 - **Type:** privacy
 - **Source:** TT-016 D8; scope.md P1; RISK-TT-024-01 control

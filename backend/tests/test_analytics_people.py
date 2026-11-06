@@ -195,8 +195,8 @@ async def test_project_admins_see_everyone(client, project, seed, make_user):
 
 
 async def test_nobody_but_admins_sees_people(client, project, seed, make_user, as_user):
-    """TEST-TT-036-01 verifies REQ-TT-036-01: below admin, People is not found, own row included
-    (TT-036 reverses TT-024's own-row view)."""
+    """TEST-TT-036-01 verifies REQ-TT-036-01: below admin, People is not found, own row included.
+    REQ-TT-036-01 supersedes REQ-TT-024-06 (TT-036 reverses TT-024's own-row view)."""
     eve = await make_user("eve.editor")
     rita = await make_user("rita.reviewer")
     otto = await make_user("otto.auditor")
