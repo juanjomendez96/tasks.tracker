@@ -68,6 +68,9 @@ test("the Sessions page shows the real id, the resume command, status and filter
   await expect(detail.getByRole("region", { name: "Created" })).toContainText("Linked by the session");
   await detail.getByRole("button", { name: "Copy the resume command" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`claude --resume ${s.id}`);
+  // TEST-TT-033-04 verifies REQ-TT-033-04 (session id).
+  await detail.getByRole("button", { name: "Copy the session id" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(s.id);
   await evidence(page, "sessions-detail");
 
   // Filters live in the URL.

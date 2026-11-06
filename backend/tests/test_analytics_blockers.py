@@ -236,13 +236,14 @@ async def test_numbers_match_their_lists(client, project, seed):
 
 
 async def test_only_project_admins_see_blockers(client, project, team, make_user, as_user):
-    """TEST-TT-019-07 verifies REQ-TT-019-07: 404 for strangers, 403 below project admin."""
+    """TEST-TT-019-07 verifies REQ-TT-019-07, TEST-TT-036-05 verifies REQ-TT-036-05: 404 for
+    strangers and below project admin."""
     path = BLOCKERS.format(id=project["id"])
     drill_path = DRILL.format(id=project["id"]) + "?kpi=top_blockers"
     assert (await team["admin"].get(path)).status_code == 200
     for role in ("editor", "reviewer", "auditor", "app_auditor"):
-        assert (await team[role].get(path)).status_code == 403, role
-        assert (await team[role].get(drill_path)).status_code == 403, role
+        assert (await team[role].get(path)).status_code == 404, role
+        assert (await team[role].get(drill_path)).status_code == 404, role
     assert (await team["outsider"].get(path)).status_code == 404
     assert (await team["outsider"].get(drill_path)).status_code == 404
 

@@ -97,7 +97,7 @@ function ReportsFromUrl() {
   return <ReportsTab filters={{ period, board: params.get("board") ?? undefined, tag: params.get("tag") ?? undefined }} />;
 }
 
-/** The People tab (TT-024): also for members who are not admins (own row), so it needs no `kpis`. */
+/** The People tab (TT-024): project admins only (TT-036); it fetches its own numbers, not `kpis`. */
 const PEOPLE = { id: "people", label: "People" };
 
 const PERIODS = [7, 30, 90, 180, 365] as const;
@@ -126,8 +126,8 @@ export function AnalyticsPage() {
         ? { ...i, query: { ...i.query, target } }
         : i;
   const admin = project?.my_role === "admin";
-  // Admins get every tab; other members only People (their own row), when the project allows it.
-  const peopleOn = project?.settings.people_metrics !== false && Boolean(project?.my_role);
+  // Analytics is for project admins only (TT-036); People also needs the project's setting on.
+  const peopleOn = admin && project?.settings.people_metrics !== false;
   const tabs: { id: string; label: string }[] = [...(admin ? TABS : []), ...(peopleOn ? [PEOPLE] : [])];
   const tab = tabs.find((t) => t.id === params.get("tab")) ?? tabs[0];
 

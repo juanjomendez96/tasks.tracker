@@ -486,7 +486,6 @@ export interface PersonRow {
   via_claude: number;
 }
 export interface People {
-  scope: "all" | "self";
   review_column_id: number | null;
   has_review_column: boolean;
   columns: { column_id: number; name: string; board_name: string }[];

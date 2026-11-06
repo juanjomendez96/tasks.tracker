@@ -185,7 +185,7 @@ async def test_project_admins_see_everyone(client, project, seed, make_user):
     assert r.status_code == 200, r.text
 
     data = await people(client, project)
-    assert data["scope"] == "all"
+    assert "scope" not in data  # TEST-TT-036-02 verifies REQ-TT-036-02: no scope (TT-036)
     names = [r["username"] for r in data["rows"]]
     assert {"eve.editor", "zed.gone", "quiet.member", client.user.username} <= set(names)
     assert row(data, gone.id)["status"] in ("disabled", "removed")
@@ -194,8 +194,9 @@ async def test_project_admins_see_everyone(client, project, seed, make_user):
     assert str(outsider.id) not in {r["person"] for r in data["rows"]}
 
 
-async def test_everyone_else_sees_only_themselves(client, project, seed, make_user, as_user):
-    """TEST-TT-024-06 verifies REQ-TT-024-06: own row only; 403 for others; 404 for non-members."""
+async def test_nobody_but_admins_sees_people(client, project, seed, make_user, as_user):
+    """TEST-TT-036-01 verifies REQ-TT-036-01: below admin, People is not found, own row included.
+    REQ-TT-036-01 supersedes REQ-TT-024-06 (TT-036 reverses TT-024's own-row view)."""
     eve = await make_user("eve.editor")
     rita = await make_user("rita.reviewer")
     otto = await make_user("otto.auditor")
@@ -208,14 +209,12 @@ async def test_everyone_else_sees_only_themselves(client, project, seed, make_us
 
     for user in (eve, rita, otto):
         c = await as_user(user)
-        data = await people(c, project)
-        assert data["scope"] == "self"
-        assert [r["person"] for r in data["rows"]] == [str(user.id)]
-        await drill(c, project, "person_done", person=user.id)
-        await drill(c, project, "person_done", expect=403, person=client.user.id)
-        await drill(c, project, "person_done", expect=403, person="claude")
-        await drill(c, project, "throughput", expect=403)  # the other tabs stay admin-only
-    assert row(await people(await as_user(eve), project), eve.id)["done"] == 1
+        await people(c, project, expect=404)
+        await drill(c, project, "person_done", expect=404, person=user.id)
+        await drill(c, project, "person_done", expect=404, person=client.user.id)
+        await drill(c, project, "person_done", expect=404, person="claude")
+        await drill(c, project, "throughput", expect=404)
+    assert row(await people(client, project), eve.id)["done"] == 1  # the admin still sees it
 
     app_auditor = await as_user(await make_user("app.auditor", "auditor"))
     await people(app_auditor, project, expect=404)
@@ -241,7 +240,7 @@ async def test_the_project_setting(client, project, make_user, as_user):
     )
     assert r.status_code == 200 and r.json()["settings"]["people_metrics"] is False
     await people(client, project, expect=404)
-    await people(e, project, expect=404)
+    await people(e, project, expect=404)  # TEST-TT-036-02: off is 404 for the admin too
     await drill(client, project, "person_done", expect=404, person=eve.id)
 
     # Changing another setting keeps this one (settings merge, they are not replaced).

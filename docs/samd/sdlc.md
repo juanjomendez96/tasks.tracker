@@ -23,14 +23,15 @@ digraph sdlc {
   build    [label="5. Build test-first\nred, green, one commit per task"];
   verify   [label="6. Verify\ntrace_check.py --key TT-004"];
   g4       [label="G4  release review", shape=diamond];
-  pr       [label="7. PR with pr-description template\n+ Playwright evidence comment"];
-  ci       [label="8. CI (ci.yml)"];
-  merge    [label="9. Squash-merge\nPR title decides the release"];
-  rel      [label="10. release.yml\nversion, CHANGELOG, tag, GitHub release"];
-  migrate  [label="11. make migrate\n(only if the PR has a migration)"];
-  done     [label="12. Task to Done,\nremove the worktree"];
+  push     [label="7. git push\npre-push hook: checks + e2e locally"];
+  pr       [label="8. PR with pr-description template\n+ make evidence (screenshots)"];
+  ci       [label="9. CI (ci.yml)\nchecks, backend, frontend"];
+  merge    [label="10. Squash-merge\nPR title decides the release"];
+  rel      [label="11. release.yml\nversion, CHANGELOG, tag, GitHub release"];
+  migrate  [label="12. make migrate\n(only if the PR has a migration)"];
+  done     [label="13. Task to Done,\nremove the worktree"];
 
-  idea -> task -> wt -> spec -> g1 -> g23 -> build -> verify -> g4 -> pr -> ci -> merge;
+  idea -> task -> wt -> spec -> g1 -> g23 -> build -> verify -> g4 -> push -> pr -> ci -> merge;
   merge -> rel;
   merge -> migrate [label="if migration"];
   rel -> done;
@@ -83,7 +84,7 @@ digraph sdlc {
       reason: a missing behaviour, not an import or syntax error.
    2. Write the least code that makes the test pass. Refactor with the tests green.
    3. Run the test suite (`make test`; `make e2e` for UI behaviour, with a Playwright test and a
-      screenshot via `evidence(page, "name")`).
+      screenshot via `evidence(page, "name")`). Before G4, `make check` runs all of it.
    4. Commit the task as `<type>(TT-004): <what>`, with the REQ ids in the body, and mark the task
       done in `tasks.md`.
    A bug fix starts with a regression test that reproduces the bug and fails on the current code.
@@ -102,16 +103,19 @@ digraph sdlc {
     `python3 .agents/skills/sdd/scripts/trace_check.py --write-matrix`, and draft the PR summary.
     The maintainer reviews this at G4, before the PR is created.
 
-11. **Open the PR.** Write the description with the `pr-description` template (Summary, Changes,
+11. **Push and open the PR.** `git push` runs the pre-push hook (`make install-git-hooks` once): ruff,
+    typecheck, the unit tests and the whole Playwright suite against the worktree's own stack. A failure
+    stops the push. Once the PR exists, run `make evidence` from the laptop to post the screenshots as a
+    PR comment, and look at them. Write the description with the `pr-description` template (Summary, Changes,
     How to test, Screenshots, Risks / Rollback, Related, Checklist) and link `specs/TT-004/`. The
     maintainer approves the description before the PR is created. The PR title is a Conventional
     Commit: `fix:`, `feat:`, `feat!:`, `docs:`, `chore:`, `ci:`, `test:` or `refactor:`.
 
-12. **CI.** `ci.yml` runs on every PR. It checks the release tooling, the backend (ruff, migrations
-    on an empty database, `alembic check`, pytest against Postgres), the frontend (typecheck and
-    build), the Playwright tests, and the PR title. For UI changes the `e2e` job also posts the
-    Playwright screenshots as a comment on the PR, as evidence of what the UI looked like at that
-    commit. Look at the screenshots before you ask for review.
+12. **CI.** `ci.yml` runs on every PR push, not on merges, and cancels an older run of the same PR. One
+    quick job checks the PR title, runs the unit tests and works out which folders changed; the backend
+    job (ruff, migrations on an empty database, `alembic check`, pytest against Postgres) and the
+    frontend job (typecheck and build) run only when their folders changed. The browser tests are not
+    in CI (ADR-0011): the pre-push hook and `make check` run them, and the evidence comment shows them.
 
 13. **Squash-merge.** PRs are squash-merged. The PR title becomes the commit message, and it decides
     the release: `fix:` is a patch, `feat:` a minor, `feat!:` a major. `docs:`, `chore:`, `ci:`,

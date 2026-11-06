@@ -225,18 +225,24 @@ async def team(client, make_user, as_user, project):
 
 
 async def test_only_project_admins_see_analytics(client, project, team, anon, make_user, as_user):
-    """TEST-TT-009-12 verifies REQ-TT-009-12: 403 below admin, 404 for strangers, 401 anonymous."""
+    """TEST-TT-009-12 verifies REQ-TT-009-12; TEST-TT-036-05 verifies REQ-TT-036-05: 404 below
+    admin as for strangers (TT-036), 401 anonymous; other areas keep their 403."""
     assert (await team["admin"].get(url(project))).status_code == 200
     for role in ("editor", "reviewer", "auditor", "app_auditor"):
-        assert (await team[role].get(url(project))).status_code == 403, role
+        assert (await team[role].get(url(project))).status_code == 404, role
     assert (await team["outsider"].get(url(project))).status_code == 404
     # an application admin who is only an editor of the project
     boss = await make_user("the.boss", "admin")
     await client.post(
         f"/api/projects/{project['id']}/members", json={"username": "the.boss", "role": "editor"}
     )
-    assert (await (await as_user(boss)).get(url(project))).status_code == 403
+    assert (await (await as_user(boss)).get(url(project))).status_code == 404
     assert (await anon.get(url(project))).status_code == 401
+    # Outside Analytics a role that is too low still gets 403.
+    r = await team["editor"].patch(
+        f"/api/projects/{project['id']}", json={"settings": {"people_metrics": False}}
+    )
+    assert r.status_code == 403
 
 
 async def test_lead_time_median_and_p85(client, project, seed):
@@ -512,11 +518,12 @@ async def test_drill_down_names_a_deleted_column(client, project, seed, db):
 
 
 async def test_drill_down_rules(client, project, seed, team):
-    """TEST-TT-009-11 verifies REQ-TT-009-11: unknown kpi is 422; admins only (REQ-TT-009-12)."""
+    """TEST-TT-009-11 verifies REQ-TT-009-11: unknown kpi is 422; admins only (REQ-TT-009-12).
+    TEST-TT-036-05 verifies REQ-TT-036-05: 404 below admin."""
     assert (await client.get(drill_url(project, "nope"))).status_code == 422
     link = drill_url(project, "wip")
     assert (await team["admin"].get(link)).status_code == 200
-    assert (await team["editor"].get(link)).status_code == 403
+    assert (await team["editor"].get(link)).status_code == 404
     assert (await team["outsider"].get(link)).status_code == 404
 
 
@@ -560,7 +567,7 @@ async def test_get_kpis_tool_refuses_with_a_message(client, project, make_user, 
         f"/api/projects/{project['id']}/members", json={"username": "the.editor", "role": "editor"}
     )
     mcp_helpers._who[:] = [Principal(editor.id, editor.username, "user", "claude")]
-    with pytest.raises(ToolError, match="editor"):
+    with pytest.raises(ToolError, match="not found"):  # TEST-TT-036-04: 404 below admin
         await call("get_kpis", project="alpha")
     before = len((await db.scalars(select(ActivityLog))).all())
     mcp_helpers._who[:] = [Principal(client.user.id, client.username, "admin", "claude")]

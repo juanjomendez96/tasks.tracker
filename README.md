@@ -44,11 +44,30 @@ You need Docker. Everything else runs in containers.
 
 5. Invite the other people who will use the app (see [Users and roles](#users-and-roles)).
 
-Other useful URLs:
+Other useful URLs (with the default ports):
 
 - Board: http://localhost:5173
 - API docs: http://localhost:8000/docs
 - MCP endpoint: http://localhost:8000/mcp
+
+## Ports and a second stack
+
+The host ports are set in `.env`: `WEB_PORT` (5173), `API_PORT` (8000), `DB_PORT` (5432) and
+`WEB_PROD_PORT` (8080, the production build). Only the side on this machine changes; inside Docker the
+containers keep 5173, 8000 and 5432. The API and the database stay on `127.0.0.1`. `CORS_ORIGINS` and
+`TRACKER_PUBLIC_URL` must name the UI's port: `make up` sets them when it creates `.env`, and you change
+them by hand if you change `WEB_PORT` later.
+
+To run a second stack next to the first (for example in a git worktree), give it its own project name
+and ports before its first `make up`, which writes them into that checkout's `.env`:
+
+```sh
+COMPOSE_PROJECT_NAME=tt-042 WEB_PORT=6173 API_PORT=9000 DB_PORT=6432 WEB_PROD_PORT=9080 make up
+```
+
+Later `make` and `docker compose` commands in that checkout use them; `make e2e` tests that stack. Claude
+Code and `make doctor` reach it with `TRACKER_API_URL=http://localhost:9000` (and a token made on that
+stack): `.mcp.json` reads `${TRACKER_API_URL:-http://localhost:8000}/mcp`.
 
 ## Use it from another device on your home network
 
@@ -58,10 +77,13 @@ the session cookie travels unencrypted. The cookie is marked `Secure` only when 
 HTTPS, and this repository has no TLS setup.
 
 1. Set `BIND_ADDRESS=0.0.0.0` in `.env` and run `make up`. The API and database stay on `127.0.0.1`.
-2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP)
+2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP,
+   with your `WEB_PORT`)
    from your phone, tablet or laptop on the same Wi-Fi.
 3. If macOS asks, allow incoming connections for Docker in the firewall.
-4. For daily phone use prefer the production build on port 8080:
+   Copy buttons work there too: over plain HTTP the browser has no Clipboard API, so the app falls back
+   to the older copy command, and if even that is blocked it says so and selects the text for Ctrl+C / ⌘C.
+4. For daily phone use prefer the production build on port 8080 (`WEB_PROD_PORT`):
    `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
 
 ## Connect Claude Code
@@ -76,9 +98,12 @@ Claude Code signs in with a personal API token, not with a password. Create one 
    export TRACKER_API_TOKEN=tt_...
    ```
 
-The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint and sends
-`Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
-Its changes appear in the history as made by Claude for you. To add the server by hand instead:
+The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint
+(`${TRACKER_API_URL:-http://localhost:8000}/mcp`, so set `TRACKER_API_URL` when the API is on another
+port) and sends `Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
+Its changes appear in the history as made by Claude for you. The same file also lists a `chartdb` server
+(a local ChartDB MCP, `${CHARTDB_MCP_URL:-http://127.0.0.1:8420/mcp}`), unrelated to the tracker. To add
+the tracker's server by hand instead:
 
 ```sh
 claude mcp add --transport http tasks-tracker http://localhost:8000/mcp \
@@ -298,9 +323,8 @@ can change it, and a session without a project is visible to them and to applica
 
 ### Analytics
 
-Each project has an **Analytics** tab. Project admins see all of it. Other members of the project see
-only its People tab, with their own row (see below); the API refuses them everything else. It has its
-own tabs:
+Each project has an **Analytics** tab, for project admins only. Other members of the project do not see
+it, and the API answers them as if it did not exist (404), People included. It has its own tabs:
 
 - **Overview**: how the work flows.
   - Throughput and created vs completed, per week, and the completion rate (done for every task created)
@@ -346,8 +370,8 @@ own tabs:
   column), created and commented on; reviews (moves out of the review column, passed or sent back); the
   median lead and cycle time of the tasks they finished; open tasks they created. Work done through
   Claude counts on Claude's row, and the person's row says "+N via Claude".
-  - Project admins see everyone with activity in the period or a membership. Every other member sees
-    only their own row, and the API refuses anyone else's numbers or lists.
+  - Project admins see everyone with activity in the period or a membership. Nobody else sees any row,
+    not even their own.
   - Rows are in username order with Claude last. On purpose there is no sorting, colouring or chart by a
     number: these are not rankings.
   - A project admin can turn the tab off in the project's settings (General → "Show per-person
@@ -470,12 +494,33 @@ are plain code you own.
 - `make fmt`: format the backend code with ruff.
 - `make logs`: follow the containers' logs.
 - `make shell-db`: open a `psql` shell on the database.
-- `python3 -m unittest discover -s tests`: the release tooling tests. They use only the standard library
-  and run on the host without Docker.
-- `make e2e`: the browser tests (see below).
+- `python3 -m unittest discover -s tests` (or `make unit`): the release tooling, script and docs tests.
+  They use only the standard library and run on the host without Docker.
+- `make e2e`: the browser tests (see below); `make e2e-changed` runs only those affected by your changes
+  since `origin/main`, for quick runs while working.
+- `make check`: everything CI runs (backend tests, ruff, `alembic check`, typecheck and build, unit tests)
+  plus the browser tests. Green here means green in CI.
+
+### Checks before every push
+
+CI no longer runs the browser tests (TT-035, [ADR-0011](docs/adr/0011-run-browser-tests-locally-before-push.md)):
+they run on your machine, before every push, through a versioned git hook. Install it once per clone
+(every worktree shares it):
+
+```bash
+make install-git-hooks   # git config core.hooksPath .githooks
+```
+
+`git push` then runs [`scripts/pre_push.py`](scripts/pre_push.py) against this checkout's own stack
+(starting it with `make up` if it is down): ruff, typecheck and the unit tests, then `make e2e`. A failure
+stops the push and says which step failed (Playwright's output is in `e2e/test-results`). Pushes of only
+`*.md`, `docs/` or `specs/` run just the unit tests; pushes to `main` or `pr-evidence`, tags and branch
+deletions run nothing. `SKIP_E2E=1 git push` skips the browser tests, and `git push --no-verify` skips
+everything: use them only when you know why. The hook refuses to push a branch that is not checked out in
+the folder you push from, because it would test another tree: push from the worktree that has it.
 
 Production-like run: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`
-(UI on :8080). The built UI holds no secret: everyone signs in with their own account, as in development.
+(UI on :8080, or `WEB_PROD_PORT`). The built UI holds no secret: everyone signs in with their own account, as in development.
 
 ### Browser tests and PR evidence
 
@@ -489,11 +534,12 @@ make e2e           # run the tests; screenshots land in e2e/evidence/ (git-ignor
 make evidence      # run them, then attach the screenshots to this branch's PR
 ```
 
-A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence` (and the
-`e2e` CI job, on every PR from this repository) runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
+A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence`, run from your
+machine once the PR exists, runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
 It pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
-PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. Set
-`E2E_BASE_URL` to point the tests at another instance. The tests sign in as an application admin, taken
+PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. `make e2e`
+points the tests at this checkout's stack (`E2E_BASE_URL` and `E2E_API_URL` from `WEB_PORT` and
+`API_PORT`); set them yourself to test another instance. The tests sign in as an application admin, taken
 from `E2E_ADMIN_USERNAME`, `E2E_ADMIN_PASSWORD` and `E2E_ADMIN_TOTP_SECRET` or, if those are unset, from
 the `TRACKER_ADMIN_*` values in `.env`. Each run then creates its own account and token and disables the
 account at the end. The browser runs on the host;
@@ -503,7 +549,7 @@ only the app is in Docker.
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | every PR and push to `main` | unit tests for the version logic; backend: ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend: typecheck and build; end-to-end browser tests with Playwright; and a check that the PR title is a Conventional Commit |
+| [`ci.yml`](.github/workflows/ci.yml) | every PR (and by hand), not on merges to `main`; a newer push cancels the older run | one quick job: the PR title is a Conventional Commit, the unit tests, and which folders changed ([`scripts/changes.py`](scripts/changes.py)); backend (only when `backend/` or `.github/` changed): ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend (only when `frontend/` or `.github/` changed): typecheck and build. The browser tests run locally before each push (see [Checks before every push](#checks-before-every-push)) |
 | [`release.yml`](.github/workflows/release.yml) | push to `main` | works out the next version, updates the version in `backend/pyproject.toml` and `frontend/package.json` (and its lockfile), adds the release entry to [`CHANGELOG.md`](CHANGELOG.md), commits `chore(release): vX.Y.Z`, creates the `vX.Y.Z` tag and a GitHub release with the same notes |
 
 Versioning follows Conventional Commits since the last `v*` tag. The highest bump wins:

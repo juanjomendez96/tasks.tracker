@@ -1,4 +1,4 @@
-.PHONY: admin-qr doctor install-user-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e evidence lan-url
+.PHONY: admin-qr doctor install-user-hooks install-git-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e e2e-changed evidence lan-url lint typecheck unit check
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -8,9 +8,17 @@
 skills-sync:
 	@SKILLS="$(SKILLS)" SKILLS_REPO="$(SKILLS_REPO)" ./scripts/skills-sync.sh
 
+# Host ports of this stack (TT-034): the environment, else .env, else the default. Only these keys
+# are read from .env, never the secrets.
+port = $(or $($(1)),$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null),$(2))
+WEB := $(call port,WEB_PORT,5173)
+WEB_PROD := $(call port,WEB_PROD_PORT,8080)
+API := $(call port,API_PORT,8000)
+
 # --- App -------------------------------------------------------------------
 up:
 	@python3 scripts/init_env.py
+	@git config core.hooksPath >/dev/null 2>&1 || echo "Tip: run make install-git-hooks, so every push runs the checks and the browser tests first."
 	docker compose up --build -d
 
 down:
@@ -28,6 +36,11 @@ doctor:
 install-user-hooks:
 	@python3 scripts/install_user_hooks.py
 
+# Runs the checks and the browser tests before every push (.githooks/pre-push, TT-035). Shared by every
+# worktree of this repository. Bypass once with `git push --no-verify`, or skip e2e with SKIP_E2E=1.
+install-git-hooks:
+	git config core.hooksPath .githooks
+
 # Prints the QR code for TRACKER_ADMIN_TOTP_SECRET so you can add the admin account to an
 # authenticator app before the first sign-in. Stores nothing.
 admin-qr:
@@ -42,6 +55,27 @@ test:
 fmt:
 	docker compose exec api ruff format app tests
 
+# The fast checks (also run by the pre-push hook), inside this stack's containers.
+lint:
+	docker compose exec -T api ruff check app tests alembic
+	docker compose exec -T api ruff format --check app tests alembic
+
+typecheck:
+	docker compose exec -T web npm run typecheck
+
+unit:
+	python3 -m unittest discover -s tests
+
+# Everything CI runs, plus the browser tests: green here means green in CI (TT-035).
+check:
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) test
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) lint
+	docker compose exec -T api alembic check
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) typecheck
+	docker compose exec -T web npm run build
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) unit
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) e2e
+
 shell-db:
 	docker compose exec db psql -U tracker tracker
 
@@ -49,16 +83,22 @@ shell-db:
 lan-url:
 	@name=$$(scutil --get LocalHostName 2>/dev/null); ip=$$(ipconfig getifaddr en0 2>/dev/null); \
 	if [ -z "$$name" ] && [ -z "$$ip" ]; then echo "Could not detect this Mac's name or Wi-Fi address (macOS only)."; exit 0; fi; \
-	[ -n "$$name" ] && echo "http://$$name.local:5173  (production build: :8080)"; \
-	[ -n "$$ip" ] && echo "http://$$ip:5173  (production build: :8080)"; true
+	[ -n "$$name" ] && echo "http://$$name.local:$(WEB)  (production build: :$(WEB_PROD))"; \
+	[ -n "$$ip" ] && echo "http://$$ip:$(WEB)  (production build: :$(WEB_PROD))"; true
 
 # --- End-to-end tests (Playwright, against the running stack) -----------------------------
 e2e-install:
 	cd e2e && npm ci --no-fund --no-audit && npx playwright install chromium
 
-# Runs the browser tests against http://localhost:5173 and saves screenshots in e2e/evidence.
+# Runs the browser tests against this stack (http://localhost:$WEB_PORT) and saves screenshots in
+# e2e/evidence.
 e2e:
-	cd e2e && npx playwright test
+	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test
+
+# Only the browser tests affected by changes since origin/main, for quick runs while working. The
+# pre-push hook still runs the whole suite.
+e2e-changed:
+	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test --only-changed=origin/main
 
 # Runs the tests, then attaches their screenshots to the current branch's pull request.
 evidence: e2e

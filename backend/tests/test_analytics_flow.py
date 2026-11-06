@@ -255,8 +255,8 @@ async def test_age_of_open_work(client, project, seed):
 
 
 async def test_only_project_admins_see_flow(client, project, team, anon):
-    """TEST-TT-018-10 verifies REQ-TT-018-10: 403 below admin, 404 for strangers, for the summary
-    and every flow drill."""
+    """TEST-TT-018-10 verifies REQ-TT-018-10, TEST-TT-036-05 verifies REQ-TT-036-05: 404 below
+    admin as for strangers, for the summary and every flow drill."""
     where = [
         FLOW.format(id=project["id"]),
         *(
@@ -268,6 +268,6 @@ async def test_only_project_admins_see_flow(client, project, team, anon):
         link += "&bucket=0-7" if "kpi=age" in link else ""
         assert (await team["admin"].get(link)).status_code == 200, link
         for role in ("editor", "reviewer", "auditor", "app_auditor"):
-            assert (await team[role].get(link)).status_code == 403, (role, link)
+            assert (await team[role].get(link)).status_code == 404, (role, link)
         assert (await team["outsider"].get(link)).status_code == 404, link
         assert (await anon.get(link)).status_code == 401, link

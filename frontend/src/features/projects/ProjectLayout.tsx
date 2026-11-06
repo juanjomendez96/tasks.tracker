@@ -89,8 +89,8 @@ export function ProjectLayout() {
               <GanttChart size={14} /> Roadmap
             </NavLink>
           )}
-          {/* Admins see every tab; other members the People tab with their own row (TT-024). */}
-          {(project.my_role === "admin" || (project.my_role && project.settings.people_metrics !== false)) && (
+          {/* Analytics is for project admins only, People included (TT-036). */}
+          {project.my_role === "admin" && (
             <NavLink to={`/p/${slug}/analytics`} className={tab}>
               <BarChart3 size={14} /> Analytics
             </NavLink>

@@ -49,7 +49,7 @@ test("project admins see everyone on the People tab, with no ranking", async ({ 
   const names = await table.locator("tbody tr th").allTextContents();
   expect(names.at(-1)).toContain("Claude");
   expect(names).toContain(runAccount().username);
-  await expect(page.getByText("Only project admins and each person can see these numbers")).toBeVisible();
+  await expect(page.getByText("Only project admins can see these numbers")).toBeVisible();
   // No ranking: headers are plain text, nothing sorts or colours by a number.
   await expect(table.locator("thead button")).toHaveCount(0);
   await expect(table.locator("thead [aria-sort]")).toHaveCount(0);
@@ -59,20 +59,20 @@ test("project admins see everyone on the People tab, with no ranking", async ({ 
   await expect(page.getByRole("region", { name: "Tasks behind this number" }).getByText("Editor's work")).toBeVisible();
 });
 
-test("a member who is not an admin sees only the People tab and their own row", async ({ browser }) => {
-  // TEST-TT-024-09 verifies REQ-TT-024-09 (member view).
+test("a member who is not an admin sees no Analytics, not even their own People row", async ({ browser }) => {
+  // TEST-TT-036-03 verifies REQ-TT-036-03 (TT-036 reverses TT-024's member view).
   const { context, page } = await asEditor(browser);
   await page.goto(`/p/${seed.project.slug}`);
-  await page.getByRole("link", { name: "Analytics", exact: true }).click();
-  await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByRole("tab", { name: "People" })).toHaveAttribute("aria-selected", "true");
-  const rows = page.getByRole("table", { name: "People" }).locator("tbody tr");
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText(editor.username);
-  await expect(page.getByText("Only project admins and each person can see these numbers")).toBeVisible();
-  await evidence(page, "analytics-people-member");
-  // The other tabs stay admin-only on the server too.
-  expect((await editor.api.get(`/api/projects/${seed.project.id}/analytics`)).status()).toBe(403);
+  await expect(page.getByRole("button", { name: "Board: Board" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Analytics", exact: true })).toHaveCount(0);
+  await page.goto(`/p/${seed.project.slug}/analytics`);
+  await expect(page.getByText("Analytics is for project admins.")).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await evidence(page, "analytics-admins-only");
+  // The server refuses too, People included, as if there were no Analytics (TEST-TT-036-01).
+  for (const path of ["analytics", "analytics/people"]) {
+    expect((await editor.api.get(`/api/projects/${seed.project.id}/${path}`)).status()).toBe(404);
+  }
   await context.close();
 });
 

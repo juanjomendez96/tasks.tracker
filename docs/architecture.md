@@ -8,16 +8,19 @@ Every caller signs in as a person, and every service checks that person's role b
 
 Defined in [`docker-compose.yml`](../docker-compose.yml). `make up` builds and starts them all.
 
-| Container | What it runs | Port (host) |
+| Container | What it runs | Port (host, default) |
 |---|---|---|
-| `db` | PostgreSQL 17 (`postgres:17-alpine`), data in the `pgdata` volume | 5432 |
-| `api` | FastAPI app served by uvicorn with `--reload`; runs `alembic upgrade head` before it starts | 8000 |
-| `web` | Vite dev server for the React UI; proxies `/api` to the `api` container | 5173 |
+| `db` | PostgreSQL 17 (`postgres:17-alpine`), data in the `pgdata` volume | `DB_PORT` (5432) |
+| `api` | FastAPI app served by uvicorn with `--reload`; runs `alembic upgrade head` before it starts | `API_PORT` (8000) |
+| `web` | Vite dev server for the React UI; proxies `/api` to the `api` container | `WEB_PORT` (5173) |
+
+Only the host side follows the variables (TT-034); inside the compose network the containers always use
+`db:5432` and `api:8000`, and the UI listens on 5173.
 
 The `api` container waits for `db` to report healthy. Its `DATABASE_URL` points at the `db` service.
 
 The production-like file [`docker-compose.prod.yml`](../docker-compose.prod.yml) builds the UI once and
-serves it with nginx on port 8080. It also runs uvicorn without `--reload` and without the source mounts.
+serves it with nginx on port 8080 (`WEB_PROD_PORT`). It also runs uvicorn without `--reload` and without the source mounts.
 
 ## Backend layering
 
@@ -190,7 +193,7 @@ is limited by that person's roles. Requests without a valid token get HTTP 401.
 - The structured log never includes request bodies for `/api/auth/*`. Security events are written to the
   activity log with ids and action names only, never with a password, code or token.
 
-CORS is limited to `CORS_ORIGINS` (default `http://localhost:5173`).
+CORS is limited to `CORS_ORIGINS` (default `http://localhost:5173`; it follows `WEB_PORT` when `make up` creates `.env`).
 
 ### Roles
 
@@ -206,7 +209,7 @@ In `app/main.py` the MCP app is mounted at `/` after the API router, so `/api` a
 and `/mcp` falls through to MCP. The FastAPI lifespan starts the MCP session manager, because the lifespan
 of a mounted sub-app does not run on its own.
 
-Claude Code reaches it at `http://localhost:8000/mcp` with a personal token in `TRACKER_API_TOKEN`. The
+Claude Code reaches it at `${TRACKER_API_URL:-http://localhost:8000}/mcp` with a personal token in `TRACKER_API_TOKEN`. The
 repository's [`.mcp.json`](../.mcp.json) sends that token. Tool and resource definitions, and the role each
 one needs, are listed in [mcp-tools.md](mcp-tools.md).
 

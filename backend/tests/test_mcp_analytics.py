@@ -33,7 +33,8 @@ async def some_work():
 
 
 async def refused_for_an_editor(member, tool, **args):  # noqa: F811
-    with acting_as(await member("editor")), pytest.raises(ToolError, match="role here is"):
+    """TEST-TT-036-04 verifies REQ-TT-036-04: below admin, Analytics is not found (TT-036)."""
+    with acting_as(await member("editor")), pytest.raises(ToolError, match="not found"):
         await call(tool, **args)
 
 
@@ -72,14 +73,12 @@ async def test_get_milestone_forecasts(client, alpha, member):  # noqa: F811
 
 
 async def test_get_people(alpha, member):  # noqa: F811
-    """TEST-TT-030-40 verifies REQ-TT-030-40."""
+    """TEST-TT-030-40 verifies REQ-TT-030-40; TEST-TT-036-04 verifies REQ-TT-036-04."""
     await some_work()
-    assert payload(await call("get_people", project="alpha"))["scope"] != "self"
     editor = await member("editor")
-    with acting_as(editor):
-        mine = payload(await call("get_people", project="alpha"))
-    assert mine["scope"] == "self"
-    assert [r["person"] for r in mine["rows"]] == [str(editor.id)]
+    rows = payload(await call("get_people", project="alpha"))["rows"]
+    assert str(editor.id) in {r["person"] for r in rows} and rows[-1]["person"] == "claude"
+    await refused_for_an_editor(member, "get_people", project="alpha")
     await call("update_project", project="alpha", people_metrics=False)
     with pytest.raises(ToolError, match="no per-person numbers"):
         await call("get_people", project="alpha")
@@ -93,8 +92,9 @@ async def test_get_kpi_tasks(client, alpha, member):  # noqa: F811
     assert found == rest
     assert [row["key"] for row in found] == [a["key"]]
     admin_id = client.user.id
-    with acting_as(await member("editor")), pytest.raises(ToolError, match="your own numbers"):
-        await call("get_kpi_tasks", project="alpha", kpi="person_done", person=str(admin_id))
+    await refused_for_an_editor(
+        member, "get_kpi_tasks", project="alpha", kpi="person_done", person=str(admin_id)
+    )
 
 
 async def test_export_analytics_csv(client, alpha, member, db):  # noqa: F811

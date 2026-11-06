@@ -1020,7 +1020,6 @@ class PeopleOut(BaseModel):
     tz: str
     window_start: datetime
     window_end: datetime
-    scope: str  # all (project admins) or self
     review_column_id: int | None  # the picked one; None: every column named Review
     has_review_column: bool
     columns: list["ColumnChoice"]  # what the review column picker offers

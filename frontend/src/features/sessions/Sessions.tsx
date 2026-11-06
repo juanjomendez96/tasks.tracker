@@ -1,6 +1,6 @@
-import { Bot, Check, Copy, FolderGit2, GitBranch, GitCommitHorizontal, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Bot, FolderGit2, GitBranch, GitCommitHorizontal, Sparkles } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 import { useProjects, useSession, useSessions } from "@/lib/queries";
 import { useSetSearchParam } from "@/lib/searchParams";
@@ -35,23 +35,10 @@ function duration(from: string, to: string) {
 
 /** A value with a copy button; copying puts exactly the value on the clipboard. */
 function Copyable({ value, label }: { value: string; label: string }) {
-  const [done, setDone] = useState(false);
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       <code className="min-w-0 truncate rounded-chip bg-surface-2 px-1.5 py-0.5 text-xs select-all">{value}</code>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() =>
-          navigator.clipboard.writeText(value).then(() => {
-            setDone(true);
-            setTimeout(() => setDone(false), 1500);
-          })
-        }
-        className="rounded-chip p-1 text-ink-soft hover:bg-surface-2 hover:text-ink"
-      >
-        {done ? <Check size={13} /> : <Copy size={13} />}
-      </button>
+      <CopyButton plain value={value} ariaLabel={label} className="rounded-chip p-1 text-ink-soft hover:bg-surface-2 hover:text-ink" />
     </span>
   );
 }

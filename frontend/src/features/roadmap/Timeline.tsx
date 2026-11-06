@@ -90,7 +90,19 @@ export function Timeline({
   onReschedule: (change: Reschedule) => Promise<unknown>;
   onDropTask: (taskId: number, dueDate: string) => Promise<unknown>;
 }) {
-  const plan = useMemo(() => planFor(roadmap, zoom), [roadmap, zoom]);
+  const scroller = useRef<HTMLDivElement>(null);
+  // The width beside the rail: a short window stretches its scale to fill it (TT-037).
+  const [available, setAvailable] = useState(0);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const measure = () => setAvailable(Math.max(0, Math.floor(box.clientWidth - RAIL)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  const plan = useMemo(() => planFor(roadmap, zoom, available), [roadmap, zoom, available]);
   const { layout, rows } = plan;
   const today = dayOf(roadmap.today);
   const [focus, setFocus] = useState<number | null>(null);
@@ -98,7 +110,6 @@ export function Timeline({
   const [dropping, setDropping] = useState(false);
   const chart = useRef<ChartInstance | null>(null);
   const ghost = useRef<Ghost | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const live = useRef({ plan, onOpen, onReschedule });
   live.current = { plan, onOpen, onReschedule };
 

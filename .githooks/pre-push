@@ -1,0 +1,3 @@
+#!/bin/sh
+# The checks and the browser tests before every push (TT-035): see scripts/pre_push.py.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/pre_push.py" "$@"

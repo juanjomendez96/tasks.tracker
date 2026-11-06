@@ -51,7 +51,7 @@ export default function PeopleTab({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="mr-auto text-sm text-ink-soft">
-          Only project admins and each person can see these numbers. Work done through Claude counts on Claude's row.
+          Only project admins can see these numbers. Work done through Claude counts on Claude's row.
         </p>
         <label className="flex items-center gap-1.5 text-xs text-ink-soft">
           Review column

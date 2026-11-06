@@ -133,7 +133,8 @@ async def test_a_project_admin_manages_schedules(client, project, db):
 
 
 async def test_only_project_admins_reach_reports(client, project, make_user, as_user):
-    """TEST-TT-023-02 verifies REQ-TT-023-02: 404 for outsiders, 403 for other roles, every route."""
+    """TEST-TT-023-02 verifies REQ-TT-023-02, TEST-TT-036-05 verifies REQ-TT-036-05: 404 for
+    outsiders and for other roles, every route."""
     s = (await client.post(_url(project, "schedules"), json=_body())).json()
     run = await client.post(_url(project, "schedules", s["id"], "run"))
     assert run.status_code == 201, run.text
@@ -162,7 +163,7 @@ async def test_only_project_admins_reach_reports(client, project, make_user, as_
         member = await as_user(user)
         for method, path, body in calls:
             r = await getattr(member, method)(path, **({"json": body} if body else {}))
-            assert r.status_code == 403, (role, method, path, r.status_code)
+            assert r.status_code == 404, (role, method, path, r.status_code)
 
 
 @pytest.fixture
