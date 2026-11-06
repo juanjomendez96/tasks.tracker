@@ -14,3 +14,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-06T21:10Z | 4 | claude (claude-opus-5-5, background agent) | Built test-first (1523ddd): new unittests seen failing, then green; hook run on the branch; ADR-0011; docs updated | specs/TT-035/tasks.md |
 | 2026-11-06T21:10Z | 5 | claude (claude-opus-5-5, background agent) | `make check` green on c6f4553; verification.md filled (self-review); trace check run | specs/TT-035/verification.md |
 | 2026-11-06T21:10Z | 6 | pending | G4 waiting for maintainer approval | verification.md |
+| 2026-11-06T21:20Z | 5 | claude (claude-opus-5-5, background agent) | Docs-only push check: the hook, fed the range from 3e223f9 to the commit that adds this row (only `specs/TT-035/log.md`), plans the unit tests only; result in the next row | specs/TT-035/log.md |
