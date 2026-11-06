@@ -127,7 +127,7 @@ export function AnalyticsPage() {
         : i;
   const admin = project?.my_role === "admin";
   // Analytics is for project admins only (TT-036); People also needs the project's setting on.
-  const peopleOn = admin && project?.settings.people_metrics !== false;
+  const peopleOn = admin && project?.settings.people_metrics !== false && !project?.personal; // TT-041
   const tabs: { id: string; label: string }[] = [...(admin ? TABS : []), ...(peopleOn ? [PEOPLE] : [])];
   const tab = tabs.find((t) => t.id === params.get("tab")) ?? tabs[0];
 

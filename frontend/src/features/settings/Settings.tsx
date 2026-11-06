@@ -684,6 +684,7 @@ const SECTIONS = [
 ] as const;
 // Everyone in the project may see who is in it; the rest is for project admins.
 const FOR_EVERYONE = ["members", "activity"];
+const NOT_PERSONAL = ["members", "danger"];
 
 export function Settings() {
   const { slug = "" } = useParams();
@@ -699,7 +700,10 @@ export function Settings() {
   const { data: view } = useBoardView(slug, boardSlug);
   // The active tab lives in the URL hash, so the lane "Column settings" link (#columns) opens it directly.
   const isAdmin = project?.my_role === "admin";
-  const tabs = SECTIONS.filter((s) => isAdmin || FOR_EVERYONE.includes(s.id));
+  const tabs = SECTIONS.filter((s) => isAdmin || FOR_EVERYONE.includes(s.id)).filter(
+    // A personal project has no members and cannot be deleted (TT-041).
+    (s) => !project?.personal || !NOT_PERSONAL.includes(s.id),
+  );
   const active = tabs.find((s) => `#${s.id}` === hash)?.id ?? tabs[0]?.id ?? "general";
   const openTab = (id: string) => navigate({ search, hash: `#${id}` }, { replace: true });
   // Keep the hash when switching boards, otherwise the page would jump back to the first tab.
