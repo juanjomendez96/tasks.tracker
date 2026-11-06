@@ -52,3 +52,13 @@ export function DropdownMenuCheck() {
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof Menu.Separator>) {
   return <Menu.Separator className={cn("my-1 h-px bg-line", className)} {...props} />;
 }
+
+/** A heading inside a menu (not focusable), e.g. above a radio group. */
+export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof Menu.Label>) {
+  return (
+    <Menu.Label
+      className={cn("px-2.5 pt-1.5 pb-1 text-[11px] font-bold tracking-wider text-ink-soft uppercase", className)}
+      {...props}
+    />
+  );
+}

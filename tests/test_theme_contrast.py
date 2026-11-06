@@ -36,6 +36,12 @@ def blocks() -> dict[tuple[str, str], dict[str, str]]:
     return found
 
 
+def themes_ts() -> str:
+    """The `THEMES` list of lib/theme.ts (not `MODES`, whose entries also have an `id`)."""
+    text = THEME_TS.read_text()
+    return text[text.index("export const THEMES = [") : text.index("] as const;")]
+
+
 def luminance(hex_colour: str) -> float:
     h = hex_colour.strip().lstrip("#")
     if len(h) == 3:
@@ -75,8 +81,7 @@ class ThemeContrast(unittest.TestCase):
 
     def test_the_frontend_and_backend_know_the_same_presets(self):
         css = {p for p, _ in blocks()}
-        ts = THEME_TS.read_text()
-        frontend = re.findall(r'id: "([a-z]+)"', ts)
+        frontend = re.findall(r'id: "([a-z]+)"', themes_ts())
         backend = re.search(r"THEMES = \(([^)]*)\)", PREFERENCES.read_text()).group(1)
         self.assertEqual(set(frontend), css)
         self.assertEqual(set(re.findall(r'"([a-z]+)"', backend)), css)
@@ -86,7 +91,7 @@ class ThemeContrast(unittest.TestCase):
         found = blocks()
         swatches = re.findall(
             r'id: "([a-z]+)".*?swatch: \["(#[0-9a-f]+)", "(#[0-9a-f]+)", "(#[0-9a-f]+)"\]',
-            THEME_TS.read_text(),
+            themes_ts(),
             re.S,
         )
         self.assertEqual(len(swatches), len(found) // 2)

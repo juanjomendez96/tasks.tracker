@@ -4,7 +4,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ApiError } from "./lib/api";
+import { applyTheme, cachedTheme } from "./lib/theme";
 import "./theme.css";
+
+// Paint the theme this browser used last before anything renders, the sign-in page included (TT-040).
+applyTheme(cachedTheme());
 
 const queryClient: QueryClient = new QueryClient({
   // A refused request means the session ended (expired, signed out elsewhere): show the sign-in page.

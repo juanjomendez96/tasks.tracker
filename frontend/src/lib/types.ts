@@ -290,6 +290,9 @@ export type Me = {
   must_change_password: boolean;
   csrf_token: string;
 };
+/** The signed-in person's own display preferences (TT-040, GET/PATCH /api/me/preferences). */
+export type ThemeMode = "light" | "dark" | "system";
+export type Preferences = { theme: string; mode: ThemeMode };
 export type EnrolStart = { otpauth_uri: string; qr_svg: string };
 export type User = {
   id: number;

@@ -90,7 +90,7 @@ HTTPS, and this repository has no TLS setup.
 
 Claude Code signs in with a personal API token, not with a password. Create one once:
 
-1. Sign in, open **Security** (`/settings/security`) and create a token under **Personal API tokens**.
+1. Sign in, open **Security** from the menu on your name (`/settings/security`) and create a token under **Personal API tokens**.
    The token is shown once. Copy it.
 2. In the shell that starts Claude Code (for example in your shell profile), export it:
 
@@ -462,7 +462,11 @@ or a task), manage groups, and read and add note comments (see [docs/mcp-tools.m
 
 ### Customisation
 
-Pick **Soft studio**, **Night shift** or **Drafting table**, and light or dark mode, in the sidebar.
+Click your name at the bottom of the sidebar to open your account menu. Pick a theme there (**Soft
+studio**, **Night shift**, **Drafting table**, **High contrast**, **Warm**, **Forest**, **Ocean** or
+**Mono**) and a mode: **Light**, **Dark** or **System**, which follows your computer's setting and is the
+default. The choice is saved on your account, so it follows you to every browser. The same menu holds
+**Security** (password, authenticator, tokens) and **Sign out**.
 
 The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
 that choice. While collapsed, resting the pointer on the rail opens it over the page until the pointer
