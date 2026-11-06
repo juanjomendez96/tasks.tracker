@@ -110,6 +110,19 @@ export function FilterBar({
         <option value="week">Due this week</option>
         <option value="none">No due date</option>
       </select>
+      <select
+        aria-label="Assignee"
+        value={filters.assignee ?? ""}
+        onChange={(e) => set({ assignee: e.target.value || undefined })}
+        className={cn(chip(!!filters.assignee), "bg-transparent")}
+      >
+        <option value="">Anyone assigned</option>
+        <option value="me">Assigned to me</option>
+        <option value="none">Unassigned</option>
+        {filters.assignee && !["me", "none"].includes(filters.assignee) && (
+          <option value={filters.assignee}>Assigned to {filters.assignee}</option>
+        )}
+      </select>
 
       {fields
         .filter((f) => f.type === "select" || f.type === "checkbox")

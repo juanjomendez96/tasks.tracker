@@ -6,10 +6,16 @@ const DAY = 86_400_000;
 
 /** True when no filter is set. */
 export const isEmpty = (f: Filters) =>
-  !f.q && !f.priority?.length && !f.tags?.length && !f.source && !f.due && !Object.keys(f.fields ?? {}).length;
+  !f.q &&
+  !f.priority?.length &&
+  !f.tags?.length &&
+  !f.source &&
+  !f.due &&
+  !f.assignee &&
+  !Object.keys(f.fields ?? {}).length;
 
 export const countActive = (f: Filters) =>
-  [f.q, f.priority?.length, f.tags?.length, f.source, f.due].filter(Boolean).length +
+  [f.q, f.priority?.length, f.tags?.length, f.source, f.due, f.assignee].filter(Boolean).length +
   Object.values(f.fields ?? {}).filter((v) => v.length).length;
 
 function dueMatches(due: Filters["due"], task: Task, now = Date.now()): boolean {
@@ -19,8 +25,14 @@ function dueMatches(due: Filters["due"], task: Task, now = Date.now()): boolean 
   return due === "overdue" ? when < now : when >= now && when - now <= 7 * DAY;
 }
 
+/** `me` is the signed-in username, for the `assignee=me` filter (TT-041). */
+function assigneeMatches(wanted: string, task: Task, me: string | undefined): boolean {
+  if (wanted === "none") return task.assignee === null;
+  return task.assignee !== null && task.assignee === (wanted === "me" ? me : wanted);
+}
+
 /** Pure predicate: does the task pass every active filter? (Filters combine with AND.) */
-export function matches(task: Task, f: Filters, defs: FieldDef[]): boolean {
+export function matches(task: Task, f: Filters, defs: FieldDef[], me?: string): boolean {
   if (f.q) {
     const hay = `${task.key} ${task.title} ${task.description} ${task.tags.join(" ")}`.toLowerCase();
     if (!hay.includes(f.q.toLowerCase())) return false;
@@ -30,6 +42,7 @@ export function matches(task: Task, f: Filters, defs: FieldDef[]): boolean {
   if (f.source === "claude" && task.source !== "mcp") return false;
   if (f.source === "me" && task.source === "mcp") return false;
   if (f.due && !dueMatches(f.due, task)) return false;
+  if (f.assignee && !assigneeMatches(f.assignee, task, me)) return false;
   for (const [key, wanted] of Object.entries(f.fields ?? {})) {
     const def = defs.find((d) => d.key === key);
     if (!wanted.length || !def) continue;
@@ -48,6 +61,7 @@ export function filtersToParams(f: Filters): URLSearchParams {
   if (f.tags?.length) p.set("tags", f.tags.join(","));
   if (f.source) p.set("source", f.source);
   if (f.due) p.set("due", f.due);
+  if (f.assignee) p.set("assignee", f.assignee);
   for (const [k, v] of Object.entries(f.fields ?? {})) if (v.length) p.set(`f.${k}`, v.join(","));
   return p;
 }
@@ -64,6 +78,8 @@ export function paramsToFilters(p: URLSearchParams): Filters {
   if (source === "claude" || source === "me") f.source = source;
   const due = p.get("due");
   if (due === "overdue" || due === "week" || due === "none") f.due = due;
+  const assignee = p.get("assignee")?.trim().toLowerCase();
+  if (assignee) f.assignee = assignee;
   for (const [key] of p) {
     if (!key.startsWith("f.")) continue;
     const values = list(key);

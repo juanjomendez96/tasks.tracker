@@ -28,6 +28,8 @@ export interface Project {
   settings: ProjectSettings;
   /** The caller's role here; the server refuses what it does not allow. */
   my_role: MemberRole | null;
+  /** The caller's own personal project (TT-041): nobody else ever sees it. */
+  personal: boolean;
 }
 
 export type MemberRole = "admin" | "editor" | "reviewer" | "auditor";
@@ -107,6 +109,9 @@ export interface Task {
   parent_key: string | null; // "TT-003" on a subtask
   link_count: number;
   blocked: boolean; // an unfinished task blocks this one
+  assignee_id: number | null; // TT-041
+  assignee: string | null; // the assignee's username
+  assignee_access: boolean; // false once the assignee can no longer see the task
   created_at: string;
   updated_at: string;
 }
@@ -184,6 +189,8 @@ export interface Filters {
   tags?: string[];
   source?: "claude" | "me";
   due?: "overdue" | "week" | "none";
+  /** "me", "none" (unassigned) or a username (TT-041). */
+  assignee?: string;
   /** select fields: any of the listed values; checkbox fields: "true"/"false". */
   fields?: Record<string, string[]>;
 }
@@ -309,6 +316,28 @@ export type User = {
 };
 /** An active person who is not in a project yet (the Members picker). */
 export type Candidate = { id: number; username: string; display_name: string };
+
+/** A board that holds some of my work (TT-041), with its columns for the card's picker. */
+export interface MyBoard {
+  id: number;
+  slug: string;
+  name: string;
+  project_id: number;
+  project_slug: string;
+  project_name: string;
+  project_color: string;
+  personal: boolean;
+  can_write: boolean;
+  columns: Omit<Column, "tasks">[];
+}
+
+export interface MyWork {
+  personal: Project;
+  boards: MyBoard[];
+  tasks: Task[];
+}
+
+export type MyWorkStatus = "open" | "done" | "all";
 export type ApiToken = {
   id: number;
   name: string;

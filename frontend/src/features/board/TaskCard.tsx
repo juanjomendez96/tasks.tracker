@@ -39,6 +39,33 @@ function FieldChip({ def, value }: { def: FieldDef; value: FieldValue }) {
   );
 }
 
+/** "ana.garcia" -> AG: what the card shows for its assignee (TT-041). */
+export const initials = (username: string) =>
+  username
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+
+/** The assignee's initials; dimmed and struck through once they can no longer see the task. */
+export function AssigneeBadge({ task }: { task: Task }) {
+  if (!task.assignee) return null;
+  const label = `Assigned to ${task.assignee}${task.assignee_access ? "" : " (no access)"}`;
+  return (
+    <span
+      aria-label={label}
+      title={label}
+      className={cn(
+        "grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-ink",
+        !task.assignee_access && "bg-surface-2 text-ink-soft line-through",
+      )}
+    >
+      {initials(task.assignee)}
+    </span>
+  );
+}
+
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -66,6 +93,7 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
             <Sparkles size={13} aria-label="Created by Claude" />
           </span>
         )}
+        <AssigneeBadge task={task} />
       </div>
       {(
         <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-4">

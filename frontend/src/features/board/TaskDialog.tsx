@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { sentenceCase } from "@/lib/links";
-import { useInvalidating, useMilestones, useTaskActivity, useTaskParent, useTaskSessions } from "@/lib/queries";
+import { useAssignees, useInvalidating, useMilestones, useTaskActivity, useTaskParent, useTaskSessions } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "./FieldInput";
@@ -236,6 +236,47 @@ function DateProperty({
   );
 }
 
+/**
+ * Who the task is for (TT-041): the board's editors and admins, or nobody. An assignee who has
+ * since lost access stays, marked "no access".
+ */
+function AssigneePicker({
+  task,
+  boardId,
+  onChange,
+}: {
+  task: Task;
+  boardId: number;
+  onChange: (assigneeId: number | null) => void;
+}) {
+  const { data: candidates = [] } = useAssignees(boardId);
+  const options = [
+    { value: "", label: "Unassigned" },
+    ...candidates.map((c) => ({ value: String(c.id), label: c.username })),
+  ];
+  if (task.assignee_id !== null && !candidates.some((c) => c.id === task.assignee_id))
+    options.push({ value: String(task.assignee_id), label: `${task.assignee} (no access)` });
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <PickBadge
+        label="Assignee"
+        value={String(task.assignee_id ?? "")}
+        options={options}
+        onChange={(v) => onChange(v ? Number(v) : null)}
+        color={task.assignee ? "var(--accent)" : "var(--ink-soft)"}
+        icon={<User size={12} />}
+      >
+        {task.assignee ?? "Unassigned"}
+      </PickBadge>
+      {task.assignee && !task.assignee_access && (
+        <Badge tone="danger" title="This person can no longer see the task">
+          no access
+        </Badge>
+      )}
+    </span>
+  );
+}
+
 function TaskDetails({
   task,
   view,
@@ -249,7 +290,7 @@ function TaskDetails({
 }) {
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const keys = ["board", "idea", "links", "activity", "roadmap"];
+  const keys = ["board", "idea", "links", "activity", "roadmap", "my-work"];
   const patch = useInvalidating((data: Parameters<typeof api.updateTask>[1]) => api.updateTask(task.id, data), keys);
   const moveColumn = useInvalidating((columnId: number) => api.moveTask(task.id, { column_id: columnId }), keys);
   const moveBoard = useInvalidating(async (slug: string) => {
@@ -257,7 +298,7 @@ function TaskDetails({
     await api.moveTask(task.id, { column_id: target.columns[0].id });
     navigate(`/p/${view.project.slug}/b/${slug}?task=${task.id}`);
   }, keys);
-  const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links"]);
+  const remove = useInvalidating(() => api.deleteTask(task.id), ["board", "links", "my-work"]);
 
   const { data: parent } = useTaskParent(task.id, task.parent_id !== null);
   const isAdmin = view.project.my_role === "admin";
@@ -355,6 +396,9 @@ function TaskDetails({
             >
               {column?.name ?? "?"}
             </PickBadge>
+          </Fact>
+          <Fact label="Assignee">
+            <AssigneePicker task={task} boardId={view.board.id} onChange={(assignee_id) => patch.mutate({ assignee_id })} />
           </Fact>
           <Fact label="Priority">
             <PickBadge
