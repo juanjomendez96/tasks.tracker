@@ -1,0 +1,12 @@
+# Activity log: TT-038
+
+_Append-only. Add a row when something happens, not afterwards. Never edit or delete earlier rows; correct with a new row._
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-11-07T00:20Z | 0 | claude (claude-opus-5-5, background agent) | Picked up TT-038 on branch `fix/tt-038-project-ideas-scope`, own stack `tt-038` (ports 6173/9000/6432/9080) | conversation |
+| 2026-11-07T00:35Z | 0 | claude (claude-opus-5-5, background agent) | Reproduction with `GET /api/projects` held back 1.5 s: not reproduced through the router; `ProjectLayout` mounts the outlet only once the project is found (loading and not-found branches). The hazard is latent in `Ideas.tsx` | scope.md |
+| 2026-11-07T00:40Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope with problem report, 3 requirements, 2 risks, design (guard in `Ideas`, mutation check for red), 3 tasks | specs/TT-038/ |
+| 2026-11-07T00:40Z | 1 | main session (on the maintainer's behalf, delegated overnight 2026-11-07) | G1 approved (relayed). Scope narrowed by the maintainer: (1) on `/p/:slug/ideas` never query or render ideas without the project's id; (2) an unknown or not visible slug shows not found like the other project pages, no ideas fetched; no `?project=` for `/ideas`, no backend change | scope.md |
+| 2026-11-07T00:40Z | 2+3 | main session (on the maintainer's behalf, delegated overnight 2026-11-07) | G2+G3 approved (relayed) with the decisions above; the agent's decisions inside that scope are in design.md (guard with `enabled`, not found stays in `ProjectLayout`, mutation check as the red step because the bug is latent) | requirements.md, risk.md, design.md, tasks.md |
+| 2026-11-07T00:55Z | 4 | claude (claude-opus-5-5, background agent) | Task 1: `e2e/tests/ideas-scope.spec.ts` written. On the base code 3/3 pass (layout guard). Under a temporary `ProjectLayout` mutation (outlet mounted while loading and on not found, never committed): TEST-TT-038-01 fails (an `/api/ideas` request without `project`), TEST-TT-038-02 fails (ideas shown under not found), TEST-TT-038-03 passes | e2e/tests/ideas-scope.spec.ts |
