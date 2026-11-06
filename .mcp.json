@@ -6,6 +6,10 @@
       "headers": {
         "Authorization": "Bearer ${TRACKER_API_TOKEN}"
       }
+    },
+    "chartdb": {
+      "type": "http",
+      "url": "${CHARTDB_MCP_URL:-http://127.0.0.1:8420/mcp}"
     }
   }
 }

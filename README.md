@@ -99,7 +99,9 @@ Claude Code signs in with a personal API token, not with a password. Create one 
 The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint
 (`${TRACKER_API_URL:-http://localhost:8000}/mcp`, so set `TRACKER_API_URL` when the API is on another
 port) and sends `Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
-Its changes appear in the history as made by Claude for you. To add the server by hand instead:
+Its changes appear in the history as made by Claude for you. The same file also lists a `chartdb` server
+(a local ChartDB MCP, `${CHARTDB_MCP_URL:-http://127.0.0.1:8420/mcp}`), unrelated to the tracker. To add
+the tracker's server by hand instead:
 
 ```sh
 claude mcp add --transport http tasks-tracker http://localhost:8000/mcp \
