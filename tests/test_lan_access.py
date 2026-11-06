@@ -1,7 +1,11 @@
-"""LAN access is opt-in: api and db are always loopback-only, the UI follows BIND_ADDRESS."""
+"""LAN access is opt-in: api and db are always loopback-only, the UI follows BIND_ADDRESS.
+
+Host ports follow WEB_PORT, API_PORT, DB_PORT and WEB_PROD_PORT (TT-034); container ports never move.
+"""
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -10,13 +14,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOOPBACK = "127.0.0.1"
+PORT_VARS = ("WEB_PORT", "API_PORT", "DB_PORT", "WEB_PROD_PORT")
 
 
-def published(bind_address, *files):
-    """Return {service: [host_ip, ...]} from `docker compose config` for the given files."""
+def mappings(bind_address, *files, **ports):
+    """Return {service: [(host_ip, host_port, container_port), ...]} from `docker compose config`."""
     env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "")}
     if bind_address is not None:
         env["BIND_ADDRESS"] = bind_address
+    env.update(ports)
     with tempfile.TemporaryDirectory() as tmp:
         # Compose needs the `.env` that env_file points to; CI has none, so use the example.
         shutil.copy(ROOT / ".env.example", Path(tmp) / ".env")
@@ -29,7 +35,15 @@ def published(bind_address, *files):
             cwd=tmp, env=env, capture_output=True, text=True, check=True,
         ).stdout
     services = json.loads(out)["services"]
-    return {n: [p.get("host_ip", "0.0.0.0") for p in s.get("ports", [])] for n, s in services.items()}
+    return {
+        n: [(p.get("host_ip", "0.0.0.0"), str(p.get("published")), int(p["target"])) for p in s.get("ports", [])]
+        for n, s in services.items()
+    }
+
+
+def published(bind_address, *files):
+    """Return {service: [host_ip, ...]} for the given files."""
+    return {n: [m[0] for m in ms] for n, ms in mappings(bind_address, *files).items()}
 
 
 @unittest.skipUnless(shutil.which("docker"), "docker is not installed")
@@ -52,6 +66,37 @@ class LanAccess(unittest.TestCase):
                 self.assertEqual(set(ips["web"]), {"0.0.0.0"})
                 self.assertEqual(set(ips["api"]), {LOOPBACK})
                 self.assertEqual(set(ips["db"]), {LOOPBACK})
+
+
+@unittest.skipUnless(shutil.which("docker"), "docker is not installed")
+class Ports(unittest.TestCase):
+    def test_default_ports_are_todays(self):
+        """TEST-TT-034-01 verifies REQ-TT-034-01: nothing set, the stack keeps 5432, 8000, 5173, 8080."""
+        dev = mappings(None, "docker-compose.yml")
+        self.assertEqual(dev["db"], [(LOOPBACK, "5432", 5432)])
+        self.assertEqual(dev["api"], [(LOOPBACK, "8000", 8000)])
+        self.assertEqual(dev["web"], [(LOOPBACK, "5173", 5173)])
+        prod = mappings(None, "docker-compose.yml", "docker-compose.prod.yml")
+        self.assertEqual(prod["web"], [(LOOPBACK, "8080", 80)])
+
+    def test_ports_follow_the_variables_and_keep_the_bind_address(self):
+        """TEST-TT-034-02 verifies REQ-TT-034-02: host ports move, container ports and bind addresses do not."""
+        ports = {"WEB_PORT": "6173", "API_PORT": "9000", "DB_PORT": "6432", "WEB_PROD_PORT": "9080"}
+        dev = mappings("0.0.0.0", "docker-compose.yml", **ports)
+        self.assertEqual(dev["db"], [(LOOPBACK, "6432", 5432)])
+        self.assertEqual(dev["api"], [(LOOPBACK, "9000", 8000)])
+        self.assertEqual(dev["web"], [("0.0.0.0", "6173", 5173)])
+        prod = mappings("0.0.0.0", "docker-compose.yml", "docker-compose.prod.yml", **ports)
+        self.assertEqual(prod["web"], [("0.0.0.0", "9080", 80)])
+        self.assertEqual(prod["api"], [(LOOPBACK, "9000", 8000)])
+
+    def test_every_published_port_uses_its_variable(self):
+        """TEST-TT-034-02 verifies REQ-TT-034-02: no literal host port is left in the compose files."""
+        for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+            text = (ROOT / name).read_text()
+            for line in re.findall(r'^\s*-\s*"([^"]*:\d+)"\s*$', text, flags=re.M):
+                with self.subTest(file=name, mapping=line):
+                    self.assertRegex(line, r"\$\{(" + "|".join(PORT_VARS) + r"):-\d+\}:\d+$")
 
 
 if __name__ == "__main__":

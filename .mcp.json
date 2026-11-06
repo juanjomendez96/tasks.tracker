@@ -2,7 +2,7 @@
   "mcpServers": {
     "tasks-tracker": {
       "type": "http",
-      "url": "http://localhost:8000/mcp",
+      "url": "${TRACKER_API_URL:-http://localhost:8000}/mcp",
       "headers": {
         "Authorization": "Bearer ${TRACKER_API_TOKEN}"
       }

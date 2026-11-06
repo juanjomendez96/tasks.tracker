@@ -1,4 +1,4 @@
-# Production-like run: built frontend served by nginx on :8080, API not hot-reloaded.
+# Production-like run: built frontend served by nginx on :8080 (WEB_PROD_PORT), API not hot-reloaded.
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 services:
   api:
@@ -11,4 +11,4 @@ services:
     volumes: !reset []
     environment: !reset {}
     ports: !override
-      - "${BIND_ADDRESS:-127.0.0.1}:8080:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PROD_PORT:-8080}:80"

@@ -8,6 +8,13 @@
 skills-sync:
 	@SKILLS="$(SKILLS)" SKILLS_REPO="$(SKILLS_REPO)" ./scripts/skills-sync.sh
 
+# Host ports of this stack (TT-034): the environment, else .env, else the default. Only these keys
+# are read from .env, never the secrets.
+port = $(or $($(1)),$(shell sed -n 's/^$(1)=//p' .env 2>/dev/null),$(2))
+WEB := $(call port,WEB_PORT,5173)
+WEB_PROD := $(call port,WEB_PROD_PORT,8080)
+API := $(call port,API_PORT,8000)
+
 # --- App -------------------------------------------------------------------
 up:
 	@python3 scripts/init_env.py
@@ -49,16 +56,17 @@ shell-db:
 lan-url:
 	@name=$$(scutil --get LocalHostName 2>/dev/null); ip=$$(ipconfig getifaddr en0 2>/dev/null); \
 	if [ -z "$$name" ] && [ -z "$$ip" ]; then echo "Could not detect this Mac's name or Wi-Fi address (macOS only)."; exit 0; fi; \
-	[ -n "$$name" ] && echo "http://$$name.local:5173  (production build: :8080)"; \
-	[ -n "$$ip" ] && echo "http://$$ip:5173  (production build: :8080)"; true
+	[ -n "$$name" ] && echo "http://$$name.local:$(WEB)  (production build: :$(WEB_PROD))"; \
+	[ -n "$$ip" ] && echo "http://$$ip:$(WEB)  (production build: :$(WEB_PROD))"; true
 
 # --- End-to-end tests (Playwright, against the running stack) -----------------------------
 e2e-install:
 	cd e2e && npm ci --no-fund --no-audit && npx playwright install chromium
 
-# Runs the browser tests against http://localhost:5173 and saves screenshots in e2e/evidence.
+# Runs the browser tests against this stack (http://localhost:$WEB_PORT) and saves screenshots in
+# e2e/evidence.
 e2e:
-	cd e2e && npx playwright test
+	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test
 
 # Runs the tests, then attaches their screenshots to the current branch's pull request.
 evidence: e2e

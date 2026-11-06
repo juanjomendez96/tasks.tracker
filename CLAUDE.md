@@ -62,13 +62,14 @@ The working agreements in [AGENTS.md](AGENTS.md) (TDD, KISS, YAGNI, definition o
 - The `e2e` job in `ci.yml` does the same on every same-repo PR, so the PR comment stays current with each push.
 
 ## Commands
-- `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`, with a generated `TRACKER_SECRET_KEY` and admin password, printed once)
+- `make up` / `down` / `logs`: docker compose lifecycle (`up` creates `.env` from `.env.example`, with a generated `TRACKER_SECRET_KEY` and admin password, printed once; `WEB_PORT`, `API_PORT`, `DB_PORT`, `WEB_PROD_PORT` and `COMPOSE_PROJECT_NAME` set in the environment go into the new `.env`, and `CORS_ORIGINS` / `TRACKER_PUBLIC_URL` follow `WEB_PORT`)
 - `make admin-qr`: prints the QR code for `TRACKER_ADMIN_TOTP_SECRET`
 - `make migrate`, `make test`, `make fmt`, `make shell-db`
 - New migration: `docker compose run --rm --no-deps -v "$PWD/backend/alembic:/app/alembic" api alembic revision --autogenerate -m "msg"`
 
 ## Conventions
 - api and db are only ever published on 127.0.0.1; only the UI port follows `BIND_ADDRESS` (opt-in LAN access).
+- Host ports are variables (TT-034): `"127.0.0.1:${API_PORT:-8000}:8000"` and so on; only the host side moves, containers keep 5173/8000/5432. The Makefile reads a port from the environment, else from `.env` (one key, never the secrets), else the default; `.mcp.json` uses `${TRACKER_API_URL:-http://localhost:8000}/mcp`. `tests/test_lan_access.py` checks every published port.
 - Business logic lives in `app/services/*`. Routers (`app/api`) and MCP tools (`app/mcp_server.py`) are thin wrappers that call services. Never put logic in routers.
 - Services take an `AsyncSession` and the principal as the second argument, check the role, commit, write an `ActivityLog` row and publish an SSE event.
 - Deleting a board or column never drops tasks silently: services raise `Invalid` unless `move_to` is given (boards also accept an explicit `delete_tasks=true`, never combined with `move_to`). Keep it that way. MCP may delete a board, column or field only with `confirm=true` and the same safeguards (TT-030, D1); project deletion stays out of MCP.

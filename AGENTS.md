@@ -27,7 +27,10 @@ another task's session:
   under the one that started it, with its worktree and branch (TT-027), so the Sessions page shows one
   session per task.
 - The agent works on the task's branch (`fix/tt-NNN-...`), runs its own compose project on its own ports,
-  and never uses the main checkout's stack.
+  and never uses the main checkout's stack. Before its first `make up` in the worktree:
+  `COMPOSE_PROJECT_NAME=tt-NNN WEB_PORT=6173 API_PORT=9000 DB_PORT=6432 WEB_PROD_PORT=9080 make up`
+  (any free ports). They are written into the worktree's `.env`, so later `make e2e`, `make test` and
+  `docker compose` calls there use that stack; set `TRACKER_ADMIN_TOTP_SECRET` in that `.env` for e2e.
 - Agents cannot ask the maintainer: the session that started them relays the gates (G1, G2+G3, G4) and
   the decisions, and opens and merges the PR only after G4.
 

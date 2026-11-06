@@ -44,11 +44,30 @@ You need Docker. Everything else runs in containers.
 
 5. Invite the other people who will use the app (see [Users and roles](#users-and-roles)).
 
-Other useful URLs:
+Other useful URLs (with the default ports):
 
 - Board: http://localhost:5173
 - API docs: http://localhost:8000/docs
 - MCP endpoint: http://localhost:8000/mcp
+
+## Ports and a second stack
+
+The host ports are set in `.env`: `WEB_PORT` (5173), `API_PORT` (8000), `DB_PORT` (5432) and
+`WEB_PROD_PORT` (8080, the production build). Only the side on this machine changes; inside Docker the
+containers keep 5173, 8000 and 5432. The API and the database stay on `127.0.0.1`. `CORS_ORIGINS` and
+`TRACKER_PUBLIC_URL` must name the UI's port: `make up` sets them when it creates `.env`, and you change
+them by hand if you change `WEB_PORT` later.
+
+To run a second stack next to the first (for example in a git worktree), give it its own project name
+and ports before its first `make up`, which writes them into that checkout's `.env`:
+
+```sh
+COMPOSE_PROJECT_NAME=tt-042 WEB_PORT=6173 API_PORT=9000 DB_PORT=6432 WEB_PROD_PORT=9080 make up
+```
+
+Later `make` and `docker compose` commands in that checkout use them; `make e2e` tests that stack. Claude
+Code and `make doctor` reach it with `TRACKER_API_URL=http://localhost:9000` (and a token made on that
+stack): `.mcp.json` reads `${TRACKER_API_URL:-http://localhost:8000}/mcp`.
 
 ## Use it from another device on your home network
 
@@ -58,10 +77,11 @@ the session cookie travels unencrypted. The cookie is marked `Secure` only when 
 HTTPS, and this repository has no TLS setup.
 
 1. Set `BIND_ADDRESS=0.0.0.0` in `.env` and run `make up`. The API and database stay on `127.0.0.1`.
-2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP)
+2. Run `make lan-url` and open the printed address (`http://<mac-name>.local:5173` or the Wi-Fi IP,
+   with your `WEB_PORT`)
    from your phone, tablet or laptop on the same Wi-Fi.
 3. If macOS asks, allow incoming connections for Docker in the firewall.
-4. For daily phone use prefer the production build on port 8080:
+4. For daily phone use prefer the production build on port 8080 (`WEB_PROD_PORT`):
    `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
 
 ## Connect Claude Code
@@ -76,8 +96,9 @@ Claude Code signs in with a personal API token, not with a password. Create one 
    export TRACKER_API_TOKEN=tt_...
    ```
 
-The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint and sends
-`Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
+The repository includes a [`.mcp.json`](.mcp.json) that points Claude Code at the MCP endpoint
+(`${TRACKER_API_URL:-http://localhost:8000}/mcp`, so set `TRACKER_API_URL` when the API is on another
+port) and sends `Authorization: Bearer ${TRACKER_API_TOKEN}`. Claude then acts as you, with your roles on each project.
 Its changes appear in the history as made by Claude for you. To add the server by hand instead:
 
 ```sh
@@ -475,7 +496,7 @@ are plain code you own.
 - `make e2e`: the browser tests (see below).
 
 Production-like run: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`
-(UI on :8080). The built UI holds no secret: everyone signs in with their own account, as in development.
+(UI on :8080, or `WEB_PROD_PORT`). The built UI holds no secret: everyone signs in with their own account, as in development.
 
 ### Browser tests and PR evidence
 
@@ -492,8 +513,9 @@ make evidence      # run them, then attach the screenshots to this branch's PR
 A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence` (and the
 `e2e` CI job, on every PR from this repository) runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
 It pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
-PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. Set
-`E2E_BASE_URL` to point the tests at another instance. The tests sign in as an application admin, taken
+PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. `make e2e`
+points the tests at this checkout's stack (`E2E_BASE_URL` and `E2E_API_URL` from `WEB_PORT` and
+`API_PORT`); set them yourself to test another instance. The tests sign in as an application admin, taken
 from `E2E_ADMIN_USERNAME`, `E2E_ADMIN_PASSWORD` and `E2E_ADMIN_TOTP_SECRET` or, if those are unset, from
 the `TRACKER_ADMIN_*` values in `.env`. Each run then creates its own account and token and disables the
 account at the end. The browser runs on the host;
