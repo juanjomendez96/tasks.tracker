@@ -1,0 +1,10 @@
+# Activity log: TT-033
+
+_Append-only. Add a row when something happens, not afterwards. Never edit or delete earlier rows; correct with a new row._
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-11-06T19:15Z | 0 | claude (claude-opus-5-5, background agent) | Ticket TT-033 started in its own worktree on branch `fix/tt-033-036-copy-ports-ci-analytics` (from main c36245d). At the maintainer's request TT-033, TT-034, TT-035 and TT-036 share this one branch and will be one PR, to save GitHub Actions minutes (TT-036 joined at 19:18Z; the branch was renamed from `fix/tt-033-034-035-copy-ports-ci` before any commit) | conversation |
+| 2026-11-06T19:25Z | 0-3 | claude (claude-opus-5-5, background agent) | Spec drafted: scope with problem report and D1-D2 as proposals, 5 requirements, 4 risks, design, 6 tasks | specs/TT-033/ |
+| 2026-11-06T19:25Z | 1 | pending | G1 waiting for maintainer approval | scope.md |
+| 2026-11-06T19:25Z | 2+3 | pending | G2+G3 waiting for maintainer approval (Class A) | requirements.md, risk.md, design.md, tasks.md |
