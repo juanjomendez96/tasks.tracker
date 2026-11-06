@@ -49,16 +49,18 @@ export function Ideas() {
   const scoped = projects.find((p) => p.slug === slug);
   const [pickedProject, setPickedProject] = useState<number | undefined>();
   const projectId = slug ? scoped?.id : pickedProject;
+  // On a project route, ideas wait for that project's id: never the all-projects list (TT-038).
+  const ready = !slug || projectId !== undefined;
 
   const tab = params.get("tab") ?? "open";
   const sort = (params.get("sort") ?? "newest") as IdeaSort;
   const tag = params.get("tag") ?? "";
-  const { data: fetched = [], isLoading } = useIdeas({ project: projectId, status: tab, sort });
+  const { data: fetched = [], isLoading } = useIdeas({ project: projectId, status: tab, sort }, ready);
   const ideas = tag ? fetched.filter((i) => i.tags.includes(tag)) : fetched;
   const allTags = [...new Set(fetched.flatMap((i) => i.tags))].sort();
 
   const wanted = Number(params.get("idea")) || null;
-  const { data: all = [] } = useIdeas({ project: projectId });
+  const { data: all = [] } = useIdeas({ project: projectId }, ready);
   const [editing, setEditing] = useState<Idea | null>(null);
   const [creating, setCreating] = useState(false);
   const [promoting, setPromoting] = useState<Idea | null>(null);
@@ -133,7 +135,7 @@ export function Ideas() {
         )}
       </div>
 
-      {!isLoading && ideas.length === 0 && (
+      {ready && !isLoading && ideas.length === 0 && (
         <p className="flex items-center gap-2 text-ink-soft">
           <Lightbulb size={16} />
           {tab === "open"
