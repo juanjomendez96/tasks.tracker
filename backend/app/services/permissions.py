@@ -135,3 +135,63 @@ async def can_see(db: AsyncSession, principal: Principal, project_id: int) -> bo
         return False
     await db.refresh(user)
     return await project_role(db, principal, project_id) is not None
+
+
+async def writers(db: AsyncSession, project_id: int, board_id: int) -> set[int]:
+    """The people who may write on a board (TT-041: who can be assigned there). On a personal
+    project only its owner; elsewhere the project role, replaced by a board override."""
+    owner = await db.scalar(select(Project.personal_owner_id).where(Project.id == project_id))
+    if owner is not None:
+        return {owner}
+    rows = await db.execute(
+        select(ProjectMembership.user_id, ProjectMembership.role, BoardMembership.role)
+        .outerjoin(
+            BoardMembership,
+            and_(
+                BoardMembership.user_id == ProjectMembership.user_id,
+                BoardMembership.board_id == board_id,
+            ),
+        )
+        .where(ProjectMembership.project_id == project_id)
+    )
+    return {uid for uid, role, override in rows if RANK[override or role] >= NEEDS["write"]}
+
+
+async def who_can_see(db: AsyncSession, pairs: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """Of (project id, user id) pairs, those whose person can see the project right now: an
+    enabled account and a role there (`project_role`'s rule, for many pairs in three queries)."""
+    if not pairs:
+        return set()
+    project_ids = {p for p, _ in pairs}
+    user_ids = {u for _, u in pairs}
+    people = {u.id: u for u in await db.scalars(select(User).where(User.id.in_(user_ids)))}
+    owners = dict(
+        (
+            await db.execute(
+                select(Project.id, Project.personal_owner_id).where(Project.id.in_(project_ids))
+            )
+        ).all()
+    )
+    members = set(
+        (
+            await db.execute(
+                select(ProjectMembership.project_id, ProjectMembership.user_id).where(
+                    ProjectMembership.project_id.in_(project_ids),
+                    ProjectMembership.user_id.in_(user_ids),
+                )
+            )
+        ).all()
+    )
+    seen = set()
+    for project_id, user_id in pairs:
+        user = people.get(user_id)
+        if user is None or user.disabled_at is not None:
+            continue
+        owner = owners.get(project_id)
+        if owner is not None:
+            ok = owner == user_id
+        else:
+            ok = (project_id, user_id) in members or user.app_role == AppRole.auditor.value
+        if ok:
+            seen.add((project_id, user_id))
+    return seen

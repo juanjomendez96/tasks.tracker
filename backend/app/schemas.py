@@ -258,6 +258,7 @@ class TaskCreate(BaseModel):
     fields: dict[str, Any] = {}
     idea_id: int | None = None
     parent_id: int | None = None  # makes this a subtask
+    assignee_id: int | None = None  # someone who may write on the board (TT-041)
 
     _urls = field_validator("pull_requests")(clean_urls)
 
@@ -273,6 +274,7 @@ class TaskUpdate(BaseModel):
     start_date: date | None = None  # null clears it
     milestone_id: int | None = None  # null clears it; project admins only
     parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
+    assignee_id: int | None = None  # null unassigns; only someone who may write on the board
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
 
@@ -314,6 +316,9 @@ class TaskOut(ORM):
     parent_key: str | None = None  # "TT-003" on a subtask, so its card can say whose it is
     link_count: int = 0
     blocked: bool = False  # an unfinished task blocks this one
+    assignee_id: int | None = None
+    assignee: str | None = None  # the assignee's username (TT-041)
+    assignee_access: bool = True  # False once the assignee can no longer see the task
     created_at: datetime
     updated_at: datetime
 

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Board, Column, LinkKind, LinkType, Project, Task, TaskLink
-from app.services import events, projects
+from app.services import events, permissions, projects
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
 
@@ -302,7 +302,12 @@ async def annotate(db: AsyncSession, tasks: Sequence[Task]) -> None:
         if parent_ids
         else {}
     )
+    # Whether each assignee can still see their task (TT-041: they stay assigned, flagged).
+    assigned = {(t.project_id, t.assignee_id) for t in tasks if t.assignee_id is not None}
+    seeing = await permissions.who_can_see(db, assigned)
     for task in tasks:
+        if task.assignee_id is not None:
+            task.assignee_access = (task.project_id, task.assignee_id) in seeing
         if task.parent_id is not None:
             task.parent_key = f"{task.project.key}-{numbers[task.parent_id]:03d}"
         task.link_count = counts.get(task.id, 0)

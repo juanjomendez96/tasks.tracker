@@ -128,6 +128,8 @@ EXCLUDED = {
     ("PATCH", "/api/projects/{project_id}/members/{user_id}"): MEMBERS,
     ("DELETE", "/api/projects/{project_id}/members/{user_id}"): MEMBERS,
     ("PUT", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
+    # The assignee picker's list: Claude assigns by username and the server checks (TT-041, D13).
+    ("GET", "/api/boards/{board_id}/assignees"): MEMBERS,
     ("DELETE", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
     ("GET", "/api/events"): "the SSE stream for the UI",
     ("POST", "/api/sessions/{ref}/activity"): "the Stop hook's keep-alive, no user meaning (D7)",
