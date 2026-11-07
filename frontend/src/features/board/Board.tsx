@@ -11,7 +11,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Bookmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bookmark, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,8 @@ export function Board() {
   const deleteView = useInvalidating((id: number) => api.deleteView(id), ["board"]);
   const [active, setActive] = useState<Task | null>(null);
   const dialog = useDialogParam("task");
+  // Why the last move did not happen: a column rule (TT-056), from the board's answer or the server's.
+  const [notice, setNotice] = useState<string | null>(null);
   const navigate = useNavigate();
   const wantedTask = Number(params.get("task")) || null;
   // A small drag distance keeps clicks (open dialog) distinct from drags. On a touch screen a card
@@ -116,6 +118,14 @@ export function Board() {
 
   const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current?.task ?? null);
 
+  /** Move unless the server said this task may not enter the column (TT-056, D5): it decides, we only read. */
+  const tryMove = (task: Task, column: { id: number; name: string }, place: { after_id?: number; before_id?: number } = {}) => {
+    const reasons = task.refused?.[column.id];
+    if (reasons?.length) return setNotice(`Can't move ${task.key} to ${column.name}: ${reasons.join("; ")}`);
+    setNotice(null);
+    move.mutate({ id: task.id, column_id: column.id, ...place }, { onError: (e) => setNotice(e.message) });
+  };
+
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     setActive(null);
     if (!over) return;
@@ -136,11 +146,11 @@ export function Board() {
       index = overIndex + (movingDown ? 1 : 0);
     }
     if (column.id === task.column_id && column.tasks.findIndex((t) => t.id === task.id) === index) return;
-    move.mutate({ id: task.id, column_id: column.id, after_id: others[index - 1]?.id, before_id: others[index]?.id });
+    tryMove(task, column, { after_id: others[index - 1]?.id, before_id: others[index]?.id });
   };
 
   return (
-    <BoardContext.Provider value={{ fields: view.fields, tagColors, projectSlug: view.project.slug }}>
+    <BoardContext.Provider value={{ fields: view.fields, tagColors, projectSlug: view.project.slug, board: view.board }}>
       <div className="flex h-full flex-col">
         <div className="flex flex-wrap items-center gap-1 px-6 pb-2 max-md:px-3">
           <button className={viewTab(isEmpty(filters))} onClick={() => setFilters({})}>
@@ -186,6 +196,17 @@ export function Board() {
           )}
         </div>
         <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} milestones={milestones} />
+        {notice && (
+          <p
+            role="alert"
+            className="mx-6 mb-2 flex items-start gap-2 rounded-chip border border-prio-urgent/40 bg-prio-urgent/10 px-3 py-2 text-sm text-prio-urgent max-md:mx-3"
+          >
+            <span className="min-w-0 flex-1">{notice}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)} className="shrink-0 rounded-chip p-0.5 hover:bg-prio-urgent/15">
+              <X size={14} />
+            </button>
+          </p>
+        )}
         {phone && <ColumnSwitcher columns={visible} lanes={lanes} />}
 
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
@@ -201,10 +222,11 @@ export function Board() {
                 total={view.columns[i].tasks.length}
                 siblings={view.columns}
                 canEdit={canEdit}
+                refused={active?.refused?.[column.id]}
                 collapsed={collapsed.isCollapsed(column.id)}
                 onToggle={() => collapsed.toggle(column.id)}
                 onOpen={(task) => dialog.open(String(task.id))}
-                onMove={phone ? (task, column_id) => move.mutate({ id: task.id, column_id }) : undefined}
+                onMove={phone ? (task, column_id) => tryMove(task, view.columns.find((c) => c.id === column_id) ?? column) : undefined}
                 onAdd={(column_id, title) =>
                   create.mutate({ project_id: view.project.id, board_id: view.board.id, column_id, title })
                 }

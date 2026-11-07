@@ -3,6 +3,7 @@ import type {
   BoardView,
   ClaudeSession,
   Column,
+  ColumnRules,
   FieldDef,
   FieldOption,
   FieldType,
@@ -240,6 +241,9 @@ export const api = {
     request<Board>(`/projects/${projectId}/boards`, send("POST", data)),
   updateBoard: (id: number, data: { name?: string; color?: string }) =>
     request<Board>(`/boards/${id}`, send("PATCH", data)),
+  /** Replace the board's column rules (project admins, TT-056). */
+  setBoardRules: (id: number, rules: ColumnRules) =>
+    request<Board>(`/boards/${id}/rules`, send("PUT", { rules })),
   deleteBoard: (id: number, opts: { moveTo?: number; deleteTasks?: boolean } = {}) =>
     request<void>(
       `/boards/${id}${qs({ move_to: opts.moveTo, delete_tasks: opts.deleteTasks ? "true" : undefined })}`,

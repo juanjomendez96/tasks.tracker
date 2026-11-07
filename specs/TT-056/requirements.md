@@ -200,7 +200,7 @@ Each rule below is on for some columns of a board; "the column" is one of them.
 ## UI
 
 ### REQ-TT-056-27: Project admins edit the rules in Settings and in the column options
-- **Statement:** WHEN a project admin opens Settings → Rules, the system shall list the 19 rules of the chosen board, each with an on switch, its columns and its value, saving each change at once; and the column options dialog shall show the rules that apply to that column with a switch each.
+- **Statement:** WHEN a project admin opens Settings → Rules, the system shall list the 19 rules of the chosen board, each with its columns (a rule is on while it has a column) and its value, saving each change at once; and the column options dialog shall show every rule with a switch for that column.
 - **Type:** functional (UI)
 - **Source:** D3, D13
 - **Acceptance criteria:**

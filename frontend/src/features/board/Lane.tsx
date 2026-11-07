@@ -15,6 +15,7 @@ export function Lane({
   total,
   siblings,
   canEdit = false,
+  refused,
   collapsed = false,
   onToggle,
   onOpen,
@@ -29,6 +30,8 @@ export function Lane({
   siblings: Column[];
   /** Project admins edit the column on the board (TT-014); the server checks it again. */
   canEdit?: boolean;
+  /** While a card is dragged: why it may not enter this column (TT-056), as the server said. */
+  refused?: string[];
   /** Folded to a narrow strip: this person's view preference (TT-013). */
   collapsed?: boolean;
   onToggle?: () => void;
@@ -78,18 +81,28 @@ export function Lane({
     </button>
   );
 
+  const notAllowed = !!refused?.length;
+  const ring = notAllowed ? "ring-2 ring-prio-urgent/60" : isOver && "bg-surface-2 ring-2 ring-accent/50";
+
   if (collapsed)
     return (
       <section
         ref={setNodeRef}
         aria-label={column.name}
         data-collapsed="true"
+        data-refused={notAllowed || undefined}
         className={cn(
           "flex max-h-full w-11 shrink-0 animate-fade-in flex-col max-md:snap-start items-center gap-2 rounded-card bg-surface-2/70 px-1 py-2 transition-colors",
-          isOver && "bg-surface-2 ring-2 ring-accent/50",
+          ring,
         )}
         style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
-        title={column.wip_limit !== null ? `${column.name} (limit ${column.wip_limit})` : column.name}
+        title={
+          notAllowed
+            ? `Not allowed: ${refused.join("; ")}`
+            : column.wip_limit !== null
+              ? `${column.name} (limit ${column.wip_limit})`
+              : column.name
+        }
       >
         {toggleButton}
         {count}
@@ -108,9 +121,10 @@ export function Lane({
   return (
     <section
       aria-label={column.name}
+      data-refused={notAllowed || undefined}
       className={cn(
         "flex max-h-full w-[var(--lane-width)] shrink-0 flex-col rounded-card bg-surface-2/70 p-2 transition-colors max-md:w-full max-md:snap-start",
-        isOver && "bg-surface-2 ring-2 ring-accent/50",
+        ring,
       )}
       style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
     >
@@ -149,6 +163,16 @@ export function Lane({
         </button>
       </header>
 
+      {notAllowed && (
+        <div className="mb-2 animate-fade-in rounded-chip border border-prio-urgent/40 bg-prio-urgent/10 px-2.5 py-1.5 text-xs text-prio-urgent">
+          <p className="font-semibold">Not allowed</p>
+          <ul className="list-disc pl-4">
+            {refused.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div ref={setNodeRef} className="flex min-h-10 flex-1 flex-col gap-[var(--card-gap)] overflow-y-auto">
         <SortableContext items={column.tasks.map((t) => `task-${t.id}`)} strategy={verticalListSortingStrategy}>
           {column.tasks.map((task) => (

@@ -182,11 +182,15 @@ function MovePicker({ task, columns, onMove }: { task: Task; columns: Column[]; 
       onKeyDown={stop}
       className="mt-1.5 ml-4 max-w-[calc(100%-1rem)] rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-ink-soft"
     >
-      {columns.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.name}
-        </option>
-      ))}
+      {columns.map((c) => {
+        // The server's answer for this task (TT-056): picking such a column shows why instead of moving.
+        const refused = task.refused?.[c.id];
+        return (
+          <option key={c.id} value={c.id} title={refused?.join("; ")}>
+            {refused?.length ? `${c.name} (not allowed)` : c.name}
+          </option>
+        );
+      })}
     </select>
   );
 }

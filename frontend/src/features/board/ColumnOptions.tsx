@@ -7,6 +7,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useInvalidating } from "@/lib/queries";
 import type { Column } from "@/lib/types";
+import { ColumnRulesList } from "./ColumnRules";
+import { useBoardContext } from "./context";
 
 const field = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
 
@@ -62,6 +64,7 @@ export function ColumnOptions({
     update.mutate({ wip_limit: next }, { onError: () => (saved.current = column.wip_limit) });
   };
   const error = update.error ?? reorder.error;
+  const { board, fields } = useBoardContext();
 
   return (
     <>
@@ -115,6 +118,7 @@ export function ColumnOptions({
             </Button>
           </div>
           {error && <p className="text-prio-urgent">{error.message}</p>}
+          {board && <ColumnRulesList board={board} column={column} lanes={siblings} fields={fields} />}
         </div>
       </Dialog>
       <ConfirmDialog
