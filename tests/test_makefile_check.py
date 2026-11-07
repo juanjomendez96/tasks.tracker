@@ -33,6 +33,7 @@ class MakefileCheck(unittest.TestCase):
             "ruff format --check app tests alembic",
             "alembic check",
             "npm run typecheck",
+            "cd e2e && npm run typecheck",
             "npm run build",
             "unittest discover -s tests",
             "playwright test",
@@ -40,6 +41,11 @@ class MakefileCheck(unittest.TestCase):
         positions = [out.find(s) for s in steps]
         self.assertNotIn(-1, positions, dict(zip(steps, positions)))
         self.assertEqual(positions, sorted(positions))
+
+    def test_typecheck_covers_the_e2e_package(self):
+        """TEST-TT-049-01 verifies REQ-TT-049-01: the frontend, then e2e."""
+        out = dry_run("typecheck")
+        self.assertLess(out.index("exec -T web npm run typecheck"), out.index("cd e2e && npm run typecheck"))
 
     def test_e2e_changed(self):
         out = dry_run("e2e-changed")

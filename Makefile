@@ -61,8 +61,11 @@ lint:
 	docker compose exec -T api ruff check app tests alembic
 	docker compose exec -T api ruff format --check app tests alembic
 
+# The frontend in its container, then the browser tests' TypeScript on the host (TT-049; needs
+# make e2e-install, like make e2e).
 typecheck:
 	docker compose exec -T web npm run typecheck
+	cd e2e && npm run typecheck
 
 unit:
 	python3 -m unittest discover -s tests
