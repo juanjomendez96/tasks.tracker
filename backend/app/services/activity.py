@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ActivityLog, ApiToken, Board, Idea, Project, Task
-from app.services import audit, column_rules, projects
-from app.services.errors import Forbidden
+from app.services import audit, column_rules, permissions, projects
+from app.services.errors import Forbidden, NotFound
 from app.services.principal import Principal
 from app.services.tasks import user_names
 
@@ -46,6 +46,10 @@ async def list_project_activity(
             .limit(limit)
         )
     ).all()
+    return await _rows(db, found)
+
+
+async def _rows(db: AsyncSession, found) -> list[schemas.ProjectActivityOut]:
     names = await user_names(db, {r.actor_user_id for r in found if r.actor_user_id})
     return [
         schemas.ProjectActivityOut(
@@ -60,6 +64,32 @@ async def list_project_activity(
         )
         for r in found
     ]
+
+
+async def list_rule_changes(
+    db: AsyncSession, principal: Principal, board_id: int, limit: int = 5
+) -> list[schemas.ProjectActivityOut]:
+    """A board's latest column rule changes, newest first (TT-067): who, when and what."""
+    missing = f"board {board_id} not found"
+    board = await db.get(Board, board_id)
+    if board is None:
+        raise NotFound(missing)
+    await permissions.authorize(
+        db, principal, board.project_id, "read", missing=missing, board_id=board.id
+    )
+    found = (
+        await db.scalars(
+            select(ActivityLog)
+            .where(
+                ActivityLog.entity_type == "board",
+                ActivityLog.entity_id == board.id,
+                ActivityLog.action == "rules_changed",
+            )
+            .order_by(ActivityLog.id.desc())
+            .limit(limit)
+        )
+    ).all()
+    return await _rows(db, found)
 
 
 def _require_security_reader(principal: Principal) -> None:

@@ -137,8 +137,9 @@ async def test_a_change_of_rules_is_recorded(team):
     rows = await _rule_rows(team)
     assert len(rows) == 3
     newest, middle, first = (r["summary"] for r in rows)
-    assert "Turned on output" in first
-    assert "turned on comment" in middle.lower() and "changed output" in middle.lower()
+    # The wording is TT-067's (REQ-TT-067-05): labels, columns and values.
+    assert "Turned on Output for Done" in first
+    assert "turned on comment" in middle.lower() and "output: added review" in middle.lower()
     assert "turned off output" in newest.lower()
     assert rows[0]["entity_type"] == "board" and rows[0]["actor_name"] == "the.pa"
 
@@ -587,3 +588,123 @@ async def test_claude_reads_the_rules_and_cannot_change_them(team):
     for tool in tools:
         assert "rule" not in tool.name
         assert "rules" not in (tool.input_schema or {}).get("properties", {}), tool.name
+
+
+# --- TT-067: one save, one row with the full diff; the history; every way in -----------------
+async def test_one_save_with_several_changes_writes_one_row_with_the_full_diff(team):
+    """TEST-TT-067-05 verifies REQ-TT-067-05: rules on, off and changed (columns and value) in one
+    `rules_changed` row, with column names as they were, and a sentence that says all of it."""
+    todo, prog, review = col(team, "Todo"), col(team, "In Progress"), col(team, "Review")
+    await turn_on(
+        team,
+        {
+            "assignee": {"columns": [todo]},
+            "hard_wip": {"columns": [review]},
+            "per_person": {"columns": [prog], "value": 3},
+        },
+    )
+    before = len(await _rule_rows(team))
+    await turn_on(
+        team,
+        {
+            "description": {"columns": [todo, prog], "value": 20},
+            "assignee": {"columns": [todo, prog]},
+            "per_person": {"columns": [prog], "value": 2},
+        },
+    )
+    rows = await _rule_rows(team)
+    assert len(rows) == before + 1
+    assert rows[0]["summary"] == (
+        "Turned on Description (at least 20 characters) for Todo, In Progress; "
+        "Assignee: added In Progress; Per-person limit: 2 per person instead of 3 per person; "
+        "turned off Hard limit on Review (board)"
+    )
+    # Renaming a column later does not rewrite what was recorded.
+    r = await team["pa"].patch(f"/api/columns/{prog}", json={"name": "Doing"})
+    assert r.status_code == 200, r.text
+    assert (await _rule_rows(team))[0]["summary"] == rows[0]["summary"]
+
+
+async def test_a_board_lists_its_recent_rule_changes(team):
+    """TEST-TT-067-06 verifies REQ-TT-067-06: newest first, who and when, a limit, 404 for outsiders."""
+    done, review = col(team, "Done"), col(team, "Review")
+    await turn_on(team, {"output": {"columns": [done]}})
+    await turn_on(team, {"output": {"columns": [done, review]}})
+    await turn_on(team, {})
+    bugs, cols = await other_board(team)
+    await turn_on(team, {"comment": {"columns": [cols["Done"]]}}, board_id=bugs["id"])
+
+    url = f"/api/boards/{team['board_id']}/rules/changes"
+    r = await team["editor"].get(url)
+    assert r.status_code == 200, r.text
+    rows = r.json()
+    assert [row["summary"] for row in rows] == [
+        "Turned off Output on Review, Done (board)",
+        "Output: added Review (board)",
+        "Turned on Output for Done (board)",
+    ]
+    assert {row["actor_name"] for row in rows} == {"the.pa"}
+    assert all(row["created_at"] for row in rows)
+    assert len((await team["editor"].get(url, params={"limit": 2})).json()) == 2
+    assert (await team["editor"].get(url, params={"limit": 21})).status_code == 422
+    assert (await team["outsider"].get(url)).status_code == 404
+
+
+async def test_every_way_into_a_ruled_column_is_refused(team):
+    """TEST-TT-067-08 verifies REQ-TT-067-10: with "assignee" on Todo and every column after it,
+    an unassigned task gets in by no REST route or MCP tool, and nothing changes."""
+    names = ["Todo", "In Progress", "Review", "Done"]
+    await turn_on(team, {"assignee": {"columns": [col(team, n) for n in names]}})
+    bugs, cols = await other_board(team)
+    await turn_on(team, {"assignee": {"columns": [cols[n] for n in names]}}, board_id=bugs["id"])
+    pid, slug = team["project"]["id"], team["project"]["slug"]
+    reason = "assign it to someone"
+
+    async def count():
+        return len((await team["pa"].get("/api/tasks", params={"project_id": pid})).json())
+
+    task = await new_task(team, "unassigned")  # Backlog: no rule
+    start = await count()
+    for name in names:  # REST move, same board (skipping is no way round: every column is ruled)
+        await refused(team, task, col(team, name), reason)
+        await refused(team, task, cols[name], reason)  # REST move to another board
+    with acting_as(team["pa_user"]):
+        for name in names:
+            with pytest.raises(ToolError, match=reason):
+                await call("move_task", task_id=task["key"], column=name)
+            with pytest.raises(ToolError, match=reason):
+                await call("move_task", task_id=task["key"], column=name, board=bugs["slug"])
+            with pytest.raises(ToolError, match=reason):
+                await call("create_task", project=slug, title="x", column=name)
+    still = (await team["pa"].get(f"/api/tasks/{task['id']}")).json()
+    assert still["column_id"] == task["column_id"]
+
+    for name in names:  # REST create straight into the column
+        r = await team["editor"].post(
+            "/api/tasks", json={"project_id": pid, "title": "in", "column_id": col(team, name)}
+        )
+        assert r.status_code == 422 and reason in r.json()["detail"], r.text
+
+    idea = (await team["editor"].post("/api/ideas", json={"project_id": pid, "title": "I"})).json()
+    r = await team["editor"].post(
+        f"/api/ideas/{idea['id']}/promote",
+        json={"board_id": team["board_id"], "column_id": col(team, "In Progress")},
+    )
+    assert r.status_code == 422 and reason in r.json()["detail"], r.text
+    note = (await team["editor"].post(f"/api/projects/{pid}/notes", json={"text": "A note"})).json()
+    r = await team["editor"].post(
+        f"/api/notes/{note['id']}/to-task", json={"board": "board", "column": "In Progress"}
+    )
+    assert r.status_code == 422 and reason in r.json()["detail"], r.text
+    with acting_as(team["pa_user"]):
+        with pytest.raises(ToolError, match=reason):
+            await call("promote_idea", idea_id=idea["id"], column="Review")
+        with pytest.raises(ToolError, match=reason):
+            await call("note_to_task", note=note["id"], board=bugs["slug"], column="Done")
+    assert await count() == start
+    idea_now = (await team["editor"].get(f"/api/ideas/{idea['id']}")).json()
+    assert idea_now["status"] != "promoted"
+
+    # Assigned, the same task gets in.
+    await patch(team, task, assignee_id=team["editor_user"].id)
+    await allowed(team, task, col(team, "In Progress"))
