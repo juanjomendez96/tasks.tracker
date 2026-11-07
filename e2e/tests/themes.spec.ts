@@ -129,6 +129,8 @@ test("the choice survives a reload, follows the account to a new browser and pai
   await openThemes(first.page);
   await themeGroup(first.page).getByRole("menuitemradio", { name: "Forest" }).click();
   await menu(first.page).getByRole("menuitemradio", { name: "Dark" }).click();
+  // Saved before the reload, as a person would wait: a reload in the same instant aborts the request.
+  await expect.poll(saved).toEqual({ theme: "forest", mode: "dark" });
   await first.page.keyboard.press("Escape");
   await first.page.reload();
   await expect(html(first.page)).toHaveAttribute("data-preset", "forest");

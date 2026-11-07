@@ -5,10 +5,10 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-048): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Backend test for per-stack cookie names seen failing; then `auth.py` names, tests use the constants | REQ-TT-048-01 | TEST-TT-048-01 | todo |
-| 2 | Playwright "no re-login" (menu items, back, reload, another stack's cookies) seen failing; passes with task 1 | REQ-TT-048-02 | TEST-TT-048-02 | todo |
-| 3 | Playwright per role, grouping, theme submenu, keyboard in the rail, active page (evidence) seen failing; then Sidebar, UserMenu, dropdown-menu sub, page heading; TT-040 and users tests follow | REQ-TT-048-03..06 | TEST-TT-048-03..06 | todo |
-| 4 | Docs (CLAUDE.md, README, architecture); `make check`; verification and matrix | all | all | todo |
+| 1 | Backend test for per-stack cookie names seen failing; then `auth.py` names, tests use the constants | REQ-TT-048-01 | TEST-TT-048-01 | done |
+| 2 | Playwright "no re-login" (menu items, back, reload, another stack's cookies) seen failing; passes with task 1 | REQ-TT-048-02 | TEST-TT-048-02 | done |
+| 3 | Playwright per role, grouping, theme submenu, keyboard in the rail, active page (evidence) seen failing; then Sidebar, UserMenu, dropdown-menu sub, page heading; TT-040 and users tests follow | REQ-TT-048-03..06 | TEST-TT-048-03..06 | done |
+| 4 | Docs (CLAUDE.md, README, architecture); `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |

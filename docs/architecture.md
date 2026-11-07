@@ -119,7 +119,7 @@ the OpenAPI schema lists, and a second test proves it reports a route without a 
 Signing in has two steps, with a short pending state in between:
 
 1. **Password.** `POST /api/auth/sign-in` checks the username and the Argon2id hash. A correct password
-   creates a row in `pending_logins` (valid for five minutes, used once) and sets the `tt_pending` cookie,
+   creates a row in `pending_logins` (valid for five minutes, used once) and sets the `tt_pending_<tag>` cookie,
    which is sent only to `/api/auth`. If the account has no confirmed authenticator, the next step is
    enrolment: the server returns a QR code as SVG, the person confirms a code, and the server returns ten
    recovery codes, shown once.
@@ -161,8 +161,10 @@ digraph sign_in_flow {
 
 ### Sessions and CSRF
 
-A session is a row in `sessions`, valid for 12 hours. The browser holds the random value in the `tt_session`
-cookie. The cookie is `HttpOnly`, `SameSite=Lax` and `Path=/`, and it is `Secure` only when the request
+A session is a row in `sessions`, valid for 12 hours. The browser holds the random value in the `tt_session_<tag>`
+cookie. `<tag>` is 8 hex characters of an HMAC-SHA256 of `TRACKER_SECRET_KEY` (`stack_tag` in
+`app/auth.py`, TT-048): browsers keep cookies per host, not per port, so every stack on `localhost`
+would otherwise share one cookie, and signing in to one would end the session of the others. The cookie is `HttpOnly`, `SameSite=Lax` and `Path=/`, and it is `Secure` only when the request
 came over HTTPS. The database stores only a SHA-256 hash of the value.
 
 Sign-out deletes the session. So do disabling an account, resetting its authenticator and the session's
