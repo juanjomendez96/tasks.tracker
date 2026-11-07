@@ -191,6 +191,8 @@ export interface Filters {
   due?: "overdue" | "week" | "none";
   /** "me", "none" (unassigned) or a username (TT-041). */
   assignee?: string;
+  /** A milestone id, or "none" for tasks without one (TT-055). */
+  milestone?: string;
   /** select fields: any of the listed values; checkbox fields: "true"/"false". */
   fields?: Record<string, string[]>;
 }
@@ -650,6 +652,7 @@ export interface Roadmap {
 export interface RoadmapFilters {
   board?: string;
   tag?: string;
+  milestone?: string; // a milestone id or "none" (TT-055)
   months?: number;
 }
 export type Zoom = "day" | "week" | "month" | "quarter";

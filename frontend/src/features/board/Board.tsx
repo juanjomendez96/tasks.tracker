@@ -19,8 +19,8 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { usePhone } from "@/lib/hooks";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
-import { useBoardView, useInvalidating, useMoveTask, useProjects } from "@/lib/queries";
-import type { Filters, Task, TaskRef } from "@/lib/types";
+import { useBoardView, useInvalidating, useMilestones, useMoveTask, useProjects } from "@/lib/queries";
+import type { Filters, MilestoneRef, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ColumnSwitcher } from "./ColumnSwitcher";
 import { BoardContext } from "./context";
@@ -68,6 +68,14 @@ export function Board() {
   const { data: projects } = useProjects();
   const canEdit = projects?.find((p) => p.slug === slug)?.my_role === "admin";
   const me = useMe()?.username;
+  // The milestones the board's tasks carry, plus the project's own for its admins (TT-055).
+  const { data: projectMilestones } = useMilestones(view?.project.id ?? 0, canEdit && !!view);
+  const milestones = useMemo(() => {
+    const byId = new Map<number, MilestoneRef>();
+    for (const m of projectMilestones ?? []) byId.set(m.id, m);
+    for (const t of view?.columns.flatMap((c) => c.tasks) ?? []) if (t.milestone) byId.set(t.milestone.id, t.milestone);
+    return [...byId.values()].sort((a, b) => a.target_date.localeCompare(b.target_date) || a.id - b.id);
+  }, [projectMilestones, view]);
 
   const visible = useMemo(
     () =>
@@ -175,7 +183,7 @@ export function Board() {
             </>
           )}
         </div>
-        <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} />
+        <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} milestones={milestones} />
         {phone && <ColumnSwitcher columns={visible} lanes={lanes} />}
 
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>

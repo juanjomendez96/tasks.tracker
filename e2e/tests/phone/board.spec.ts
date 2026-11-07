@@ -179,3 +179,14 @@ test("the board's filters live in a sheet and stay in the URL", async ({ page })
   await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
   await expect(page.getByPlaceholder("Search tasks")).toHaveCount(0);
 });
+
+test("the Filters sheet has the milestone filter", async ({ page }) => {
+  // TEST-TT-055-04 verifies REQ-TT-055-01 (phone).
+  await board(page);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByLabel("Milestone", { exact: true }).selectOption("none");
+  await expect(page).toHaveURL(/milestone=none/);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Filters · 1" })).toBeVisible();
+});

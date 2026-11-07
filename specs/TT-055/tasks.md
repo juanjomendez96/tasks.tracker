@@ -6,7 +6,7 @@ maintainer's behalf, delegation, 2026-11-07)._
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
 | 1 | Backend tests for `milestone` on the roadmap (seen failing), then the argument in the service, router and MCP; docs/mcp-tools.md | REQ-TT-055-02 | TEST-TT-055-02 | done |
-| 2 | e2e for the board filter and the roadmap select (seen failing), then `Filters.milestone`, `FilterBar`, `Board`, roadmap page | REQ-TT-055-01, 03 | TEST-TT-055-01, 03, 04 | open |
+| 2 | e2e for the board filter and the roadmap select (seen failing), then `Filters.milestone`, `FilterBar`, `Board`, roadmap page | REQ-TT-055-01, 03 | TEST-TT-055-01, 03, 04 | done |
 | 3 | Docs (CLAUDE.md), verification, matrix | all | — | open |
 
 ## Test plan

@@ -46,7 +46,7 @@ const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
   status_rank: 0,
 });
 
-/** /p/:slug/roadmap, for project admins. Zoom, board, tag and window live in the URL. */
+/** /p/:slug/roadmap, for project admins. Zoom, board, tag, milestone and window live in the URL. */
 export function RoadmapPage() {
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
@@ -108,6 +108,18 @@ export function RoadmapPage() {
             {tags.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+          Milestone
+          <select value={filters.milestone ?? ""} onChange={(e) => set("milestone", e.target.value)} className={field}>
+            <option value="">Any milestone</option>
+            <option value="none">No milestone</option>
+            {roadmap?.milestones.map((m) => (
+              <option key={m.id} value={String(m.id)}>
+                {m.name}
               </option>
             ))}
           </select>
