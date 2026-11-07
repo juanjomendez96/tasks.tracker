@@ -90,6 +90,26 @@ body,
 #root {
   height: 100%;
 }
+/* viewport-fit=cover: keep the app clear of a phone's notch and home indicator (TT-052). */
+#root {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/*
+ * Phones zoom into a field whose text is under 16px (TT-052): there, fields are 16px, and the small text
+ * sizes resolve to 16px inside a field. Larger sizes (a title being edited) keep theirs.
+ */
+@layer base {
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+      --text-xs: 16px;
+      --text-sm: 16px;
+    }
+  }
+}
 body {
   background: var(--bg);
   color: var(--ink);
