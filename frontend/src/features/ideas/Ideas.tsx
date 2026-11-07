@@ -166,11 +166,9 @@ export function Ideas() {
         )}
         {inventors.length > 0 && (
           <select aria-label="Filter by inventor" value={inventor} onChange={(e) => setParam("inventor", e.target.value)} className={select}>
-            <option value="">Anyone's</option>
+            <option value="">Any inventor</option>
             {inventors.map((name) => (
-              <option key={name} value={name}>
-                Idea by {name}
-              </option>
+              <option key={name}>{name}</option>
             ))}
           </select>
         )}
