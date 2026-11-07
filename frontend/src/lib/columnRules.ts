@@ -32,7 +32,7 @@ export const COLUMN_RULES: RuleInfo[] = [
   { id: "parent_not_done", label: "Parent not done", hint: "A subtask's parent is not in a done column.", value: "none" },
   { id: "allowed_from", label: "Allowed from", hint: "It comes from one of the listed columns.", value: "columns" },
   { id: "no_reopening", label: "No reopening", hint: "Tasks cannot leave these columns.", value: "none", leaving: true },
-  { id: "hard_wip", label: "Hard WIP limit", hint: "The column's WIP limit refuses moves instead of warning.", value: "none" },
+  { id: "hard_wip", label: "Hard limit", hint: "The column's WIP limit refuses moves instead of warning.", value: "none" },
   { id: "per_person", label: "Per-person limit", hint: "One assignee has at most this many tasks in the column.", value: "limit" },
   { id: "roles", label: "Roles", hint: "Only these project roles may move tasks into the column.", value: "roles" },
   { id: "not_assignee", label: "Not the assignee", hint: "Someone other than the assignee moves it (four eyes).", value: "none" },

@@ -275,7 +275,7 @@ shows in the project's activity.
 | Parent not done | a parent that is not in a done column |
 | Allowed from | to come from one of the listed columns (a new task comes from nowhere) |
 | No reopening | (on the columns it may not leave) to stay there |
-| Hard WIP limit | room under the column's WIP limit, which then refuses instead of warning |
+| Hard limit | room under the column's WIP limit, which then refuses instead of warning |
 | Per-person limit | an assignee with fewer than N tasks in the column |
 | Roles | to be moved by one of the listed project roles |
 | Not the assignee | to be moved by someone other than its assignee |
