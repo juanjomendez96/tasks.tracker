@@ -69,9 +69,10 @@ function NewPersonalTask({ projectId }: { projectId: number | undefined }) {
   );
 }
 
-/** `/` (TT-064, TT-066): what needs me now, then my tasks, then my projects, numbers, ideas and activity.
- * The layout is fixed (D3): a strip across the top, My tasks as the main column and a side column
- * (at most 360px) from 1100px up; one column below that, in the same order. */
+/** `/` (TT-064, TT-066, TT-068): what needs me now, then my tasks, then my numbers, ideas and activity,
+ * and my projects. The layout is fixed: a strip across the top, My tasks with the cards under it as the
+ * main column and My projects in a side column (at most 360px) from 1100px up; one column below that,
+ * in the same order. */
 export function Home() {
   const { data, error } = useHome();
   const me = useMe();
@@ -99,13 +100,20 @@ export function Home() {
           {error && <p className="w-full text-prio-urgent">Couldn't load Home: {String(error)}</p>}
         </header>
         <Attention highlights={data?.highlights} />
-        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
-          <MyTasks highlights={data?.highlights} />
-          <aside aria-label="At a glance" className="flex min-w-0 flex-col divide-y divide-line max-[1099px]:pt-2">
+        <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)] min-[1100px]:gap-x-6">
+          <div className="flex min-w-0 flex-col gap-4">
+            <MyTasks highlights={data?.highlights} />
+            {/* The cards under My tasks (TT-068, D2): two columns only where the main column itself is wide. */}
+            <div className="@container">
+              <div className="grid grid-cols-1 gap-4 min-[1100px]:@[40rem]:grid-cols-2">
+                <MyNumbers numbers={data?.numbers} />
+                <IdeasAndClaude block={data?.ideas_and_claude} />
+                <RecentActivity data={data} className="col-span-full" />
+              </div>
+            </div>
+          </div>
+          <aside aria-label="At a glance" className="flex min-w-0 flex-col">
             <ProjectCards projects={data?.projects} />
-            <MyNumbers numbers={data?.numbers} />
-            <IdeasAndClaude block={data?.ideas_and_claude} />
-            <RecentActivity data={data} />
           </aside>
         </div>
       </div>

@@ -1,8 +1,8 @@
 import { type Page, expect, test } from "@playwright/test";
 import { type Seed, evidence, runAccount, seedProject } from "../../helpers";
 
-// TT-064, TT-065, TT-066: Home on a phone, one block under the other (TT-052), the strip scrolling
-// inside itself and never the page.
+// TT-064, TT-065, TT-066, TT-068: Home on a phone, one block under the other (TT-052), the strip
+// scrolling inside itself and never the page; the cards come after My tasks, My projects last.
 
 let seed: Seed;
 
@@ -23,11 +23,12 @@ const box = async (page: Page, name: string) => {
 };
 
 test("Home's blocks stack in one column on a phone, without scrolling sideways", async ({ page }) => {
-  // TEST-TT-064-14 verifies REQ-TT-064-14; TEST-TT-065-09 verifies REQ-TT-065-09; TEST-TT-066-04 verifies REQ-TT-066-04.
+  // TEST-TT-064-14 verifies REQ-TT-064-14; TEST-TT-065-09 verifies REQ-TT-065-09; TEST-TT-066-04 verifies REQ-TT-066-04;
+  // TEST-TT-068-02 verifies REQ-TT-068-02; TEST-TT-068-04 verifies REQ-TT-068-04 (44px group headings).
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Open \S+ Call the printer$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "My projects" }).getByRole("link", { name: new RegExp(seed.project.name) })).toBeVisible();
-  const order = ["Needs attention", "My tasks", "My projects", "My numbers", "Ideas and Claude", "Recent activity"];
+  const order = ["Needs attention", "My tasks", "My numbers", "Ideas and Claude", "Recent activity", "My projects"];
   const boxes = [];
   for (const name of order) boxes.push(await box(page, name));
   for (let i = 1; i < boxes.length; i++) {
@@ -47,5 +48,8 @@ test("Home's blocks stack in one column on a phone, without scrolling sideways",
   await page.getByRole("region", { name: "My tasks" }).getByRole("button", { name: "Filters" }).click();
   await expect(page.getByRole("dialog", { name: "Filters" }).getByLabel("Search tasks")).toBeVisible();
   await page.keyboard.press("Escape");
-  await evidence(page, "phone-home-redesign");
+  // A group heading folds its group, with a target a thumb can hit.
+  const heading = page.getByRole("region", { name: "My tasks" }).getByRole("button", { name: /› .* · \d+$/ }).first();
+  expect((await heading.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await evidence(page, "phone-home-cards");
 });
