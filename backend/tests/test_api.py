@@ -144,6 +144,6 @@ async def test_events_published(client):
     pending = asyncio.ensure_future(gen.__anext__())
     await asyncio.sleep(0.05)  # let the subscriber register
     p = await make_project(client)
-    got = await asyncio.wait_for(pending, 1)
+    got = (await asyncio.wait_for(pending, 1))[0]  # the first of a batch (TT-045)
     assert got["event"] == "project.created" and got["data"]["id"] == p["id"]
     await gen.aclose()
