@@ -11,3 +11,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-07T00:05Z | 4 | claude (claude-opus-5-5, background agent) | Built test-first: wrapper test failed with "can't open file .../scripts/pre_push.py" (exit 2), `fresh` missing and `playwright test` in `make -n evidence`; then green | tests/test_pre_push_wrapper.py, tests/test_publish_evidence.py |
 | 2026-11-07T00:20Z | 5 | claude (claude-opus-5-5, background agent) | `make check` green on 7c26a13; verification.md; trace check 0 gaps | verification.md |
 | 2026-11-07T00:20Z | 6 | pending | G4 waiting (relayed by the main session) | verification.md |
+| 2026-11-07T00:22Z | 6 | main session (on the maintainer's behalf) | G4 approved (overnight delegation, 2026-11-07); ships in TT-039's PR | verification.md |
