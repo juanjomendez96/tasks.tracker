@@ -185,10 +185,12 @@ The rules that follow from the tables:
   `assignee_access: false`. Each change is an `assigned` row in the history.
 - **My work** (`GET /api/me/tasks`, `services/my_work.py`, read only) lists the tasks assigned to the caller
   in projects they can see now (`visible_clause`) plus their personal project's tasks, each with the
-  columns column rules refuse it (`refused`). Home's To do block shows it.
+  columns column rules refuse it (`refused`). Home's My tasks block shows it.
 - **Home** (`GET /api/me/home`, `services/home.py`, TT-064) sums it up: highlights of those open tasks, one
   card per project the caller is a member of (Analytics numbers for its admins only), the latest changes by
-  others to their tasks, and their mentions. The time of each person's last visit to each project (a board
+  others to their tasks, and their mentions; since TT-065 also the caller's own numbers (tasks assigned to
+  them first done per week, lead time, ideas turned into tasks, all from Analytics' functions), their open
+  ideas and their open Claude sessions (owner only). Nothing new is stored. The time of each person's last visit to each project (a board
   of it loaded in the app) is `users.preferences.last_seen`, `{project id: time}`, written by one SQL merge;
   the preferences API neither shows nor takes it.
 - **Search** (`GET /api/search`, `services/search.py`, read only, TT-046) returns tasks and ideas of the
