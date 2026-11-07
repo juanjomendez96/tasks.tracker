@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.35](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.34...v0.0.35) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- more themes in a user menu, saved on the account (TT-040) ([`a796bf7`](https://github.com/juanjomendez96/tasks.tracker/commit/a796bf7183782fec87d172d00d974175fa47559f)) ([#36](https://github.com/juanjomendez96/tasks.tracker/pull/36)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.34](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.33...v0.0.34) - 2026-11-06
 
 1 commit: 1 fix.
