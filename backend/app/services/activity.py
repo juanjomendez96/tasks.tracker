@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import ActivityLog, ApiToken, Board, Idea, Project, Task
-from app.services import audit, projects
+from app.services import audit, column_rules, projects
 from app.services.errors import Forbidden
 from app.services.principal import Principal
 from app.services.tasks import user_names
@@ -16,8 +16,10 @@ PROJECT_ENTITIES = (
 )  # fmt: skip
 
 
-def _sentence(action: str, entity_type: str) -> str:
-    return f"{action.replace('_', ' ').capitalize()} ({entity_type})"
+def _sentence(row: ActivityLog) -> str:
+    if row.action == "rules_changed":  # TT-056: which column rules were turned on or off
+        return f"{column_rules.changed_sentence(row.payload)} ({row.entity_type})"
+    return f"{row.action.replace('_', ' ').capitalize()} ({row.entity_type})"
 
 
 async def list_project_activity(
@@ -53,7 +55,7 @@ async def list_project_activity(
             action=r.action,
             actor=r.actor,
             actor_name=names.get(r.actor_user_id),
-            summary=_sentence(r.action, r.entity_type),
+            summary=_sentence(r),
             created_at=r.created_at,
         )
         for r in found

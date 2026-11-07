@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { useAllBoards, useBoardView, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { RulesEditor } from "@/features/board/ColumnRules";
 import { Members } from "./Members";
 import { ProjectActivity } from "./ProjectActivity";
 import type { BoardView, Board, Column, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
@@ -415,6 +416,20 @@ function Columns({ view, boards, onPick }: { view: BoardView; boards: Board[]; o
   );
 }
 
+// --- Column rules (TT-056) -----------------------------------------------------------------
+function Rules({ view, boards, onPick }: { view: BoardView; boards: Board[]; onPick: (slug: string) => void }) {
+  return (
+    <Section
+      id="rules"
+      title={`Column rules of ${view.board.name}`}
+      hint="Conditions a task must meet to enter a column of this board. A rule is on while it has a column. Nobody can override a rule, not even an admin or Claude: turn it off here to get past it. Tasks already in a column stay."
+    >
+      <BoardTabs boards={boards} selected={view.board.slug} onPick={onPick} />
+      <RulesEditor key={view.board.id} board={view.board} lanes={view.columns} fields={view.fields} />
+    </Section>
+  );
+}
+
 // --- Custom fields -------------------------------------------------------------------------
 const FIELD_TYPES: { id: FieldType; label: string }[] = [
   { id: "text", label: "Text" },
@@ -675,6 +690,7 @@ const SECTIONS = [
   { id: "general", label: "General" },
   { id: "boards", label: "Boards" },
   { id: "columns", label: "Columns" },
+  { id: "rules", label: "Rules" },
   { id: "fields", label: "Custom fields" },
   { id: "tags", label: "Tags" },
   { id: "priorities", label: "Priorities" },
@@ -738,6 +754,7 @@ export function Settings() {
         {active === "general" && <General project={project} />}
         {active === "boards" && <Boards project={project} boards={boards} selected={boardSlug} onPick={pickBoard} />}
         {active === "columns" && <Columns view={view} boards={boards} onPick={pickBoard} />}
+        {active === "rules" && <Rules view={view} boards={boards} onPick={pickBoard} />}
         {active === "fields" && <Fields project={project} fields={view.fields} />}
         {active === "tags" && <Tags project={project} view={view} />}
         {active === "priorities" && <Priorities project={project} />}

@@ -41,6 +41,15 @@ export interface Member {
   boards: { board_id: number; role: MemberRole }[]; // roles of their own on single boards
 }
 
+/** One column rule that is on (TT-056): the columns it applies to and its value, if it has one. */
+export interface ColumnRule {
+  columns: number[];
+  value: unknown;
+}
+
+/** A board's column rules by rule id (see lib/columnRules.ts); a rule that is off is absent. */
+export type ColumnRules = Record<string, ColumnRule>;
+
 export interface Board {
   id: number;
   project_id: number;
@@ -48,6 +57,7 @@ export interface Board {
   slug: string;
   position: number;
   color: string | null;
+  rules: ColumnRules;
 }
 
 export interface FieldOption {
@@ -112,6 +122,8 @@ export interface Task {
   assignee_id: number | null; // TT-041
   assignee: string | null; // the assignee's username
   assignee_access: boolean; // false once the assignee can no longer see the task
+  /** The columns of its board it may not enter now, for me, and why (TT-056); computed by the server. */
+  refused: Record<string, string[]>;
   created_at: string;
   updated_at: string;
 }

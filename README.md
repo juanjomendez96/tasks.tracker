@@ -244,6 +244,7 @@ there. Ideas, Canvas, Roadmap and Analytics are the tabs next to it. Open a proj
   (colour, WIP limit, counts as done, move left or right, delete) and **Add column** after the last one.
   Deleting a column asks where its tasks go; no task is ever deleted. Others see the board without these
   controls.
+- **Rules** of each board: conditions a task must meet to enter a column (see Column rules below).
 - **Custom fields** shared by all boards of the project: text, number, choice, date, checkbox, link.
 - **Tag colours** and **priority colours**, and the project's **accent colour**.
 - **Key**: the prefix of the project's task keys (see below).
@@ -252,6 +253,40 @@ On a board, the « button in a column header collapses that column to a narrow s
 task count, done tick and WIP warning; » expands it again. You can still drop a card on a collapsed
 column. Collapsing is your own view: it is remembered per board in your browser, and nobody else's board
 changes.
+
+### Column rules
+
+Each board can have **column rules**: conditions a task must meet before it can move into a column, for
+example an output before Done, an assignee before In Progress, or "Done only from Review". All 19 rules are
+off by default. Project admins turn them on in **Settings → Rules** (tick the columns a rule applies to and
+set its value) or from a column's options on the board (a switch per rule for that column). Each change
+shows in the project's activity.
+
+| Rule | A task entering the column needs |
+|---|---|
+| Output, Assignee, Milestone, Pull request, Comment | that thing |
+| Description | a description, optionally of a minimum length |
+| Dates | a due date, a start date, or both |
+| Priority | a priority other than the default (medium) |
+| Tag | a tag, or one of the listed tags |
+| Custom fields | a value in each listed field |
+| Not blocked | no open task blocking it |
+| Subtasks done | every subtask in a done column |
+| Parent not done | a parent that is not in a done column |
+| Allowed from | to come from one of the listed columns (a new task comes from nowhere) |
+| No reopening | (on the columns it may not leave) to stay there |
+| Hard limit | room under the column's WIP limit, which then refuses instead of warning |
+| Per-person limit | an assignee with fewer than N tasks in the column |
+| Roles | to be moved by one of the listed project roles |
+| Not the assignee | to be moved by someone other than its assignee |
+
+Every way into a column is checked: dragging, the phone and My work pickers, creating a task in the
+column, moving it to another board, the REST API and Claude. A refused move names every unmet rule ("Can't
+move TT-031 to Done: add an output; close its 2 open subtasks"). **Nobody can override a rule**, not an
+application admin, a project admin or Claude: to get past one, turn it off. Tasks already in a column
+stay. While you drag a card, every column it may not enter shows **Not allowed** with the reasons and
+refuses the drop; on a phone, the card's column picker marks those columns. Claude sees the rules and the
+refused columns in `get_board` but cannot change them.
 
 ### Assignee, Personal board and My work
 

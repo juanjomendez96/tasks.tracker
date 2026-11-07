@@ -9,7 +9,7 @@ migrations disagree.
 | Entity (table) | What it is | Main relations |
 |---|---|---|
 | **Project** (`projects`) | The top level: a name, a unique `key` for task keys, an accent colour, an icon, and `settings` (priority colours). A person's **personal project** has `personal_owner_id` set (unique: one each, TT-041). | has many Boards, FieldDefinitions, Tags, Tasks, Ideas, Notes, NoteGroups and ProjectMemberships; has many ClaudeSessions (optional link) |
-| **Board** (`boards`) | A view of a project's work, with its own columns and saved views. A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
+| **Board** (`boards`) | A view of a project's work, with its own columns, saved views and column rules (`rules` JSONB, TT-056). A slug is unique per project. | belongs to a Project; has many Columns, SavedViews and BoardMemberships (overrides) |
 | **Column** (`columns`) | A lane on a board: name, position, optional WIP limit, "counts as done" flag, colour. | belongs to a Board; has many Tasks |
 | **Task** (`tasks`) | A unit of work, always in one column. Holds title, description, `output`, `pull_requests`, priority, `tags`, start and due dates, custom `fields`, and its position in the column. | belongs to a Column and a Project; optional parent Task (`parent_id`); optional Idea (`idea_id`); optional Milestone (`milestone_id`); optional assignee User (`assignee_id`, TT-041) |
 | **TaskLink** (`task_links`) | A typed relationship between two tasks, stored once. | `source_id` and `target_id` both point at Tasks |
@@ -256,6 +256,16 @@ A milestone is a named target of one project, such as a release. Migration `0011
   Every reader of the task sees the milestone it has. Editors can still set start dates.
 - Each change to a start date, a due date or a milestone is one history entry. A milestone's name is what
   the history shows.
+
+## Column rules
+
+A board's column rules (TT-056, ADR-0014) are one JSONB value, `boards.rules` (migration `0021`, default
+`{}`): `{rule id: {"columns": [column ids], "value": ...}}`. A rule that is off is absent. The 19 rule ids
+and their values live in `RULES` of `services/column_rules.py`; a save (`PUT /api/boards/{id}/rules`,
+project admins) is validated against the board's columns, the project's custom fields and the roles, and
+recorded as one `rules_changed` activity row. Deleting a column removes it from every rule (and from
+`allowed_from` sources); a rule left empty is removed. A deleted custom field is ignored by the field rule.
+`TaskOut.refused` is not stored: the board response computes it for the viewer.
 
 ## Links
 

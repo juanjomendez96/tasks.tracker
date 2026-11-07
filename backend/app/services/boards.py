@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app import schemas
 from app.models import Board, Column, Project, Task, User
-from app.services import events, fields, links, permissions, projects, tags
+from app.services import column_rules, events, fields, links, permissions, projects, tags
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -224,7 +224,9 @@ async def board_view(
         .where(Board.id == chosen.id)
         .options(selectinload(Board.columns).selectinload(Column.tasks), selectinload(Board.views))
     )
-    await links.annotate(db, [t for c in board.columns for t in c.tasks])
+    shown = [t for c in board.columns for t in c.tasks]
+    await links.annotate(db, shown)
+    await column_rules.refusals(db, principal, board, shown)  # for this person (TT-056, D5)
     return {
         "project": project,
         "boards": boards,
@@ -328,6 +330,7 @@ async def delete_column(
         await _relocate_tasks(db, [column.id], target)
         await db.flush()
     board_id = column.board_id
+    board.rules = column_rules.drop_column(board.rules, column.id)  # TT-056: no rule names it
     await db.delete(column)
     events.record(db, "column", column_id, "deleted", principal, {"project_id": board.project_id})
     await db.commit()
