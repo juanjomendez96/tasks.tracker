@@ -299,6 +299,8 @@ export type Me = {
   app_role: AppRole;
   must_change_password: boolean;
   csrf_token: string;
+  /** When this browser session ends (ISO), fixed at sign-in (TT-053). */
+  session_expires_at: string;
 };
 /** The signed-in person's own display preferences (TT-040, GET/PATCH /api/me/preferences). */
 export type ThemeMode = "light" | "dark" | "system";

@@ -77,9 +77,8 @@ test("an idea's actions sit under its text, and the roadmap's rail leaves room f
   const row = page.getByRole("listitem").filter({ hasText: "An idea on the phone" });
   const title = await box(row.getByText("An idea on the phone"));
   const discard = await box(row.getByRole("button", { name: "Discard" }));
-  const whole = await box(row);
   expect(discard.y).toBeGreaterThanOrEqual(title.y + title.height);
-  expect(title.width).toBeGreaterThan(whole.width * 0.4); // one line, not squeezed into a column
+  expect(title.height).toBeLessThan(32); // one line, not squeezed into a narrow column
   await evidence(page, "phone-ideas");
 
   await page.goto(`/p/${seed.project.slug}/roadmap`);

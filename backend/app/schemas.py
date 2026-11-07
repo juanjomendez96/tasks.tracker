@@ -617,6 +617,7 @@ class MeOut(BaseModel):
     app_role: str
     must_change_password: bool
     csrf_token: str
+    session_expires_at: datetime  # fixed at sign-in; the app warns before it (TT-053)
 
 
 class EnrolConfirmOut(MeOut):

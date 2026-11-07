@@ -73,11 +73,15 @@ export function UserMenu({
   me,
   collapsed,
   onOpenChange,
+  placement = "sidebar",
 }: {
   me: Me;
   collapsed: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The sidebar's footer, or the phone's top bar (TT-054): there it is 44px and opens downwards. */
+  placement?: "sidebar" | "top-bar";
 }) {
+  const topBar = placement === "top-bar";
   const { theme, mode, set } = useTheme();
   const signOut = useSignOut();
   const { pathname } = useLocation();
@@ -107,9 +111,10 @@ export function UserMenu({
         aria-current={current ? "page" : undefined}
         title={current ? `${me.username}: ${current.label}` : collapsed ? me.username : undefined}
         className={cn(
-          "mt-auto flex shrink-0 items-center gap-2 rounded-chip border border-line bg-surface text-left text-ink transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2",
+          "flex shrink-0 items-center gap-2 rounded-chip border border-line bg-surface text-left text-ink transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2",
+          !topBar && "mt-auto",
           current && "ring-2 ring-accent/70",
-          collapsed ? "h-10 w-10 justify-center" : "w-full p-1.5 pr-2",
+          topBar ? "h-11 w-11 justify-center" : collapsed ? "h-10 w-10 justify-center" : "w-full p-1.5 pr-2",
         )}
       >
         <Initials me={me} />
@@ -124,9 +129,9 @@ export function UserMenu({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side={collapsed ? "right" : "top"}
-        align={collapsed ? "end" : "start"}
-        sideOffset={collapsed ? 12 : 6} // clear of the rail's border
+        side={topBar ? "bottom" : collapsed ? "right" : "top"}
+        align={topBar || collapsed ? "end" : "start"}
+        sideOffset={collapsed && !topBar ? 12 : 6} // clear of the rail's border
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-64"
       >
         <div className="flex items-center gap-2.5 px-2.5 py-2">

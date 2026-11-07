@@ -3,16 +3,19 @@ import {
   Lightbulb,
   ListTodo,
   Lock,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
   Sparkles,
   SquareKanban,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useMatch } from "react-router-dom";
 import { useMe } from "@/lib/auth";
+import { usePhone } from "@/lib/hooks";
 import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./CommandPalette";
@@ -102,6 +105,7 @@ function usePeek(collapsed: boolean, paused: boolean) {
 }
 
 export function Sidebar() {
+  const phone = usePhone();
   const { collapsed: folded, toggle, close } = useCollapsed();
   const [menuOpen, setMenuOpen] = useState(false);
   const { peek, stop, onMouseEnter, onMouseLeave } = usePeek(folded, menuOpen);
@@ -129,21 +133,28 @@ export function Sidebar() {
 
   const openNewProject = useCallback(() => setCreating(true), []);
 
-  return (
-    // On a phone the collapsed rail keeps its place and the open sidebar floats over the page.
+  const backdrop = !folded && (
     <div
-      className={cn(
-        "relative shrink-0 print:hidden",
-        folded ? "w-14" : "w-60 max-md:w-14",
-      )}
-    >
-      {!folded && (
-        <div
-          aria-hidden
-          onClick={close}
-          className="animate-fade-in fixed inset-0 z-30 bg-black/30 md:hidden"
-        />
-      )}
+      aria-hidden
+      onClick={close}
+      className="animate-fade-in fixed inset-0 z-30 bg-black/30 md:hidden"
+    />
+  );
+  const dialogs = (
+    <>
+      <CommandPalette
+        open={palette}
+        onOpenChange={setPalette}
+        projects={all}
+        boards={boards}
+        me={me}
+        onNewProject={openNewProject}
+      />
+      <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
+    </>
+  );
+
+  const aside = (
       <aside
         aria-label="Sidebar"
         onMouseEnter={onMouseEnter}
@@ -154,7 +165,8 @@ export function Sidebar() {
             ? "w-14 items-center px-2 py-3"
             : peek
               ? "absolute inset-y-0 left-0 z-40 w-60 bg-surface-2 p-3 shadow-xl"
-              : "w-full p-3 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-64 max-md:bg-surface-2 max-md:shadow-xl",
+              : // on a phone it opens from the top bar's menu, over the page, clear of the safe areas
+                "w-full p-3 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-64 max-md:bg-surface-2 max-md:shadow-xl max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pl-[max(0.75rem,env(safe-area-inset-left))]",
         )}
       >
         <div
@@ -171,43 +183,57 @@ export function Sidebar() {
               Tasks Tracker
             </p>
           )}
-          <button
-            onClick={() => {
-              stop();
-              toggle();
-            }}
-            aria-label={folded ? "Expand sidebar" : "Collapse sidebar"}
-            title={folded ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!folded}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface hover:text-ink"
-          >
-            {folded ? (
-              <PanelLeftOpen size={16} />
-            ) : (
-              <PanelLeftClose size={16} />
-            )}
-          </button>
+          {phone ? (
+            <button
+              onClick={close}
+              aria-label="Close menu"
+              title="Close menu"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface hover:text-ink"
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                stop();
+                toggle();
+              }}
+              aria-label={folded ? "Expand sidebar" : "Collapse sidebar"}
+              title={folded ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!folded}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface hover:text-ink"
+            >
+              {folded ? (
+                <PanelLeftOpen size={16} />
+              ) : (
+                <PanelLeftClose size={16} />
+              )}
+            </button>
+          )}
         </div>
 
-        <button
-          onClick={() => setPalette(true)}
-          aria-label="Jump to…"
-          title="Jump to… (⌘K)"
-          className={cn(
-            "flex items-center gap-2 rounded-chip border border-line bg-surface text-ink-soft shadow-[0_1px_0_var(--line)] transition-colors hover:border-ink-soft/40 hover:text-ink",
-            collapsed ? "h-9 w-9 justify-center" : "px-2.5 py-2",
-          )}
-        >
-          <Search size={14} />
-          {!collapsed && (
-            <>
-              <span>Jump to…</span>
-              <kbd className="ml-auto rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold">
-                ⌘K
-              </kbd>
-            </>
-          )}
-        </button>
+        {/* on a phone Jump to… and the account menu are in the top bar (TT-054) */}
+        {!phone && (
+          <button
+            onClick={() => setPalette(true)}
+            aria-label="Jump to…"
+            title="Jump to… (⌘K)"
+            className={cn(
+              "flex items-center gap-2 rounded-chip border border-line bg-surface text-ink-soft shadow-[0_1px_0_var(--line)] transition-colors hover:border-ink-soft/40 hover:text-ink",
+              collapsed ? "h-9 w-9 justify-center" : "px-2.5 py-2",
+            )}
+          >
+            <Search size={14} />
+            {!collapsed && (
+              <>
+                <span>Jump to…</span>
+                <kbd className="ml-auto rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold">
+                  ⌘K
+                </kbd>
+              </>
+            )}
+          </button>
+        )}
 
         <nav className="flex flex-col gap-0.5" aria-label="Projects">
           <div
@@ -309,18 +335,52 @@ export function Sidebar() {
           ))}
         </nav>
 
-        {me && <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />}
-
-        <CommandPalette
-          open={palette}
-          onOpenChange={setPalette}
-          projects={all}
-          boards={boards}
-          me={me}
-          onNewProject={openNewProject}
-        />
-        <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
+        {me && !phone && <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />}
       </aside>
+  );
+
+  // A phone has no rail (TT-054): a top bar with the menu, Jump to… and the account menu; the menu
+  // opens the sidebar over the page, and navigating closes it again (useCollapsed).
+  if (phone)
+    return (
+      <div className="shrink-0 print:hidden">
+        <header
+          aria-label="Top bar"
+          className="flex items-center gap-1.5 border-b border-line bg-surface-2/60 px-1.5 py-1"
+        >
+          <button
+            onClick={toggle}
+            aria-label="Open menu"
+            aria-expanded={!folded}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface hover:text-ink"
+          >
+            <Menu size={20} />
+          </button>
+          <button
+            onClick={() => setPalette(true)}
+            aria-label="Jump to…"
+            className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-chip border border-line bg-surface px-3 text-ink-soft shadow-[0_1px_0_var(--line)]"
+          >
+            <Search size={15} />
+            <span className="truncate">Jump to…</span>
+          </button>
+          {me && <UserMenu me={me} collapsed placement="top-bar" onOpenChange={setMenuOpen} />}
+        </header>
+        {backdrop}
+        {!folded && aside}
+        {dialogs}
+      </div>
+    );
+
+  return (
+    <div
+      className={cn(
+        "relative shrink-0 print:hidden",
+        folded ? "w-14" : "w-60",
+      )}
+    >
+      {aside}
+      {dialogs}
     </div>
   );
 }

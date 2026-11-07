@@ -11,6 +11,7 @@ export const useKpis = (project: string, filters: KpiFilters) =>
     queryKey: ["analytics", project, filters],
     queryFn: () => api.kpis(project, filters, browserTimeZone()),
     placeholderData: keepPreviousData,
+    enabled: !!project, // "" for non-admins: no request (`/projects//analytics` is refused, TT-053)
   });
 
 /** The Flow tab's numbers (TT-018); loaded only when the tab is open. */

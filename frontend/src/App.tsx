@@ -8,6 +8,7 @@ import { SecurityEvents } from "@/features/admin/SecurityEvents";
 import { Users } from "@/features/admin/Users";
 import { ChangePassword } from "@/features/auth/ChangePassword";
 import { SecuritySettings } from "@/features/auth/SecuritySettings";
+import { SessionWarning } from "@/features/auth/SessionWarning";
 import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { CanvasPage } from "@/features/canvas/CanvasPage";
@@ -23,6 +24,7 @@ import { Settings } from "@/features/settings/Settings";
 import { useMe } from "@/lib/auth";
 import { useProjects } from "@/lib/queries";
 import { useLiveUpdates } from "@/lib/sse";
+import type { Me } from "@/lib/types";
 
 
 function Home() {
@@ -61,15 +63,17 @@ export default function App() {
   if (me === undefined) return null; // finding out whether we are signed in
   if (me === null) return <SignIn />;
   if (me.must_change_password) return <ChangePassword me={me} />;
-  return <Workspace />;
+  return <Workspace me={me} />;
 }
 
-function Workspace() {
+function Workspace({ me }: { me: Me }) {
   useLiveUpdates();
   return (
-    <div className="flex h-full">
+    // On a phone the sidebar is a top bar above the page (TT-054).
+    <div className="flex h-full max-md:flex-col">
+      <SessionWarning me={me} />
       <Sidebar />
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto max-md:min-h-0">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/p/:slug" element={<ProjectLayout />}>
