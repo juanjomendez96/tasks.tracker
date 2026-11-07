@@ -146,7 +146,7 @@ export function AnalyticsPage() {
   };
 
   return (
-    <div className="relative h-full overflow-y-auto px-6 pb-10">
+    <div className="relative h-full overflow-y-auto px-6 pb-10 max-md:px-3">
       <PrintHeader project={project.name} tab="Analytics" filters={filters} boardName={boards.find((b) => b.slug === filters.board)?.name} />
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <h2 className="mr-auto text-xl font-bold">Analytics</h2>

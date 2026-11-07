@@ -64,3 +64,29 @@ test("no main route scrolls the page sideways on a phone", async ({ page }) => {
   }
   expect(failures).toEqual([]);
 });
+
+const box = async (locator: ReturnType<Page["locator"]>) => {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error("not on screen");
+  return b;
+};
+
+test("an idea's actions sit under its text, and the roadmap's rail leaves room for the timeline", async ({ page }) => {
+  // TEST-TT-052-08 verifies REQ-TT-052-08.
+  await page.goto(`/p/${seed.project.slug}/ideas`);
+  const row = page.getByRole("listitem").filter({ hasText: "An idea on the phone" });
+  const title = await box(row.getByText("An idea on the phone"));
+  const discard = await box(row.getByRole("button", { name: "Discard" }));
+  const whole = await box(row);
+  expect(discard.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(title.width).toBeGreaterThan(whole.width * 0.4); // one line, not squeezed into a column
+  await evidence(page, "phone-ideas");
+
+  await page.goto(`/p/${seed.project.slug}/roadmap`);
+  const rail = await box(page.getByRole("list", { name: "Tasks on the roadmap" }));
+  expect(rail.width).toBe(128);
+  const scroller = page.getByLabel("Scrollable roadmap");
+  const [scrollWidth, clientWidth] = await scroller.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(scrollWidth).toBeGreaterThan(clientWidth); // pans inside its own box
+  await evidence(page, "phone-roadmap");
+});

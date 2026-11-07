@@ -78,7 +78,7 @@ export function Ideas() {
   const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
 
   return (
-    <div className="relative mx-auto flex h-full max-w-6xl flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12">
+    <div className="relative mx-auto flex h-full max-w-6xl flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12 max-md:px-3">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{slug ? "Ideas" : "All ideas"}</h1>
         {!slug && (
@@ -145,8 +145,8 @@ export function Ideas() {
       )}
       <ul className="flex flex-col gap-2">
         {ideas.map((idea) => (
-          <li key={idea.id} className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3">
-            <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(idea)}>
+          <li key={idea.id} className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3 max-md:flex-col max-md:gap-2">
+            <button className="min-w-0 flex-1 text-left max-md:w-full" onClick={() => setEditing(idea)}>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{idea.title}</span>
                 {isQuickWin(idea) && (
@@ -180,7 +180,7 @@ export function Ideas() {
                 )}
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 max-md:self-end">
               {idea.status === "discarded" ? (
                 <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: idea.id, status: "new" })}>
                   <RotateCcw size={13} /> Restore
