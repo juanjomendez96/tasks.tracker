@@ -6,7 +6,8 @@ const AFFECTS: Record<string, string[]> = {
   task: ["board", "idea", "sessions", "session", "task-sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags", "my-work"],
   link: ["board", "links", "activity", "roadmap", "my-work"],
   milestone: ["milestones", "board", "activity", "roadmap"],
-  comment: ["comments", "note-comments", "canvas", "activity"],
+  // "board": a comment can lift a column rule's refusal (TT-056).
+  comment: ["comments", "note-comments", "canvas", "activity", "board"],
   note: ["canvas", "activity"],
   note_group: ["canvas", "activity"],
   column: ["board", "roadmap", "my-work"],
