@@ -5,10 +5,10 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-047): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Migration test (backfill, checksum, round trip) seen failing; then migration 0019 and the model column | REQ-TT-047-07 | TEST-TT-047-07 | todo |
-| 2 | Backend tests for default, rule, history, access flag, candidates and MCP seen failing; then `permissions.readers`, `ideas.py`, route, schemas, MCP arguments, coverage map | REQ-TT-047-01..06 | TEST-TT-047-01..06 | todo |
-| 3 | Playwright: new idea shows me as inventor in the dialog and on the list, change it in the dialog (evidence `idea-inventor`); then types, api, queries, IdeaDialog, Ideas | REQ-TT-047-08 | TEST-TT-047-08 | todo |
-| 4 | Docs (CLAUDE.md, data-model, mcp-tools); rehearsal of the backfill; `make check`; verification and matrix | all | all | todo |
+| 1 | Migration test (backfill, checksum, round trip) seen failing; then migration 0019 and the model column | REQ-TT-047-07 | TEST-TT-047-07 | done |
+| 2 | Backend tests for default, rule, history, access flag, candidates and MCP seen failing; then `permissions.readers`, `ideas.py`, route, schemas, MCP arguments, coverage map | REQ-TT-047-01..06 | TEST-TT-047-01..06 | done |
+| 3 | Playwright: new idea shows me as inventor in the dialog and on the list, change it in the dialog (evidence `idea-inventor`); then types, api, queries, IdeaDialog, Ideas | REQ-TT-047-08 | TEST-TT-047-08 | done |
+| 4 | Docs (CLAUDE.md, data-model, mcp-tools); rehearsal of the backfill; `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
