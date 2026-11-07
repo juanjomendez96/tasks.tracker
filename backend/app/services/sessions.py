@@ -65,8 +65,12 @@ async def list_sessions(
     status: str | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
+    owner_only: bool = False,
 ) -> list[ClaudeSession]:
+    """`owner_only`: the caller's own sessions only, even for an application admin (Home, TT-065)."""
     stmt = select(ClaudeSession).order_by(ClaudeSession.started_at.desc()).limit(limit)
+    if owner_only:
+        stmt = stmt.where(ClaudeSession.user_id == principal.user_id)
     if branch:
         stmt = stmt.where(ClaudeSession.git_branch == branch)
     if since is not None:

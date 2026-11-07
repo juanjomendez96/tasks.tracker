@@ -1,7 +1,8 @@
 """Home (TT-064): all of my work at a glance, read only.
 
 It reuses what exists: My work's open tasks for the highlights, Analytics' lists for an admin's
-numbers, the task history's sentences for recent changes, and the notifications list for mentions.
+numbers and for my own numbers (TT-065), the task history's sentences for recent changes, the
+notifications list for mentions, and the ideas and sessions lists for Ideas and Claude.
 The one write is `record_visit`, the time a person last opened a board of a project in the app,
 kept as `last_seen` in their preferences (D6, D7).
 """
@@ -18,18 +19,31 @@ from app.models import (
     Board,
     Column,
     LinkType,
+    Project,
     ProjectMembership,
     Task,
     TaskLink,
     User,
 )
-from app.services import analytics, clock, my_work, notifications, permissions, projects, tasks
+from app.services import (
+    analytics,
+    clock,
+    ideas,
+    my_work,
+    notifications,
+    permissions,
+    projects,
+    sessions,
+    tasks,
+)
 from app.services.principal import Principal
 
 PERIOD = 30  # Analytics' default period: the admin numbers are the page's own (D10)
 CHANGES = 10
 MENTIONS = 5
 WEEK = 7
+WEEKS = 5  # My numbers: this week and the 4 before it (D17)
+SHOWN = 5  # open ideas and Claude sessions on Home
 
 
 async def record_visit(db: AsyncSession, principal: Principal, project_id: int) -> None:
@@ -249,6 +263,105 @@ async def _changes(db: AsyncSession, principal: Principal) -> list[schemas.HomeC
     ]
 
 
+def _done(project: Project, ctx: analytics.Ctx, item: analytics.Item) -> schemas.HomeDone:
+    t = item.task
+    ref = schemas.HomeTask(
+        id=t.id,
+        key=t.key,
+        title=t.title,
+        due_date=t.due_date,
+        project_slug=project.slug,
+        board_slug=ctx.columns[t.column_id].board_slug,
+    )
+    return schemas.HomeDone(task=ref, at=item.at)
+
+
+def _newest(rows: list[schemas.HomeDone]) -> list[schemas.HomeDone]:
+    return sorted(rows, key=lambda r: r.at, reverse=True)
+
+
+async def _my_numbers(db: AsyncSession, principal: Principal, tz: str) -> schemas.HomeNumbers:
+    """My numbers (TT-065): Analytics' own functions over the tasks assigned to me, one project at
+    a time, so every count is the length of its list and agrees with Analytics (D18, D19)."""
+    filters = analytics._filters(PERIOD, None, None, tz)
+    _, _, today, start = analytics.window(filters)
+    monday = today - timedelta(days=today.weekday())
+    weeks: dict[date, list[schemas.HomeDone]] = {
+        monday - timedelta(weeks=n): [] for n in range(WEEKS - 1, -1, -1)
+    }
+    mine: dict[int, set[int]] = {}
+    for project_id, task_id in await db.execute(
+        select(Task.project_id, Task.id).where(
+            Task.assignee_id == principal.user_id,
+            permissions.visible_clause(principal, Task.project_id),
+        )
+    ):
+        mine.setdefault(project_id, set()).add(task_id)
+    sample: list[tuple[analytics.Item, schemas.HomeDone]] = []
+    for project_id, ids in mine.items():
+        project = await db.get(Project, project_id)
+        ctx = await analytics.load(db, project, filters, only=ids)
+
+        for item in analytics.first_done_entries(ctx):
+            week = ctx.week_of(item.at)
+            if week in weeks:
+                weeks[week].append(_done(project, ctx, item))
+        sample += [(item, _done(project, ctx, item)) for item in analytics.lead_items(ctx)]
+    lead = analytics._duration([i for i, _ in sample], lambda i: i.task.created_at)
+    promoted = await ideas.list_ideas(db, principal, status="promoted", inventor=principal.username)
+    recent = set(
+        await db.scalars(
+            select(ActivityLog.entity_id).where(
+                ActivityLog.entity_type == "idea",
+                ActivityLog.action == "promoted",
+                ActivityLog.created_at >= start,
+                ActivityLog.entity_id.in_([i.id for i in promoted]),
+            )
+        )
+    )
+    return schemas.HomeNumbers(
+        period=PERIOD,
+        weeks=[schemas.HomeWeek(week=w, tasks=_newest(rows)) for w, rows in weeks.items()],
+        lead=schemas.HomeLead(
+            median_days=lead.median_days,
+            p85_days=lead.p85_days,
+            tasks=_newest([d for _, d in sample]),
+        ),
+        ideas=[i for i in promoted if i.id in recent],
+    )
+
+
+async def _ideas_and_claude(db: AsyncSession, principal: Principal) -> schemas.HomeIdeasClaude:
+    """My open ideas and my running Claude sessions (TT-065, D22, D23): the ideas and sessions
+    lists, so access is theirs; sessions are my own only, even for an application admin."""
+    opened = await ideas.list_ideas(db, principal, status="open", inventor=principal.username)
+    rows = await sessions.list_sessions(db, principal, limit=200, status="open", owner_only=True)
+    parents = [r for r in rows if r.parent_id is None][:SHOWN]
+    names = {
+        p.id: p
+        for p in await db.scalars(
+            select(Project).where(Project.id.in_({r.project_id for r in rows if r.project_id}))
+        )
+    }
+
+    def out(row) -> schemas.HomeSession:
+        project = names.get(row.project_id)
+        return schemas.HomeSession(
+            id=row.id,
+            title=row.title,
+            project_slug=project.slug if project else None,
+            project_name=project.name if project else None,
+            git_branch=row.git_branch,
+            agent_type=row.agent_type,
+            started_at=row.started_at,
+            agents=[out(a) for a in reversed(rows) if a.parent_id == row.id],
+        )
+
+    return schemas.HomeIdeasClaude(
+        ideas=opened[:SHOWN], open_ideas=len(opened), sessions=[out(r) for r in parents]
+    )
+
+
 async def home(db: AsyncSession, principal: Principal, tz: str = "UTC") -> schemas.HomeOut:
     analytics._filters(PERIOD, None, None, tz)  # the time zone, checked as Analytics does
     today = clock.now().astimezone(ZoneInfo(tz)).date()
@@ -259,4 +372,6 @@ async def home(db: AsyncSession, principal: Principal, tz: str = "UTC") -> schem
         projects=await _projects(db, principal, work, tz),
         changes=await _changes(db, principal),
         mentions=[n for n in mentions if n.kind == "mention"],
+        numbers=await _my_numbers(db, principal, tz),
+        ideas_and_claude=await _ideas_and_claude(db, principal),
     )
