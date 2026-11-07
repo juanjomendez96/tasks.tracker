@@ -18,6 +18,7 @@ COVERED = {
     ("PATCH", "/api/fields/{field_id}"): "update_field",
     ("DELETE", "/api/fields/{field_id}"): "delete_field",
     ("GET", "/api/ideas"): "list_ideas",
+    ("GET", "/api/ideas/counts"): "list_ideas",  # TT-058: the counts are the list's lengths
     ("GET", "/api/me/personal"): "get_board",  # get_board(project="personal") (TT-041)
     ("GET", "/api/me/tasks"): "list_my_tasks",
     ("POST", "/api/ideas"): "add_idea",
