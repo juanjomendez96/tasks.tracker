@@ -4,9 +4,9 @@ _Ordered; one red-green-refactor cycle each. Status: G3 approved by the main ses
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Backend: `GET /api/search`, `services/search.py`, schemas, visibility per role, matching, keys, ranking, rows; `key_condition` forms; MCP coverage reason | REQ-TT-046-01..05 | TEST-TT-046-01..05 | todo |
-| 2 | Index: model `Index`, `search_vector()` shared with `search_tasks`, migration 0020 | REQ-TT-046-06 | TEST-TT-046-06 | todo |
-| 3 | Palette: `CommandPalette.tsx`, `useSearch`, Recent, pages by role; Playwright with evidence; README, CLAUDE.md | REQ-TT-046-07..09 | TEST-TT-046-07..09 | todo |
+| 1 | Backend: `GET /api/search`, `services/search.py`, schemas, visibility per role, matching, keys, ranking, rows; `key_condition` forms; MCP coverage reason | REQ-TT-046-01..05 | TEST-TT-046-01..05 | done |
+| 2 | Index: model `Index`, `search_vector()` shared with `search_tasks`, migration 0020 | REQ-TT-046-06 | TEST-TT-046-06 | done |
+| 3 | Palette: `CommandPalette.tsx`, `useSearch`, Recent, pages by role; Playwright with evidence; README, CLAUDE.md | REQ-TT-046-07..09 | TEST-TT-046-07..09 | done |
 
 ## Test plan
 | Test | Where | Verifies |
