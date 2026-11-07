@@ -41,6 +41,12 @@ def image_url(repo: str, ref: str, path: str) -> str:
     return f"https://github.com/{repo}/blob/{ref}/{path}?raw=true"
 
 
+def fresh(source: Path, since: float) -> list[str]:
+    """The PNGs written at or after `since` (the commit time): a screenshot left by an older run, or
+    by a test that no longer exists, is not posted as this commit's evidence (TT-043)."""
+    return sorted(p.name for p in source.glob("*.png") if p.stat().st_mtime >= since)
+
+
 def build_comment(repo: str, ref: str, folder: str, files: list[str], sha: str, tests: str) -> str:
     """Markdown for the PR comment; `ref` is the evidence commit, so the images never change."""
     lines = [MARKER, "## Evidence", ""]
@@ -66,12 +72,12 @@ def prepare_worktree(root: Path) -> Path:
     return path
 
 
-def commit_and_push(root: Path, tree: Path, folder: str, source: Path, message: str) -> str:
+def commit_and_push(root: Path, tree: Path, folder: str, source: Path, files: list[str], message: str) -> str:
     target = tree / folder
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for png in source.glob("*.png"):
-        shutil.copy(png, target / png.name)
+    for name in files:
+        shutil.copy(source / name, target / name)
     run("git", "add", "-A", folder, cwd=tree)
     identity = []
     if not run("git", "config", "user.email", cwd=tree, check=False):
@@ -101,18 +107,19 @@ def main() -> None:
 
     root = Path(run("git", "rev-parse", "--show-toplevel"))
     source = (root / args.dir) if not Path(args.dir).is_absolute() else Path(args.dir)
-    files = sorted(p.name for p in source.glob("*.png"))
+    sha = args.sha or run("git", "rev-parse", "HEAD", cwd=root)
+    # The pre-push hook has just run the suite on this commit: post its screenshots, not older ones.
+    files = fresh(source, since=float(run("git", "log", "-1", "--format=%ct", sha, cwd=root)))
     if not files:
-        sys.exit(f"No screenshots in {source}. Run the e2e tests first (make e2e).")
+        sys.exit(f"No screenshots in {source} taken since {sha[:7]} was committed. Run `make e2e evidence`.")
 
     repo = run("gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner", cwd=root)
     pr = args.pr or int(run("gh", "pr", "view", "--json", "number", "-q", ".number", cwd=root))
-    sha = args.sha or run("git", "rev-parse", "HEAD", cwd=root)
     folder = f"pr-{pr}/{sha[:7]}"
 
     tree = prepare_worktree(root)
     try:
-        ref = commit_and_push(root, tree, folder, source, f"evidence: PR #{pr} at {sha[:7]}")
+        ref = commit_and_push(root, tree, folder, source, files, f"evidence: PR #{pr} at {sha[:7]}")
     finally:
         run("git", "worktree", "remove", "--force", str(tree), cwd=root, check=False)
     url = upsert_comment(repo, pr, build_comment(repo, ref, folder, files, sha, args.tests))

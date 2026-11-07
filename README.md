@@ -555,11 +555,14 @@ afterwards, so your data is untouched. A crashed run is cleaned up at the start 
 ```bash
 make e2e-install   # once: npm packages and the Chromium build
 make e2e           # run the tests; screenshots land in e2e/evidence/ (git-ignored)
-make evidence      # run them, then attach the screenshots to this branch's PR
+make evidence      # attach the screenshots taken since HEAD was committed to this branch's PR
+make e2e evidence  # run the tests, then attach their screenshots
 ```
 
 A test saves a screenshot with `evidence(page, "task-dialog-read-only")`. `make evidence`, run from your
-machine once the PR exists, runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py).
+machine once the PR exists, runs [`scripts/publish_evidence.py`](scripts/publish_evidence.py) without
+rerunning the tests: the pre-push hook has just run them on the same commit. Only screenshots written since
+HEAD was committed are posted; if there are none, it says to run `make e2e evidence`.
 It pushes the PNGs to the `pr-evidence` branch under `pr-<number>/<commit>/` and creates or updates one
 PR comment that shows them, so the PR reviewer sees what the UI looked like at that commit. `make e2e`
 points the tests at this checkout's stack (`E2E_BASE_URL` and `E2E_API_URL` from `WEB_PORT` and
