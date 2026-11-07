@@ -76,8 +76,15 @@ def _order(row: Row):
     return (row.board.position, row.column.position, row.task.position, row.task.id)
 
 
+def _by_start(row: Row):
+    """A bar's place in its lane (TT-060): the start it is drawn from, then the due date, then the
+    board order. Only for tasks with a due date (those that get a bar)."""
+    return (*_bar_dates(row.task), *_order(row))
+
+
 def _lane_rows(lane: list[schemas.RoadmapBar]) -> list[schemas.RoadmapBar]:
-    """Bars in order, each subtask directly under its parent when the parent is in the lane."""
+    """Bars in order (by start, TT-060), each subtask directly under its parent when the parent is
+    in the lane; a parent's subtasks keep that order among themselves."""
     parents = {bar.task.id for bar in lane}
     children: dict[int, list[schemas.RoadmapBar]] = {}
     for bar in lane:
@@ -185,9 +192,7 @@ async def build_roadmap(
 
     by_lane: dict[int, list[schemas.RoadmapBar]] = {b.id: [] for b in lanes}
     on_roadmap: dict[int, schemas.RoadmapBar] = {}
-    for r in sorted(shown, key=_order):
-        if r.task.due_date is None:
-            continue
+    for r in sorted((r for r in shown if r.task.due_date is not None), key=_by_start):
         start, end = _bar_dates(r.task)
         if end < window.start or start > window.end:
             continue

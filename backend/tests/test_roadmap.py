@@ -148,7 +148,8 @@ async def test_one_bar_per_dated_task_in_its_board_lane(client, project, seed):
 
     data = await roadmap(client, project)
     assert [lane["board"]["slug"] for lane in data["lanes"]] == ["board", "ops"]
-    assert titles(data, 0) == ["Planned", "From creation", "Tagged"]
+    # By start since TT-060: Tagged was created on 11-01, From creation on 11-02, Planned starts 11-10.
+    assert titles(data, 0) == ["Tagged", "From creation", "Planned"]
     by_title = {b["task"]["title"]: b for b in bars(data, 0)}
     assert (by_title["Planned"]["start"], by_title["Planned"]["end"]) == (
         "2026-11-10",
