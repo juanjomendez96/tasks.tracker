@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { PRIORITIES, countActive } from "@/lib/filters";
@@ -51,15 +51,56 @@ type FilterProps = {
   fields: FieldDef[];
   /** The board's milestones, by target date; Home's To do has none (milestones are per project). */
   milestones?: MilestoneRef[];
+  /** Home (TT-066): one "Filters" button on a desktop too, opening the same controls in a popover. */
+  compact?: boolean;
 };
 
+/** The desktop popover behind Home's one Filters button: it closes on Escape and on a click outside. */
+function FilterPopover(props: FilterProps) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  const active = countActive(props.filters);
+  return (
+    <div ref={box} className="relative">
+      <Button variant={active ? "primary" : "outline"} size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <SlidersHorizontal size={13} /> {active ? `Filters · ${active}` : "Filters"}
+      </Button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Filters"
+          className="absolute top-full right-0 z-30 mt-1.5 flex w-[min(34rem,calc(100vw-2rem))] animate-pop-in flex-wrap items-center gap-2 rounded-card border border-line bg-surface p-3 text-sm shadow-lg"
+        >
+          <FilterControls {...props} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * The board's and Home's To do filters: in a row on a desktop; on a phone behind one "Filters" button
- * that opens a sheet with the same controls (TT-052). Either way the filters live in the URL.
+ * The board's and Home's filters: in a row on a desktop (Home: behind one button, `compact`); on a phone
+ * behind one "Filters" button that opens a sheet with the same controls (TT-052). They live in the URL.
  */
 export function FilterBar(props: FilterProps) {
   const phone = usePhone();
   const [open, setOpen] = useState(false);
+  if (!phone && props.compact) return <FilterPopover {...props} />;
   if (!phone)
     return (
       <div className="flex flex-wrap items-center gap-2 px-6 pb-3 text-sm">
@@ -68,7 +109,7 @@ export function FilterBar(props: FilterProps) {
     );
   const active = countActive(props.filters);
   return (
-    <div className="px-3 pb-2">
+    <div className={props.compact ? "" : "px-3 pb-2"}>
       <Button variant={active ? "primary" : "outline"} size="sm" onClick={() => setOpen(true)}>
         <SlidersHorizontal size={13} /> {active ? `Filters · ${active}` : "Filters"}
       </Button>
