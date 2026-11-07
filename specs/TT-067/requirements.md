@@ -82,8 +82,8 @@ REQ-TT-067-05 the wording of the sentence in REQ-TT-056-02._
   - Each path gives 422 or a `ToolError` naming the reason; the task stays where it was and no task is created.
 
 ### REQ-TT-067-11: Every UI path into a ruled column refuses
-- **Statement:** WHILE "assignee" is on for a column, WHEN a person drags an unassigned card into it, picks it in the phone column picker or in Home's column picker, the UI shall not move the task and shall show the reason.
+- **Statement:** WHILE a column has a rule a task does not meet ("assignee" from Todo on, as in the evidence; on Home, which lists only assigned tasks, a description of at least 20 characters), WHEN a person drags the card into it, picks it in the phone column picker or in Home's column picker, the UI shall mark the column not allowed, not move the task and show the reason.
 - **Type:** functional (UI)
 - **Source:** ticket "Check the enforcement end to end"
 - **Acceptance criteria:**
-  - Drag, phone picker and Home picker each show "assign it to someone" and the task stays in its column.
+  - Drag and phone picker show "assign it to someone", Home's picker "write a description of at least 20 characters"; the task stays in Backlog.

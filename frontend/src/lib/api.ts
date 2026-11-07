@@ -194,6 +194,8 @@ export const api = {
 
   // the audit trail
   projectActivity: (projectId: number) => request<ProjectActivity[]>(`/projects/${projectId}/activity`),
+  /** A board's latest column rule changes, newest first (TT-067). */
+  ruleChanges: (boardId: number) => request<ProjectActivity[]>(`/boards/${boardId}/rules/changes`),
   securityEvents: () => request<SecurityEvent[]>("/security-events"),
 
   // personal API tokens

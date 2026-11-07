@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useInvalidating } from "@/lib/queries";
 import type { Column } from "@/lib/types";
-import { ColumnRulesList } from "./ColumnRules";
+import { ColumnRulesList, RulesSaveBar, useRulesDraft } from "./ColumnRules";
 import { useBoardContext } from "./context";
 
 const field = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
@@ -65,10 +65,12 @@ export function ColumnOptions({
   };
   const error = update.error ?? reorder.error;
   const { board, fields } = useBoardContext();
+  // Rule changes are a draft until Save (TT-067); closing with unsaved ones asks first.
+  const rules = useRulesDraft(board);
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={`Column ${column.name}`}>
+      <Dialog open={open} onOpenChange={(o) => !o && rules.guard(onClose)} title={`Column ${column.name}`}>
         <div className="flex flex-col gap-4">
           <div className="mr-8">
             <h2 className="text-xl font-bold">{column.name}</h2>
@@ -118,9 +120,15 @@ export function ColumnOptions({
             </Button>
           </div>
           {error && <p className="text-prio-urgent">{error.message}</p>}
-          {board && <ColumnRulesList board={board} column={column} lanes={siblings} fields={fields} />}
+          {board && (
+            <>
+              <ColumnRulesList draft={rules} column={column} lanes={siblings} fields={fields} />
+              <RulesSaveBar draft={rules} lanes={siblings} fields={fields} />
+            </>
+          )}
         </div>
       </Dialog>
+      {rules.leave}
       <ConfirmDialog
         open={open && asking}
         onClose={() => {
