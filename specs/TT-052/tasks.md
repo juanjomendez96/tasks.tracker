@@ -6,13 +6,13 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-052): 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
 | 1 | Phone Playwright project and the audit (screenshots of every main route); spec | all | — | done |
-| 2 | Page-frame test seen failing on Analytics; then tab row and tables scroll in their own box | REQ-TT-052-01 | TEST-TT-052-01 | todo |
-| 3 | Board tests (switcher, swipe, Move to) seen failing; then `usePhone`, lanes, switcher, sensors, card picker, column options on touch | REQ-TT-052-02, 03, 04 | TEST-TT-052-02, 03, 04 | todo |
-| 4 | Dialog test seen failing; then full-screen `xl` dialogs and the wrapping top bar | REQ-TT-052-05 | TEST-TT-052-05 | todo |
-| 5 | Header and filters tests seen failing; then compact header and the filters sheet | REQ-TT-052-06, 07 | TEST-TT-052-06, 07 | todo |
-| 6 | Ideas rows and roadmap rail tests seen failing; then the layout changes | REQ-TT-052-08 | TEST-TT-052-08 | todo |
-| 7 | Globals and core flows (input size, safe area, sign in, add task, add idea) seen failing where they can; then CSS and meta | REQ-TT-052-09 | TEST-TT-052-09 | todo |
-| 8 | Desktop guard test; docs (CLAUDE.md, README); `make check`; verification and matrix | REQ-TT-052-10 | TEST-TT-052-10 | todo |
+| 2 | Page-frame test seen failing on Analytics; then tab row and tables scroll in their own box | REQ-TT-052-01 | TEST-TT-052-01 | done |
+| 3 | Board tests (switcher, swipe, Move to) seen failing; then `usePhone`, lanes, switcher, sensors, card picker, column options on touch | REQ-TT-052-02, 03, 04 | TEST-TT-052-02, 03, 04 | done |
+| 4 | Dialog test seen failing; then full-screen `xl` dialogs and the wrapping top bar | REQ-TT-052-05 | TEST-TT-052-05 | done |
+| 5 | Header and filters tests seen failing; then compact header and the filters sheet | REQ-TT-052-06, 07 | TEST-TT-052-06, 07 | done |
+| 6 | Ideas rows and roadmap rail tests seen failing; then the layout changes | REQ-TT-052-08 | TEST-TT-052-08 | done |
+| 7 | Globals and core flows (input size, safe area, sign in, add task, add idea) seen failing where they can; then CSS and meta | REQ-TT-052-09 | TEST-TT-052-09 | done |
+| 8 | Desktop guard test; docs (CLAUDE.md, README); `make check`; verification and matrix | REQ-TT-052-10 | TEST-TT-052-10 | done |
 
 ## Test plan
 | Test | Where | Verifies |
