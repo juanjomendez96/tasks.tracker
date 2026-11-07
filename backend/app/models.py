@@ -19,11 +19,20 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+
+# What task search looks in (TT-046): the expression of the GIN index ix_tasks_search, written
+# the way Postgres prints it back, so that `alembic check` sees no difference. It is
+# to_tsvector('simple', title || ' ' || description || ' ' || output), as `tasks.search_vector()`.
+TASK_SEARCH_SQL = (
+    "to_tsvector('simple'::regconfig, "
+    "(((title::text || ' '::text) || description) || ' '::text) || output)"
+)
 
 
 class Priority(StrEnum):
@@ -249,6 +258,8 @@ class Task(TimestampMixin, Base):
         UniqueConstraint("project_id", "number", name="uq_tasks_project_number"),
         Index("ix_tasks_tags", "tags", postgresql_using="gin"),
         Index("ix_tasks_fields", "fields", postgresql_using="gin"),
+        # Task text search (TT-046); `tasks.search_vector()` builds the same expression.
+        Index("ix_tasks_search", text(TASK_SEARCH_SQL), postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

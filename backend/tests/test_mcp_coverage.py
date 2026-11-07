@@ -136,6 +136,8 @@ EXCLUDED = {
     ("GET", "/api/events"): "the SSE stream for the UI",
     ("POST", "/api/sessions/{ref}/activity"): "the Stop hook's keep-alive, no user meaning (D7)",
     ("DELETE", "/api/projects/{project_id}"): "project deletion stays in the UI (TT-030 D1)",
+    # The palette's grouped search (TT-046 D9): MCP has search_tasks and list_ideas.
+    ("GET", "/api/search"): "the ⌘K palette's search; MCP has search_tasks and list_ideas",
 }
 
 
