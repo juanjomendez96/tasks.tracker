@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
@@ -11,7 +11,7 @@ import { Milestones } from "./Milestones";
 import { Panels } from "./Panels";
 import { Timeline, type Reschedule } from "./Timeline";
 import { DEFAULT_MONTHS, MONTHS, readParams, useRoadmap, ZOOMS } from "./useRoadmap";
-import { useSetSearchParam } from "@/lib/searchParams";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
 
@@ -46,7 +46,7 @@ const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
   status_rank: 0,
 });
 
-/** /p/:slug/roadmap, for project admins. Zoom, board, tag and window live in the URL. */
+/** /p/:slug/roadmap, for project admins. Zoom, board, tag, milestone and window live in the URL. */
 export function RoadmapPage() {
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
@@ -59,11 +59,23 @@ export function RoadmapPage() {
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
   const [highlight, setHighlight] = useState<number | null>(null);
-  const [open, setOpen] = useState<RoadmapBar | null>(null);
+  const dialog = useDialogParam("task");
 
   const { zoom, months, filters } = readParams(params);
   const allowed = project?.my_role === "admin";
-  const { data: roadmap, error } = useRoadmap(slug, filters, allowed);
+  const { data: roadmap, error, isPlaceholderData } = useRoadmap(slug, filters, allowed);
+  // ?task=ID is the open dialog (TT-057): a bar, else an unscheduled task; anything else opens nothing.
+  const wanted = Number(params.get("task")) || null;
+  const open = useMemo(() => {
+    if (!wanted || !roadmap) return null;
+    const bar = roadmap.lanes.flatMap((l) => l.rows).find((b) => b.task.id === wanted);
+    const item = roadmap.unscheduled.find((u) => u.task.id === wanted);
+    return bar ?? (item ? asBar(item) : null);
+  }, [wanted, roadmap]);
+  useEffect(() => {
+    if (wanted && roadmap && !isPlaceholderData && !open) dialog.drop();
+  }, [wanted, roadmap, isPlaceholderData, open, dialog]);
+  const setOpen = (bar: RoadmapBar) => dialog.open(String(bar.task.id));
 
   if (!project) return null;
   if (!allowed) return <p className="p-8 text-ink-soft">The roadmap is for project admins.</p>;
@@ -113,6 +125,18 @@ export function RoadmapPage() {
           </select>
         </label>
         <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+          Milestone
+          <select value={filters.milestone ?? ""} onChange={(e) => set("milestone", e.target.value)} className={field}>
+            <option value="">Any milestone</option>
+            <option value="none">No milestone</option>
+            {roadmap?.milestones.map((m) => (
+              <option key={m.id} value={String(m.id)}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
           Window
           <select value={months} onChange={(e) => set("months", e.target.value === String(DEFAULT_MONTHS) ? "" : e.target.value)} className={field}>
             {MONTHS.map((m) => (
@@ -146,7 +170,7 @@ export function RoadmapPage() {
           <Milestones projectId={project.id} />
         </div>
       )}
-      {open && <BarDialog project={slug} bar={open} onClose={() => setOpen(null)} />}
+      {open && <BarDialog project={slug} bar={open} onClose={dialog.close} />}
     </div>
   );
 }

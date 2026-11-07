@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useAllBoards, useProjects, useTags } from "@/lib/queries";
 import { useSetSearchParam } from "@/lib/searchParams";
@@ -21,6 +21,18 @@ const BlockersTab = lazy(() => import("./BlockersTab"));
 const PeopleTab = lazy(() => import("./PeopleTab"));
 
 type Pick = DrillQuery & { label: string };
+
+/** The list in `?drill=`; anything that is not a list query means no list. */
+function readPick(value: string | null): Pick | null {
+  try {
+    const pick: unknown = JSON.parse(value ?? "null");
+    if (!pick || typeof pick !== "object") return null;
+    const { kpi, label } = pick as Record<string, unknown>;
+    return typeof kpi === "string" && typeof label === "string" ? (pick as Pick) : null;
+  } catch {
+    return null;
+  }
+}
 /** What every tab gets: the numbers, a way to open a list, and the list itself to place where it reads best. */
 export interface TabProps {
   project: string;
@@ -114,7 +126,12 @@ export function AnalyticsPage() {
   const boards = allBoards.filter((b) => b.project_id === project?.id);
   // Only the tag names: loading a board here would fetch every task of it.
   const { data: tags = [] } = useTags(project?.id);
-  const [pick, setPick] = useState<Pick | null>(null);
+  // The open list lives in the URL (TT-057): its query and label as JSON.
+  const pick = readPick(params.get("drill"));
+  const setPick = (next: Pick | null) => {
+    setParam("task", "");
+    setParam("drill", next ? JSON.stringify(next) : "");
+  };
   // The Flow tab's picked review column (TT-018) goes with its "Reviewed" export, and
   const review = Number(params.get("review")) || undefined;
   // the Dates tab's forecast target (TT-021) with its forecast exports.
@@ -142,7 +159,7 @@ export function AnalyticsPage() {
 
   const set = (name: string, value: string) => {
     setParam(name, value);
-    setPick(null);
+    if (pick) setPick(null);
   };
 
   return (

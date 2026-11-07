@@ -18,6 +18,7 @@ export function readParams(params: URLSearchParams) {
   const filters: RoadmapFilters = {
     board: params.get("board") ?? undefined,
     tag: params.get("tag") ?? undefined,
+    milestone: params.get("milestone") ?? undefined,
     months: months === DEFAULT_MONTHS ? undefined : months,
   };
   return { zoom, months, filters };

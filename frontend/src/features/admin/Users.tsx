@@ -1,12 +1,13 @@
 import { Plus, Search } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { type FormEvent, useEffect, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 import { useAccessProjects, useInvalidating, useUsers } from "@/lib/queries";
 import type { AppRole, MemberRole, ProjectAccess, User } from "@/lib/types";
 import { PROJECT_ROLES, adminCounts, field, roleIn, roleLabel, useProjectAccess } from "./access";
@@ -23,15 +24,23 @@ function temporaryPassword() {
 
 export function Users() {
   const me = useMe();
-  const { data: users = [] } = useUsers();
+  const { data: users = [], isSuccess: usersLoaded } = useUsers();
   // Every project, member or not (TT-026): application admins manage access to all of them.
   const { data: projects = [] } = useAccessProjects();
-  const [query, setQuery] = useState("");
-  const [showRemoved, setShowRemoved] = useState(false);
-  const [view, setView] = useState<"people" | "access">("people");
+  // View, search, Show removed and the open panel live in the URL, so a reload keeps them (TT-057).
+  const [params] = useSearchParams();
+  const setParam = useSetSearchParam();
+  const panel = useDialogParam("user");
+  const query = params.get("q") ?? "";
+  const showRemoved = params.get("removed") === "1";
+  const view = params.get("view") === "access" ? "access" : "people";
+  const openId = Number(params.get("user")) || null;
   const [creating, setCreating] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
+  const opened = users.find((u) => u.id === openId) ?? null;
+  useEffect(() => {
+    if (openId && usersLoaded && !opened) panel.drop();
+  }, [openId, usersLoaded, opened, panel]);
 
   if (me && me.app_role !== "admin") return <Navigate to="/" replace />;
 
@@ -41,7 +50,6 @@ export function Users() {
       (showRemoved || !u.removed) &&
       (!q || u.username.includes(q) || u.display_name.toLowerCase().includes(q)),
   );
-  const opened = users.find((u) => u.id === openId) ?? null;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-8">
@@ -64,13 +72,20 @@ export function Users() {
           <input
             aria-label="Search people"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setParam("q", e.target.value)}
             placeholder="Search by username or name"
             className={`${field} w-full pl-8`}
           />
         </label>
         <label className="flex items-center gap-2 text-sm text-ink-soft">
-          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} />
+          {/* Uncontrolled: the URL changes in a transition, so a controlled box would lag behind the click.
+              The key follows the URL (Back, a link). */}
+          <input
+            key={String(showRemoved)}
+            type="checkbox"
+            defaultChecked={showRemoved}
+            onChange={(e) => setParam("removed", e.target.checked ? "1" : "")}
+          />
           Show removed
         </label>
         <div className="flex rounded-chip border border-line bg-surface p-0.5" role="group" aria-label="View">
@@ -79,7 +94,7 @@ export function Users() {
               key={v}
               type="button"
               aria-pressed={view === v}
-              onClick={() => setView(v)}
+              onClick={() => setParam("view", v === "access" ? v : "")}
               className={`rounded-chip px-3 py-1 text-sm ${view === v ? "bg-surface-2 font-semibold text-ink" : "text-ink-soft"}`}
             >
               {v === "people" ? "People" : "Access"}
@@ -89,7 +104,7 @@ export function Users() {
       </div>
 
       {view === "people" ? (
-        <People users={shown} onOpen={(u) => setOpenId(u.id)} />
+        <People users={shown} onOpen={(u) => panel.open(String(u.id))} />
       ) : (
         <Access users={shown.filter((u) => !u.disabled)} all={users} projects={projects} />
       )}
@@ -100,7 +115,7 @@ export function Users() {
         users={users}
         projects={projects}
         meId={me?.id}
-        onClose={() => setOpenId(null)}
+        onClose={panel.close}
         onResetPassword={setResetting}
       />
       <ResetPassword user={resetting} onClose={() => setResetting(null)} />

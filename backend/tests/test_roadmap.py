@@ -531,3 +531,39 @@ async def test_bars_carry_their_status_colour_and_rank(client, project, seed):
     assert (got["In third"]["status_rank"], got["In third"]["status_color"]) == (2, "#123456")
     assert (got["In first"]["status_rank"], got["In first"]["status_color"]) == (0, None)
     assert got["In third"]["task"]["column_name"] == order[2]
+
+
+@pytest.mark.usefixtures("claude_acts_as_the_admin")
+async def test_milestone_narrows_bars_and_unscheduled_tasks(client, project, seed):
+    """TEST-TT-055-02 verifies REQ-TT-055-02: `milestone=<id>` or `none`, the same on MCP."""
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from tests.mcp_helpers import call, payload
+
+    v1 = await seed.milestone("v1", "2026-12-01")
+    v2 = await seed.milestone("v2", "2027-01-15")
+    await seed.task("In v1", due="2026-11-10", milestone=v1)
+    await seed.task("In v1, undated", milestone=v1)
+    await seed.task("In v2", due="2026-11-12", milestone=v2)
+    await seed.task("In none", due="2026-11-14")
+    await seed.task("In none, undated")
+    await seed.save()
+
+    one = await roadmap(client, project, milestone=v1.id)
+    assert titles(one) == ["In v1"]
+    assert [t["task"]["title"] for t in one["unscheduled"]] == ["In v1, undated"]
+    assert len(one["milestones"]) == 2  # the milestone list itself is not narrowed
+
+    none = await roadmap(client, project, milestone="none")
+    assert titles(none) == ["In none"]
+    assert [t["task"]["title"] for t in none["unscheduled"]] == ["In none, undated"]
+
+    r = await client.get(f"/api/projects/{project['id']}/roadmap?milestone=soon")
+    assert r.status_code == 422, r.text
+
+    for value in (str(v2.id), "none"):
+        rest = await roadmap(client, project, milestone=value)
+        via_mcp = payload(await call("get_roadmap", project=project["slug"], milestone=value))
+        assert via_mcp == rest, value
+    with pytest.raises(ToolError, match="milestone"):
+        await call("get_roadmap", project=project["slug"], milestone="soon")

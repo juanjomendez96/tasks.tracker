@@ -94,6 +94,18 @@ def _lane_rows(lane: list[schemas.RoadmapBar]) -> list[schemas.RoadmapBar]:
     return ordered
 
 
+def _milestone_test(milestone: str | None):
+    """Which tasks a `milestone` filter keeps: a milestone id, or "none" for tasks without one."""
+    if milestone is None:
+        return lambda task: True
+    if milestone == "none":
+        return lambda task: task.milestone_id is None
+    if not milestone.isdigit():
+        raise Invalid(f'milestone must be a milestone id or "none", not {milestone!r}')
+    wanted = int(milestone)
+    return lambda task: task.milestone_id == wanted
+
+
 async def build_roadmap(
     db: AsyncSession,
     principal: Principal,
@@ -101,10 +113,12 @@ async def build_roadmap(
     board: int | str | None = None,
     months: int = DEFAULT_MONTHS,
     tag: str | None = None,
+    milestone: str | None = None,
 ) -> schemas.RoadmapOut:
     project = await milestones.project_for_admin(db, principal, project_ref)
     if not 1 <= months <= MAX_MONTHS:
         raise Invalid(f"months must be from 1 to {MAX_MONTHS}, not {months}")
+    in_milestone = _milestone_test(milestone)
     only_board = (
         (await boards.get_board_row(db, project.id, board)).id if board is not None else None
     )
@@ -163,7 +177,9 @@ async def build_roadmap(
     shown = [
         r
         for r in rows
-        if (only_board is None or r.board.id == only_board) and (tag is None or tag in r.task.tags)
+        if (only_board is None or r.board.id == only_board)
+        and (tag is None or tag in r.task.tags)
+        and in_milestone(r.task)
     ]
     keys = {r.task.id: f"{project.key}-{r.task.number:03d}" for r in rows}
 

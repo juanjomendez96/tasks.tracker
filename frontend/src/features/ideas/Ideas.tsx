@@ -1,5 +1,5 @@
 import { Archive, ArrowUpRight, Lightbulb, Plus, RotateCcw, Zap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { IdeaDialog } from "./IdeaDialog";
 import { NewIdeaDialog } from "./NewIdeaDialog";
 import { PromoteDialog } from "./PromoteDialog";
-import { useSetSearchParam } from "@/lib/searchParams";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 
 const TABS = [
   { id: "open", label: "Open" },
@@ -47,7 +47,7 @@ export function Ideas() {
   const setParam = useSetSearchParam();
   const { data: projects = [] } = useProjects();
   const scoped = projects.find((p) => p.slug === slug);
-  const [pickedProject, setPickedProject] = useState<number | undefined>();
+  const pickedProject = Number(params.get("project")) || undefined; // All ideas' project picker (TT-057)
   const projectId = slug ? scoped?.id : pickedProject;
   // On a project route, ideas wait for that project's id: never the all-projects list (TT-038).
   const ready = !slug || projectId !== undefined;
@@ -60,21 +60,23 @@ export function Ideas() {
   const allTags = [...new Set(fetched.flatMap((i) => i.tags))].sort();
 
   const wanted = Number(params.get("idea")) || null;
-  const { data: all = [] } = useIdeas({ project: projectId }, ready);
-  const [editing, setEditing] = useState<Idea | null>(null);
+  const { data: all = [], isSuccess: allLoaded } = useIdeas({ project: projectId }, ready);
+  const dialog = useDialogParam("idea");
+  // An idea made a moment ago may not be in the list yet.
+  const [fresh, setFresh] = useState<Idea | null>(null);
   const [creating, setCreating] = useState(false);
   const [promoting, setPromoting] = useState<Idea | null>(null);
   const setStatus = useInvalidating(
     ({ id, status }: { id: number; status: IdeaStatus }) => api.updateIdea(id, { status }),
     ["ideas", "idea"],
   );
-  // ?idea=ID (from a task's “From an idea” link) opens that idea once.
-  const fromLink = wanted ? all.find((i) => i.id === wanted) : undefined;
-  const shown = editing ?? fromLink ?? null;
-  const closeEditor = () => {
-    setEditing(null);
-    if (wanted) setParam("idea", "");
-  };
+  // ?idea=ID is the open dialog (TT-057); an idea that is not in this list (another project's, deleted,
+  // hidden) opens nothing and the parameter goes.
+  const shown = (wanted && (all.find((i) => i.id === wanted) ?? (fresh?.id === wanted ? fresh : null))) || null;
+  useEffect(() => {
+    if (wanted && allLoaded && !shown) dialog.drop();
+  }, [wanted, allLoaded, shown, dialog]);
+  const closeEditor = dialog.close;
   const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
 
   return (
@@ -85,7 +87,7 @@ export function Ideas() {
           <select
             aria-label="Project"
             value={pickedProject ?? ""}
-            onChange={(e) => setPickedProject(e.target.value ? Number(e.target.value) : undefined)}
+            onChange={(e) => setParam("project", e.target.value)}
             className="rounded-chip border border-line bg-surface px-2 py-1"
           >
             <option value="">All projects</option>
@@ -146,7 +148,7 @@ export function Ideas() {
       <ul className="flex flex-col gap-2">
         {ideas.map((idea) => (
           <li key={idea.id} className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3 max-md:flex-col max-md:gap-2">
-            <button className="min-w-0 flex-1 text-left max-md:w-full" onClick={() => setEditing(idea)}>
+            <button className="min-w-0 flex-1 text-left max-md:w-full" onClick={() => dialog.open(String(idea.id))}>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{idea.title}</span>
                 {isQuickWin(idea) && (
@@ -216,7 +218,8 @@ export function Ideas() {
         onClose={() => setCreating(false)}
         onCreated={(idea) => {
           setCreating(false);
-          setEditing(idea);
+          setFresh(idea);
+          dialog.open(String(idea.id));
         }}
       />
       <PromoteDialog idea={promoting} onClose={() => setPromoting(null)} />

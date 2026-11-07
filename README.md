@@ -341,9 +341,14 @@ you click any part (title, problem, outcome, notes, status, scores, tags, links)
 
 ### Views and filters
 
-On a board, the filter bar (search, priority, tags, who created it, due date, assignee, your own fields) can be
-saved as a **view** that appears as a tab. A filtered board is linkable, because its filters live in the
-URL.
+On a board, the filter bar (search, priority, tags, who created it, due date, assignee, milestone, your own
+fields) can be saved as a **view** that appears as a tab. A filtered board is linkable, because its filters
+live in the URL.
+
+What is on screen lives in the URL too: an open task, idea or user panel, a canvas comment thread and the
+selected note, the list behind an analytics number, the Users page's view and search. Reloading the page,
+or opening a copied link, shows the same thing, and Back closes a dialog you opened. The canvas
+remembers where you left it (pan and zoom) in this browser.
 
 ### Claude sessions
 
@@ -457,6 +462,7 @@ shows the planned work on a timeline:
   starts before a blocker is finished, done).
 - **Today line**: a vertical line at today's date. An overdue task has a warning segment from its due
   date to that line.
+- **Filters**: a board, a tag and a milestone (or "No milestone"), kept in the URL.
 - **Zoom**: day, week, month or quarter, and a window of 1 to 24 months. Days labels every day, so milestones a day apart stand apart.
 - **Milestones**: a marker at each target date, with the done and total count of its tasks. A milestone
   is late when its date has passed and tasks in it are still open. Select a milestone to highlight its

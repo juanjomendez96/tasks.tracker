@@ -17,8 +17,12 @@ async def roadmap(
     board: str | None = None,
     months: int = svc.DEFAULT_MONTHS,
     tag: str | None = None,
+    milestone: str | None = None,
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
-    """The plan of a project; project admins only. months: how long the window is (1 to 24)."""
-    return await svc.build_roadmap(db, who, ref, board=board, months=months, tag=tag)
+    """The plan of a project; project admins only. months: how long the window is (1 to 24);
+    milestone: a milestone id, or "none" for tasks without one."""
+    return await svc.build_roadmap(
+        db, who, ref, board=board, months=months, tag=tag, milestone=milestone
+    )

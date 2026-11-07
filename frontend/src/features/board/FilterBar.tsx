@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { PRIORITIES, countActive } from "@/lib/filters";
 import { usePhone } from "@/lib/hooks";
-import type { FieldDef, Filters, Priority, TagInfo } from "@/lib/types";
+import type { FieldDef, Filters, MilestoneRef, Priority, TagInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const chip = (on: boolean) =>
@@ -12,6 +12,9 @@ const chip = (on: boolean) =>
     "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
     on ? "border-accent bg-accent text-accent-ink" : "border-line text-ink-soft hover:bg-surface-2",
   );
+
+// A select's own background is the browser's white: clear it when off, keep the accent when on.
+const selectChip = (on: boolean) => cn(chip(on), !on && "bg-transparent");
 
 function Menu({ label, count, children }: { label: string; count: number; children: ReactNode }) {
   return (
@@ -46,6 +49,8 @@ type FilterProps = {
   onChange: (next: Filters) => void;
   tags: TagInfo[];
   fields: FieldDef[];
+  /** The board's milestones, by target date; My work has none (milestones are per project). */
+  milestones?: MilestoneRef[];
 };
 
 /**
@@ -76,7 +81,7 @@ export function FilterBar(props: FilterProps) {
   );
 }
 
-function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
+function FilterControls({ filters, onChange, tags, fields, milestones }: FilterProps) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const setField = (key: string, value: string) =>
     set({ fields: { ...filters.fields, [key]: toggle(filters.fields?.[key], value) } });
@@ -120,7 +125,7 @@ function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
         aria-label="Created by"
         value={filters.source ?? ""}
         onChange={(e) => set({ source: (e.target.value || undefined) as Filters["source"] })}
-        className={cn(chip(!!filters.source), "bg-transparent")}
+        className={selectChip(!!filters.source)}
       >
         <option value="">Anyone</option>
         <option value="claude">Claude</option>
@@ -130,7 +135,7 @@ function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
         aria-label="Due date"
         value={filters.due ?? ""}
         onChange={(e) => set({ due: (e.target.value || undefined) as Filters["due"] })}
-        className={cn(chip(!!filters.due), "bg-transparent")}
+        className={selectChip(!!filters.due)}
       >
         <option value="">Any due date</option>
         <option value="overdue">Overdue</option>
@@ -141,7 +146,7 @@ function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
         aria-label="Assignee"
         value={filters.assignee ?? ""}
         onChange={(e) => set({ assignee: e.target.value || undefined })}
-        className={cn(chip(!!filters.assignee), "bg-transparent")}
+        className={selectChip(!!filters.assignee)}
       >
         <option value="">Anyone assigned</option>
         <option value="me">Assigned to me</option>
@@ -150,6 +155,26 @@ function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
           <option value={filters.assignee}>Assigned to {filters.assignee}</option>
         )}
       </select>
+
+      {milestones && (
+        <select
+          aria-label="Milestone"
+          value={filters.milestone ?? ""}
+          onChange={(e) => set({ milestone: e.target.value || undefined })}
+          className={selectChip(!!filters.milestone)}
+        >
+          <option value="">Any milestone</option>
+          <option value="none">No milestone</option>
+          {milestones.map((m) => (
+            <option key={m.id} value={String(m.id)}>
+              {m.name}
+            </option>
+          ))}
+          {filters.milestone && filters.milestone !== "none" && !milestones.some((m) => String(m.id) === filters.milestone) && (
+            <option value={filters.milestone}>Milestone {filters.milestone}</option>
+          )}
+        </select>
+      )}
 
       {fields
         .filter((f) => f.type === "select" || f.type === "checkbox")
