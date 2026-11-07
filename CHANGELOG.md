@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.37](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.36...v0.0.37) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- run backend and browser tests in parallel; make evidence publishes again (TT-039, TT-043) ([`dc47d13`](https://github.com/juanjomendez96/tasks.tracker/commit/dc47d13fb67e5a8ce96fe550285e2a2e04c8942c)) ([#38](https://github.com/juanjomendez96/tasks.tracker/pull/38)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.36](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.35...v0.0.36) - 2026-11-07
 
 1 commit: 1 fix.
