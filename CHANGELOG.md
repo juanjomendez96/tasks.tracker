@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.44](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.43...v0.0.44) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- sign-in page at once when the session ends, and a top bar instead of the rail on phones (TT-053, TT-054) ([`3d9a597`](https://github.com/juanjomendez96/tasks.tracker/commit/3d9a59792896698f8ba8c5d6df0cc962a8ec34ac)) ([#45](https://github.com/juanjomendez96/tasks.tracker/pull/45)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.43](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.42...v0.0.43) - 2026-11-07
 
 1 commit: 1 fix.
