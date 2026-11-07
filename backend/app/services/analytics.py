@@ -13,7 +13,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import ActivityLog, Board, Column, Idea, IdeaStatus, Milestone, Task, TaskLink
+from app.models import (
+    ActivityLog,
+    Board,
+    Column,
+    Idea,
+    IdeaStatus,
+    Milestone,
+    Project,
+    Task,
+    TaskLink,
+)
 from app.services import boards, clock, permissions, projects
 from app.services.errors import Forbidden, Invalid, NotFound
 from app.services.principal import Principal
@@ -184,11 +194,30 @@ async def _context(
     board_id = None
     if filters.board is not None:
         board_id = (await boards.get_board_row(db, project.id, filters.board)).id
+    return await load(db, project, filters, board_id)
+
+
+def window(filters: Filters) -> tuple[ZoneInfo, datetime, date, datetime]:
+    """The time zone, now, today there, and the start of the period's first local day."""
     tz = ZoneInfo(filters.tz)
     now = clock.now()
     today = now.astimezone(tz).date()
     first_day = today - timedelta(days=filters.period - 1)
-    start = datetime.combine(first_day, time.min, tzinfo=tz).astimezone(UTC)
+    return tz, now, today, datetime.combine(first_day, time.min, tzinfo=tz).astimezone(UTC)
+
+
+async def load(
+    db: AsyncSession,
+    project: Project,
+    filters: Filters,
+    board_id: int | None = None,
+    only: set[int] | None = None,
+) -> Ctx:
+    """Everything the KPIs need, without any access check: callers decide who may see it.
+
+    `_context` lets project admins in (TT-036); Home (TT-065) passes `only`, the caller's own tasks."""
+    tz, now, today, start = window(filters)
+    first_day = today - timedelta(days=filters.period - 1)
     monday = first_day - timedelta(days=first_day.weekday())
     weeks = [monday + timedelta(weeks=i) for i in range(((today - monday).days // 7) + 1)]
 
@@ -241,6 +270,7 @@ async def _context(
         for t in everything
         if (board_id is None or columns[t.column_id].board_id == board_id)
         and (not filters.tag or filters.tag in t.tags)
+        and (only is None or t.id in only)
     ]
     ctx = Ctx(
         project.id, filters, board_id, tz, now, today, start, weeks, columns, tasks, everything

@@ -755,11 +755,61 @@ class HomeChange(BaseModel):
     task: HomeTask
 
 
+class HomeDone(BaseModel):
+    """One of my tasks and its first done entry (TT-065)."""
+
+    task: HomeTask
+    at: datetime
+
+
+class HomeWeek(BaseModel):
+    week: date  # its Monday, on the caller's time zone
+    tasks: list[HomeDone]  # the count is this list's length
+
+
+class HomeLead(BaseModel):
+    """Analytics' lead time over my tasks first done in the period."""
+
+    median_days: float | None
+    p85_days: float | None
+    tasks: list[HomeDone]
+
+
+class HomeNumbers(BaseModel):
+    """My numbers (TT-065): only my own, never compared with anyone's (TT-024)."""
+
+    period: int  # days, for the lead time and the ideas
+    weeks: list[HomeWeek]  # this week and the 4 before it, oldest first
+    lead: HomeLead
+    ideas: list[IdeaOut]  # I invented them; promoted in the period
+
+
+class HomeSession(BaseModel):
+    """One of my open Claude sessions, with its open background agents."""
+
+    id: int
+    title: str
+    project_slug: str | None
+    project_name: str | None
+    git_branch: str | None
+    agent_type: str | None
+    started_at: datetime
+    agents: list["HomeSession"] = []
+
+
+class HomeIdeasClaude(BaseModel):
+    ideas: list[IdeaOut]  # my open ideas, newest first, at most 5
+    open_ideas: int  # all of them
+    sessions: list[HomeSession]  # at most 5, newest first
+
+
 class HomeOut(BaseModel):
     highlights: HomeHighlights
     projects: list[HomeProject]
     changes: list[HomeChange]
     mentions: list[NotificationOut]
+    numbers: HomeNumbers
+    ideas_and_claude: HomeIdeasClaude
 
 
 class NotificationsRead(BaseModel):

@@ -282,7 +282,7 @@ shows in the project's activity.
 | Roles | to be moved by one of the listed project roles |
 | Not the assignee | to be moved by someone other than its assignee |
 
-Every way into a column is checked: dragging, the phone and Home's To do pickers, creating a task in the
+Every way into a column is checked: dragging, the phone and Home's My tasks pickers, creating a task in the
 column, moving it to another board, the REST API and Claude. A refused move names every unmet rule ("Can't
 move TT-031 to Done: add an output; close its 2 open subtasks"). **Nobody can override a rule**, not an
 application admin, a project admin or Claude: to get past one, turn it off. Tasks already in a column
@@ -302,24 +302,40 @@ Each person has a **Personal** board (sidebar → **Personal**) for private to-d
 not even application admins or auditors. It has no members and cannot be deleted; you manage its columns,
 fields and tags as its project admin. Claude reaches it with `project: "personal"`.
 
-**Home** (`/`, sidebar → **Home**, first in Workspace) shows all of your work at a glance, in three blocks:
+**Home** (`/`, sidebar → **Home**, first in Workspace) shows all of your work at a glance. It greets you
+with today's date and has **New personal task** and **New idea** at the top right. Then, from top to
+bottom:
 
-- **To do**: every task assigned to you on a board you can see, plus your personal tasks, grouped by
-  project and board or by due date (overdue, this week, later, no date). At the top, the **highlights**:
-  what is overdue, due today, due this week, in progress, blocked, or blocking someone else, each a link to
-  the task on its board. Done tasks show when you ask for them. The board's filters work here too and stay
-  in the URL. Click a card to open the usual dialog; change its column with the picker under it (only where
-  you may edit; columns a rule refuses say **not allowed**); add a personal task with **New personal
-  task**.
-- **My projects**: one card per project you are a member of, with its key, colour, your role, its open
-  tasks, the ones assigned to you, and how many task changes others made since you last opened one of its
-  boards. Project admins also see Analytics' throughput (30 days), overdue and columns over their WIP limit.
-  The card opens the project's board.
-- **Recent activity**: the latest changes others made to tasks assigned to you or created by you, the
-  comments that mention you, and the tasks you opened last in this browser.
+- **Needs attention**: five tiles with how many of your open tasks are overdue, due today, due this week,
+  in progress or blocked. Click a tile to see only those tasks below (the link keeps it); click it again
+  to see everything.
+- **My tasks**: every task assigned to you on a board you can see, plus your personal tasks, one row each
+  (priority, key, title, due date, assignee and the column on the right), grouped by project and board or
+  by due date (overdue, today, this week, later, no date). Done tasks show when you ask for them. The
+  board's filters are behind one **Filters** button, which says how many are on; they stay in the URL.
+  Click a row to open the usual dialog; change its column with the picker on the right (only where you
+  may edit; columns a rule refuses say **not allowed**).
+
+Beside My tasks on a wide screen (under it below 1100px):
+
+- **My projects**: one row per project you are a member of, with your role, its open tasks, the ones
+  assigned to you, and how many task changes others made since you last opened one of its boards.
+  Project admins also see Analytics' done (30 days), overdue and columns over their WIP limit on the same
+  line. The row opens the project's board.
+- **My numbers**: only yours, never compared with anyone. Tasks assigned to you that you finished (first
+  moved into a done column) this week and in each of the 4 weeks before, as small bars; your lead time
+  over the last 30 days (median and 85th percentile, as Analytics computes it); and your ideas turned
+  into tasks in the last 30 days, with how many of their tasks are done. Click any of them to see the
+  list behind the number.
+- **Ideas and Claude**: your newest open ideas (new or exploring) with their status and number, each
+  opening the idea, and **All my ideas**; then what Claude is running for you now: your open sessions and
+  their agents, with project, branch and how long they have run, linking to Claude sessions.
+- **Recent activity**: the latest changes others made to tasks assigned to you or created by you and the
+  comments that mention you, on one timeline (5, then **Show more**), and the tasks you opened last in
+  this browser.
 
 Home replaced My work: old `/me` links open Home with the same task and grouping. Claude's `get_home` gives
-the same summary and `list_my_tasks` the To do list.
+the same summary (numbers, ideas and sessions included) and `list_my_tasks` the My tasks list.
 
 ### Task keys
 
@@ -621,7 +637,7 @@ Below 768px wide the app has a phone layout; a desktop looks as before.
   each column's number of tasks). A swipe never moves a card: to drag one, hold it for a moment first.
   Or move it with the column picker under each card, or the Status picker in the task.
 - **Filters**: behind the **Filters** button (it shows how many are on); the link keeps them, as on a
-  desktop. Home's To do has the same button.
+  desktop. Home's My tasks has the same button, and Home's tiles scroll sideways inside their row.
 - **Tasks and ideas** open full screen; the properties come after the comments.
 - **Project header**: the name on one line, then icon tabs (Ideas, Canvas, Roadmap, Analytics).
 - **Roadmap**: a narrower task list, and the timeline pans inside its box. Tables and tab rows scroll

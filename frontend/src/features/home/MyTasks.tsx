@@ -1,0 +1,291 @@
+import { CalendarDays, Inbox } from "lucide-react";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { filtersToParams, matches, paramsToFilters } from "@/lib/filters";
+import { useBoardView, useInvalidating, useMyWork } from "@/lib/queries";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
+import type { Filters, HomeData, MyBoard, MyWorkStatus, Task, TagInfo } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { BoardContext } from "../board/context";
+import { FilterBar } from "../board/FilterBar";
+import { AssigneeBadge } from "../board/TaskCard";
+import { TaskDialog } from "../board/TaskDialog";
+import { ATTENTION, attentionOf } from "./Attention";
+
+const STATUSES: MyWorkStatus[] = ["open", "done", "all"];
+// Kept when the filters change: they are the page's own parameters, not filters.
+const PAGE_PARAMS = ["status", "group", "task", "attention", "numbers"];
+// What a move changes: the list, the boards, and Home's highlights and cards.
+export const AFFECTED = ["my-work", "board", "home"];
+
+const PRIORITY_DOT: Record<Task["priority"], string> = {
+  low: "bg-prio-low",
+  medium: "bg-prio-medium",
+  high: "bg-prio-high",
+  urgent: "bg-prio-urgent",
+};
+
+const segment = (on: boolean) =>
+  cn("rounded-[7px] px-2.5 py-1 text-xs transition-colors", on ? "bg-surface text-ink shadow-[0_1px_2px_var(--line)]" : "text-ink-soft hover:text-ink");
+
+/** Overdue, today, this week (7 days), later, no date: the local day decides (TT-041, D6). */
+const BUCKETS = ["Overdue", "Today", "This week", "Later", "No due date"] as const;
+const startOfToday = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today.getTime();
+};
+function bucketOf(task: Task): (typeof BUCKETS)[number] {
+  if (!task.due_date) return "No due date";
+  const today = startOfToday();
+  const due = new Date(`${task.due_date}T00:00:00`).getTime();
+  if (due < today) return "Overdue";
+  if (due === today) return "Today";
+  return due <= today + 7 * 86_400_000 ? "This week" : "Later";
+}
+
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** One task as a dense row (TT-066): the row opens the dialog; the column picker sits on the right. */
+function Row({
+  task,
+  board,
+  showWhere,
+  onOpen,
+  onMove,
+}: {
+  task: Task;
+  board: MyBoard;
+  showWhere: boolean;
+  onOpen: () => void;
+  onMove: (columnId: number) => void;
+}) {
+  const column = board.columns.find((c) => c.id === task.column_id);
+  const overdue = task.due_date !== null && new Date(`${task.due_date}T00:00:00`).getTime() < startOfToday() && !column?.is_done;
+  return (
+    <li className="group flex min-w-0 items-center gap-2 border-b border-line/60 px-2 last:border-b-0 hover:bg-surface-2/60">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${task.key} ${task.title}`}
+        className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left"
+      >
+        <span title={`${task.priority} priority`} className={cn("h-2 w-2 shrink-0 rounded-full", PRIORITY_DOT[task.priority])} />
+        <span className="min-w-[4.5rem] shrink-0 font-mono text-[11px] whitespace-nowrap text-ink-soft max-md:hidden">{task.key}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-sm", column?.is_done && "text-ink-soft line-through")}>{task.title}</span>
+        {task.blocked && <span className="shrink-0 rounded-full bg-prio-urgent/15 px-1.5 text-[11px] font-semibold text-ink">Blocked</span>}
+        {showWhere && (
+          <span className="max-w-40 shrink-0 truncate rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft max-md:hidden">
+            {board.personal ? "Personal" : board.project_name} › {board.name}
+          </span>
+        )}
+        {task.due_date && (
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums",
+              overdue ? "font-semibold text-prio-urgent" : "text-ink-soft",
+            )}
+          >
+            <CalendarDays size={11} aria-hidden /> {shortDate(task.due_date)}
+          </span>
+        )}
+        <AssigneeBadge task={task} />
+      </button>
+      {board.can_write ? (
+        <select
+          aria-label={`Column of ${task.title}`}
+          value={task.column_id}
+          onChange={(e) => onMove(Number(e.target.value))}
+          className="w-28 shrink-0 cursor-pointer truncate rounded-chip border border-transparent bg-transparent px-1 py-0.5 text-xs text-ink-soft hover:border-line hover:text-ink max-md:w-24"
+        >
+          {board.columns.map((c) => {
+            // The server's answer for this task (TT-056): picking such a column shows why instead of moving.
+            const refused = task.refused?.[c.id];
+            return (
+              <option key={c.id} value={c.id} title={refused?.join("; ")}>
+                {refused?.length ? `${c.name} (not allowed)` : c.name}
+              </option>
+            );
+          })}
+        </select>
+      ) : (
+        <span className="w-28 shrink-0 truncate px-1 text-xs text-ink-soft max-md:w-24" title="Your role on this board does not allow moving cards">
+          {column?.name}
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** A small sticky label over a group of rows (project → board, or a due-date bucket). */
+function Group({ title, color, children }: { title: string; color?: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={title} className="flex flex-col">
+      <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-2 pt-3 pb-1.5 text-xs font-semibold text-ink-soft">
+        {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} />}
+        {title}
+      </h3>
+      <ul className="flex flex-col">{children}</ul>
+    </div>
+  );
+}
+
+/** Home's My tasks (TT-064, TT-066): everything assigned to me where I can see it plus my personal tasks
+ * (what My work was, TT-041), as dense rows under one toolbar; the strip above narrows it (`attention`). */
+export function MyTasks({ highlights }: { highlights: HomeData["highlights"] | undefined }) {
+  const [params, setParams] = useSearchParams();
+  const setParam = useSetSearchParam();
+  const wanted = params.get("status") as MyWorkStatus;
+  const status = STATUSES.includes(wanted) ? wanted : "open";
+  const byDue = params.get("group") === "due";
+  const attention = attentionOf(params);
+  const filters = useMemo(() => paramsToFilters(params), [params]);
+  const me = useMe()?.username;
+  const { data, isLoading, error } = useMyWork(status);
+  const navigate = useNavigate();
+  const move = useInvalidating((d: { id: number; column_id: number }) => api.moveTask(d.id, { column_id: d.column_id }), AFFECTED);
+
+  const boardOf = useMemo(() => {
+    const byColumn = new Map<number, MyBoard>();
+    for (const b of data?.boards ?? []) for (const c of b.columns) byColumn.set(c.id, b);
+    return byColumn;
+  }, [data]);
+  const picked = useMemo(
+    () => (attention && highlights ? new Set(highlights[attention].map((t) => t.id)) : null),
+    [attention, highlights],
+  );
+  const shown = useMemo(
+    () =>
+      (data?.tasks ?? []).filter(
+        (t) => boardOf.has(t.column_id) && matches(t, filters, [], me) && (!picked || picked.has(t.id)),
+      ),
+    [data, boardOf, filters, me, picked],
+  );
+  const tags: TagInfo[] = useMemo(() => {
+    const names = [...new Set((data?.tasks ?? []).flatMap((t) => t.tags))].sort();
+    return names.map((name) => ({ name, color: null, count: 0 }));
+  }, [data]);
+
+  // ?task=ID opens that task in the usual dialog, with its own board's view.
+  const openId = Number(params.get("task")) || null;
+  const dialog = useDialogParam("task");
+  const openTask = data?.tasks.find((t) => t.id === openId) ?? null;
+  // A task that is not on this page (done, unassigned, out of reach) opens nothing (TT-057).
+  useEffect(() => {
+    if (openId && data && !openTask) dialog.drop();
+  }, [openId, data, openTask, dialog]);
+  const openBoard = openTask ? boardOf.get(openTask.column_id) : undefined;
+  const { data: view } = useBoardView(openBoard?.project_slug ?? "", openBoard?.slug ?? "");
+  const dialogTask = openTask && view ? (view.columns.flatMap((c) => c.tasks).find((t) => t.id === openTask.id) ?? openTask) : null;
+
+  const setFilters = (next: Filters) => {
+    const p = filtersToParams(next);
+    const current = new URLSearchParams(window.location.search);
+    for (const key of PAGE_PARAMS) if (current.get(key)) p.set(key, current.get(key) as string);
+    setParams(p, { replace: true });
+  };
+  const row = (t: Task) => (
+    <Row
+      key={t.id}
+      task={t}
+      board={boardOf.get(t.column_id) as MyBoard}
+      showWhere={byDue}
+      onOpen={() => dialog.open(String(t.id))}
+      onMove={(column_id) => move.mutate({ id: t.id, column_id })}
+    />
+  );
+
+  let body: ReactNode;
+  if (byDue) {
+    body = BUCKETS.map((bucket) => {
+      const here = shown.filter((t) => bucketOf(t) === bucket);
+      return here.length ? (
+        <Group key={bucket} title={bucket}>
+          {here.map(row)}
+        </Group>
+      ) : null;
+    });
+  } else {
+    // Project › board, in the server's order (project name, board position).
+    const groups: { board: MyBoard; tasks: Task[] }[] = [];
+    for (const t of shown) {
+      const b = boardOf.get(t.column_id) as MyBoard;
+      let g = groups.find((x) => x.board === b);
+      if (!g) groups.push((g = { board: b, tasks: [] }));
+      g.tasks.push(t);
+    }
+    body = groups.map(({ board: b, tasks }) => (
+      <Group key={b.id} title={`${b.personal ? "Personal" : b.project_name} › ${b.name}`} color={b.project_color}>
+        {tasks.map(row)}
+      </Group>
+    ));
+  }
+
+  const label = attention ? ATTENTION.find(([kind]) => kind === attention)?.[1] : null;
+  return (
+    <BoardContext.Provider value={{ fields: [], tagColors: {}, projectSlug: "" }}>
+      <section aria-labelledby="home-tasks" className="flex min-w-0 flex-col rounded-card border border-line bg-surface">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 max-md:px-3">
+          <h2 id="home-tasks" className="mr-auto font-display text-lg font-bold">
+            My tasks
+            {data && <span className="ml-2 text-sm font-normal text-ink-soft tabular-nums">{shown.length}</span>}
+          </h2>
+          <div className="flex rounded-chip bg-surface-2 p-0.5" role="group" aria-label="Group by">
+            <button type="button" aria-pressed={!byDue} className={segment(!byDue)} onClick={() => setParam("group", "")}>
+              By project
+            </button>
+            <button type="button" aria-pressed={byDue} className={segment(byDue)} onClick={() => setParam("group", "due")}>
+              By due date
+            </button>
+          </div>
+          <select
+            aria-label="Show"
+            value={status}
+            onChange={(e) => setParam("status", e.target.value === "open" ? "" : e.target.value)}
+            className="h-7 cursor-pointer rounded-chip border border-line bg-surface px-2 text-xs text-ink"
+          >
+            <option value="open">Open tasks</option>
+            <option value="done">Done tasks</option>
+            <option value="all">All tasks</option>
+          </select>
+          <FilterBar compact filters={filters} onChange={setFilters} tags={tags} fields={[]} />
+        </header>
+        {label && (
+          <p className="flex items-center gap-2 border-b border-line bg-surface-2/50 px-4 py-1.5 text-xs text-ink-soft max-md:px-3">
+            Showing only: <span className="font-semibold text-ink">{label}</span>
+            <button type="button" className="ml-auto underline hover:text-ink" onClick={() => setParam("attention", "")}>
+              Show all
+            </button>
+          </p>
+        )}
+        <div className="flex flex-col px-2 pb-2 max-md:px-1">
+          {isLoading && <p className="px-2 py-6 text-sm text-ink-soft">Loading your tasks…</p>}
+          {error && <p className="px-2 py-3 text-prio-urgent">Couldn't load your tasks: {String(error)}</p>}
+          {move.error && <p className="px-2 py-3 text-prio-urgent">{move.error.message}</p>}
+          {data && shown.length === 0 && (
+            <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+              <Inbox size={22} className="text-ink-soft" aria-hidden />
+              <p className="font-medium">{data.tasks.length ? "No task matches." : "You're all caught up."}</p>
+              <p className="max-w-sm text-sm text-ink-soft">
+                {data.tasks.length
+                  ? "Change the filters, or pick another tile above."
+                  : "Tasks assigned to you, and the ones on your personal board, show up here."}
+              </p>
+            </div>
+          )}
+          {body}
+        </div>
+      </section>
+      {view && (
+        <TaskDialog
+          task={dialogTask}
+          view={view}
+          onClose={dialog.close}
+          onOpenTask={(other) => navigate(`/p/${view.project.slug}/b/${other.board_slug}?task=${other.id}`)}
+        />
+      )}
+    </BoardContext.Provider>
+  );
+}

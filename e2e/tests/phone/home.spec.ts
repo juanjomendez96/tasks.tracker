@@ -1,7 +1,8 @@
 import { type Page, expect, test } from "@playwright/test";
 import { type Seed, evidence, runAccount, seedProject } from "../../helpers";
 
-// TT-064: Home on a phone, one block under the other (TT-052).
+// TT-064, TT-065, TT-066: Home on a phone, one block under the other (TT-052), the strip scrolling
+// inside itself and never the page.
 
 let seed: Seed;
 
@@ -21,18 +22,30 @@ const box = async (page: Page, name: string) => {
   return b;
 };
 
-test("Home's blocks stack in one column on a phone", async ({ page }) => {
-  // TEST-TT-064-14 verifies REQ-TT-064-14.
+test("Home's blocks stack in one column on a phone, without scrolling sideways", async ({ page }) => {
+  // TEST-TT-064-14 verifies REQ-TT-064-14; TEST-TT-065-09 verifies REQ-TT-065-09; TEST-TT-066-04 verifies REQ-TT-066-04.
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Open \S+ Call the printer$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "My projects" }).getByRole("link", { name: new RegExp(seed.project.name) })).toBeVisible();
-  const todo = await box(page, "To do");
-  const projects = await box(page, "My projects");
-  const recent = await box(page, "Recent activity");
-  expect(projects.y).toBeGreaterThanOrEqual(todo.y + todo.height - 1);
-  expect(recent.y).toBeGreaterThanOrEqual(projects.y + projects.height - 1);
-  for (const b of [projects, recent]) expect(Math.abs(b.x - todo.x)).toBeLessThan(2);
+  const order = ["Needs attention", "My tasks", "My projects", "My numbers", "Ideas and Claude", "Recent activity"];
+  const boxes = [];
+  for (const name of order) boxes.push(await box(page, name));
+  for (let i = 1; i < boxes.length; i++) {
+    expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 1);
+    expect(Math.abs(boxes[i].x - boxes[1].x)).toBeLessThan(2);
+  }
   const width = page.viewportSize()!.width;
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  await evidence(page, "phone-home");
+  // The strip is wider than the screen and scrolls inside itself.
+  const strip = page.getByRole("region", { name: "Needs attention" }).getByRole("list");
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await strip.evaluate((el) => el.scrollBy({ left: 400 }));
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await strip.evaluate((el) => el.scrollTo({ left: 0 }));
+  // One Filters button opens the sheet.
+  await page.getByRole("region", { name: "My tasks" }).getByRole("button", { name: "Filters" }).click();
+  await expect(page.getByRole("dialog", { name: "Filters" }).getByLabel("Search tasks")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await evidence(page, "phone-home-redesign");
 });

@@ -428,11 +428,38 @@ export interface HomeChange {
 
 export type HighlightKind = "overdue" | "due_today" | "due_week" | "in_progress" | "blocked" | "blocking";
 
+/** TT-065: one of my tasks and its first done entry. */
+export interface HomeDone {
+  task: HomeTask;
+  at: string;
+}
+
+/** TT-065: my own numbers, never anyone else's; each count is its list's length. */
+export interface HomeNumbers {
+  period: number;
+  weeks: { week: string; tasks: HomeDone[] }[];
+  lead: { median_days: number | null; p85_days: number | null; tasks: HomeDone[] };
+  ideas: Idea[];
+}
+
+export interface HomeSession {
+  id: number;
+  title: string;
+  project_slug: string | null;
+  project_name: string | null;
+  git_branch: string | null;
+  agent_type: string | null;
+  started_at: string;
+  agents: HomeSession[];
+}
+
 export interface HomeData {
   highlights: Record<HighlightKind, HomeTask[]>;
   projects: HomeProject[];
   changes: HomeChange[];
   mentions: AppNotification[];
+  numbers: HomeNumbers;
+  ideas_and_claude: { ideas: Idea[]; open_ideas: number; sessions: HomeSession[] };
 }
 export type ApiToken = {
   id: number;

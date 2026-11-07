@@ -19,8 +19,8 @@ const AFFECTS: Record<string, string[]> = {
   member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "inventors", "my-work", "home", "mentionable", "notifications"],
   // My own events only (TT-059): the server sends them to nobody else.
   notification: ["notifications", "home"],
-  idea: ["ideas", "idea", "activity", "roadmap"],
-  session: ["sessions", "session", "task-sessions"],
+  idea: ["ideas", "idea", "activity", "roadmap", "home"],
+  session: ["sessions", "session", "task-sessions", "home"],
 };
 const EVENTS = [
   "task.created", "task.updated", "task.moved", "task.deleted",
