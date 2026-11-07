@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.39](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.38...v0.0.39) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- record and show who came up with an idea, its inventor (TT-047) ([`104cda9`](https://github.com/juanjomendez96/tasks.tracker/commit/104cda9892abd45bd4a4dacae83358fc0e949a82)) ([#40](https://github.com/juanjomendez96/tasks.tracker/pull/40)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.38](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.37...v0.0.38) - 2026-11-07
 
 1 commit: 1 fix.
