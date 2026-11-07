@@ -5,6 +5,7 @@ import re
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from app.auth import SESSION_COOKIE
 from app.main import app
 from app.models import PendingLogin, RecoveryCode, TotpCredential
 from app.services import auth, crypto
@@ -218,6 +219,40 @@ async def test_cookie_flags_follow_the_scheme(make_user, give_totp, frozen_clock
         assert "Secure" in cookie and "HttpOnly" in cookie
 
 
+async def test_each_stack_names_its_own_cookies(make_user, give_totp, frozen_clock):
+    """TEST-TT-048-01 verifies REQ-TT-048-01: cookies are per host, not per port, so the names
+    come from the secret key; another stack's (or the old shared) `tt_session` is ignored."""
+    from app import auth as web_auth
+    from app.config import settings
+
+    key = settings.tracker_secret_key
+    tag = web_auth.stack_tag(key)
+    assert re.fullmatch(r"[0-9a-f]{8}", tag)
+    assert web_auth.stack_tag(key) == tag
+    assert web_auth.stack_tag("b3RoZXItc3RhY2stb3RoZXIta2V5LTMyLWJ5dGVzISE=") != tag
+    assert key not in tag and tag not in key
+    assert web_auth.SESSION_COOKIE == f"tt_session_{tag}"
+    assert web_auth.PENDING_COOKIE == f"tt_pending_{tag}"
+
+    user = await make_user()
+    secret = await give_totp(user)
+    async with fresh() as c:
+        r = await password_step(c)
+        assert r.headers["set-cookie"].startswith(f"tt_pending_{tag}=")
+        done = await c.post("/api/auth/totp", json={"code": totp_code(secret, frozen_clock.value)})
+        cookie = next(h for h in done.headers.get_list("set-cookie") if h.startswith("tt_session"))
+        assert cookie.startswith(f"tt_session_{tag}=")
+        assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Path=/" in cookie
+        token = c.cookies[f"tt_session_{tag}"]
+        # Another stack on the same host signs in: its cookie sits next to ours, ours still works.
+        c.cookies.set("tt_session", "from-another-stack")
+        c.cookies.set("tt_session_0badc0de", "from-a-third-stack")
+        assert (await c.get("/api/auth/me")).status_code == 200
+    async with fresh() as c:  # the old shared name alone is no session here
+        c.cookies.set("tt_session", token)
+        assert (await c.get("/api/auth/me")).status_code == 401
+
+
 async def test_plain_http_sign_in_is_allowed_from_any_address(make_user):
     """TEST-TT-007-54 verifies REQ-TT-007-54: no refusal for plain HTTP; cookie not Secure."""
     await make_user()
@@ -236,10 +271,10 @@ async def test_sign_out_clears_the_cookie_and_ends_the_session(make_user, give_t
         await password_step(c)
         done = await c.post("/api/auth/totp", json={"code": totp_code(secret, frozen_clock.value)})
         csrf = done.json()["csrf_token"]
-        old = c.cookies["tt_session"]
+        old = c.cookies[SESSION_COOKIE]
         out = await c.post("/api/auth/sign-out", headers={"X-CSRF-Token": csrf})
         assert out.status_code == 204
-        c.cookies.set("tt_session", old)
+        c.cookies.set(SESSION_COOKIE, old)
         assert (await c.get("/api/auth/me")).status_code == 401
 
 

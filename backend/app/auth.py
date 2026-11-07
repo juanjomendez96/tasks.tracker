@@ -1,15 +1,32 @@
 """Who is calling: a cookie session (the browser) or a personal token (Claude and scripts)."""
 
+import hashlib
+import hmac
+
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db import get_session
 from app.services import auth as auth_svc
 from app.services import tokens as tokens_svc
 from app.services.principal import Principal
 
-SESSION_COOKIE = "tt_session"
-PENDING_COOKIE = "tt_pending"
+
+def stack_tag(secret_key: str) -> str:
+    """8 hex characters that tell this stack's cookies apart (TT-048).
+
+    Browsers keep cookies per host, never per port: every stack on localhost would otherwise share
+    one `tt_session`, and signing in to one would end the session of all the others. Each stack has
+    its own generated key; an HMAC over a fixed label, cut to 32 bits, gives nothing of it away.
+    """
+    return hmac.new(secret_key.encode(), b"tasks-tracker-cookie-name", hashlib.sha256).hexdigest()[
+        :8
+    ]
+
+
+SESSION_COOKIE = f"tt_session_{stack_tag(settings.tracker_secret_key)}"
+PENDING_COOKIE = f"tt_pending_{stack_tag(settings.tracker_secret_key)}"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # An admin-set password must be changed before anything else is allowed.
 ALLOWED_WHEN_PASSWORD_MUST_CHANGE = {"/api/auth/password", "/api/auth/sign-out", "/api/auth/me"}
