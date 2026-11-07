@@ -8,7 +8,7 @@ maintainer's behalf, delegation, 2026-11-07)._
 | 1 | e2e for the board, My work and roadmap task dialogs, Back, Close and a missing task (seen failing), then `useDialogParam` and the three pages | REQ-TT-057-01, 06, 07 | TEST-TT-057-01, 06, 07 | done |
 | 2 | e2e for ideas (dialog, project picker, hidden idea) and Users (seen failing), then the pages | REQ-TT-057-02, 03, 06 | TEST-TT-057-02, 03, 06 | done |
 | 3 | e2e for the canvas and the analytics drill-down (seen failing), then `canvas/position.ts`, `note`, `thread`, `drill` | REQ-TT-057-04, 05 | TEST-TT-057-04, 05 | done |
-| 4 | Docs (CLAUDE.md "view state lives in the URL"), verification, matrix | all | — | open |
+| 4 | Docs (CLAUDE.md "view state lives in the URL"), verification, matrix | all | — | done |
 
 ## Test plan
 | Test | Where | Verifies |
