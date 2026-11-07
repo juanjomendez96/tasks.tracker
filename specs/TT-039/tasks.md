@@ -10,7 +10,7 @@ _Ordered; one red-green-refactor cycle each. Status: G3 approved by the main ses
 | 4 | unittest reading `playwright.config.ts`: no `workers: 1`, `E2E_WORKERS`, default 4, `fullyParallel: false`; seen failing. Then the config and `createPerson` names; run the suite in parallel three times green, fix shared state; measure `make e2e` | REQ-TT-039-03 | TEST-TT-039-03 | done |
 | 4b | Found by the parallel runs (scope D7-D9): unittest for an account per worker and the `alone` project; seen failing. Then `runFiles`, setup and teardown per worker, the `alone` project and tags, the four test fixes | REQ-TT-039-03 | TEST-TT-039-03 | done |
 | 5 | unittest: CLAUDE.md and README name `E2E_WORKERS` and `PYTEST_ADDOPTS`; seen failing. Then the docs | REQ-TT-039-05 | TEST-TT-039-05 | done |
-| 6 | `make check`, verification.md, trace check | all | all | todo |
+| 6 | `make check`, verification.md, trace check | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
