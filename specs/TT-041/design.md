@@ -2,7 +2,7 @@
 
 _Status: G3 approved by the main session on the maintainer's behalf on 2026-11-07, with ADR-0012._
 
-## Data (migration 0017, no backfill)
+## Data (migration 0018, no backfill)
 - `tasks.assignee_id` integer, nullable, FK `users.id` (no `ON DELETE`: users are never deleted), indexed.
   `Task.assignee_user` is a joined, view-only relationship; `Task.assignee` (property) is the username.
 - `projects.personal_owner_id` integer, nullable, FK `users.id`, **unique** (one personal project per person).

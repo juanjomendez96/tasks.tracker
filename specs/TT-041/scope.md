@@ -32,7 +32,7 @@ Decisions taken inside the scope by the building agent (no one could be asked; r
 | D14 | My work `due` parameter | `overdue`, `week` (today to 7 days ahead), `later`, `none`; the server's day (UTC). |
 
 ## In scope
-- `tasks.assignee_id`, `projects.personal_owner_id` (migration 0017, nullable, no backfill).
+- `tasks.assignee_id`, `projects.personal_owner_id` (migration 0018, nullable, no backfill).
 - Assignee rule, history, `assignee_access`, candidates endpoint, REST and MCP arguments, `search_tasks` filter.
 - The personal project: lazy creation, the permission exception in `permissions.py`, everything it switches off.
 - My work: `GET /api/me/tasks`, `GET /api/me/personal`, MCP `list_my_tasks`, the `/me` page.
@@ -53,7 +53,7 @@ client-side).
 | Backend API (`permissions.py`, `projects.py`, `tasks.py`, `my_work.py`, `memberships.py`, `reports.py`, `people.py`, `links.py`) | A | Personal-project access rule; assignee; My work. |
 | MCP server | A | `assignee` arguments, `list_my_tasks`, `project: "personal"`. |
 | Frontend (`features/me`, `features/board`, `Sidebar.tsx`, `lib/filters.ts`, `lib/sse.ts`) | A | My work page, picker, badge, filter, sidebar entries. |
-| Database | A | Migration 0017 (two nullable columns, no backfill). |
+| Database | A | Migration 0018 (two nullable columns, no backfill). |
 
 ## Regulatory impact screen
 | Question | Answer | Notes |

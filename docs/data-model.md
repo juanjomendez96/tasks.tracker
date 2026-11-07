@@ -37,7 +37,7 @@ Analytics adds no entity. It reads `activity_log`, `tasks`, `columns`, `boards`,
 Done flags and WIP limits are read as they are now, and a move into a deleted column never counts as done
 (see [architecture.md](architecture.md#analytics)).
 
-Migration `0017` (TT-041) adds `tasks.assignee_id` (indexed) and `projects.personal_owner_id` (unique),
+Migration `0018` (TT-041) adds `tasks.assignee_id` (indexed) and `projects.personal_owner_id` (unique),
 both nullable foreign keys to `users`, with no backfill.
 
 The roadmap adds one table, `milestones`, and two columns on `tasks`. It reads `boards`, `columns`, `tasks`,

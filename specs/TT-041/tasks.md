@@ -5,7 +5,7 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-041): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Migration 0017 and models (`assignee_id`, `personal_owner_id`); backend tests for the personal project and its access rule per role and channel (REST, MCP, SSE, search, analytics, export, reports, members, access); then `permissions.py`, `projects.ensure_personal`, the switched-off paths, `reports._owner_may_run`, `people` 404 | REQ-TT-041-08..11 | TEST-TT-041-08..11 | done |
+| 1 | Migration 0018 (0017 before the rebase onto TT-040) and models (`assignee_id`, `personal_owner_id`); backend tests for the personal project and its access rule per role and channel (REST, MCP, SSE, search, analytics, export, reports, members, access); then `permissions.py`, `projects.ensure_personal`, the switched-off paths, `reports._owner_may_run`, `people` 404 | REQ-TT-041-08..11 | TEST-TT-041-08..11 | done |
 | 2 | Backend tests for the assignee (rule, history, access flag, candidates, MCP, search); then `tasks.py`, `links.annotate`, `boards.assignees`, MCP arguments | REQ-TT-041-01..05 | TEST-TT-041-01..05 | done |
 | 3 | Backend tests for My work (REST and MCP); then `services/my_work.py`, `app/api/me.py`, `list_my_tasks`; MCP coverage map | REQ-TT-041-12, -13 | TEST-TT-041-12, -13 | done |
 | 4 | Playwright: assignee picker, card badge, `assignee=me` filter with reload and saved view (evidence `assignee-picker`); then types, filters, FilterBar, TaskCard, TaskDialog | REQ-TT-041-06, -07 | TEST-TT-041-06, -07 | done |
