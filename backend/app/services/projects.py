@@ -21,6 +21,9 @@ DEFAULT_COLUMNS = [
 STEP = 1024.0
 # `personal` as a project reference is always the caller's own personal project (TT-041, D9).
 PERSONAL = "personal"
+# Held until commit while a project is created, so two creations at once never derive the same key
+# (TT-039). Any constant works; this one spells "proj".
+CREATE_LOCK = 0x70726F6A
 
 
 def slugify(value: str) -> str:
@@ -145,6 +148,11 @@ async def ensure_personal(db: AsyncSession, principal: Principal) -> Project:
     project = await db.scalar(mine)
     if project is not None:
         return project
+    # Like _build: no other project is made until this one commits, so keys never clash (TT-039).
+    await db.execute(select(func.pg_advisory_xact_lock(CREATE_LOCK)))
+    project = await db.scalar(mine)
+    if project is not None:  # made meanwhile by another request of the same person
+        return project
     base = f"{PERSONAL}-{slugify(principal.username)}"
     slugs = set((await db.scalars(select(Project.slug).where(Project.slug.like(f"{base}%")))).all())
     slug, n = base, 2
@@ -193,6 +201,7 @@ async def access_list(db: AsyncSession, principal: Principal) -> list[schemas.Pr
 
 
 async def _build(db: AsyncSession, data: schemas.ProjectCreate) -> Project:
+    await db.execute(select(func.pg_advisory_xact_lock(CREATE_LOCK)))
     slug = data.slug or slugify(data.name)
     if slug == PERSONAL:
         raise Invalid("the address 'personal' is reserved for each person's own personal project")

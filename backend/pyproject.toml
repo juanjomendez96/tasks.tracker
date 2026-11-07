@@ -21,6 +21,7 @@ dependencies = [
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-xdist>=3.6",  # TT-039: parallel workers, one database each
     "httpx>=0.28",
     "ruff>=0.8",
 ]
@@ -30,6 +31,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
+# Parallel by default, at most 4 workers (TT-039). Serial: PYTEST_ADDOPTS="-n 0" make test.
+addopts = "-n auto --maxprocesses=4"
 
 [tool.ruff]
 line-length = 100

@@ -156,7 +156,7 @@ test("clicking a bar lists the tasks of that week", async ({ page }) => {
   await expect(list.getByRole("listitem")).toHaveCount(3);
 });
 
-test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", async ({ page }) => {
+test("the tiles come up within a second on 1,000 tasks and 10,000 activity rows", { tag: "@alone" }, async ({ page }) => {
   // TEST-TT-009-16 verifies REQ-TT-009-16 in the browser; TEST-TT-017-14, TEST-TT-018-11 and
   // TEST-TT-024-10 extend it to the Dates, Flow and People tabs; TEST-TT-020-07 to 10 boards and the
   // board table.

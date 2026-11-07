@@ -86,6 +86,9 @@ test("the column options save colour, WIP limit and done one field at a time", a
   expect(todo.color).not.toBeNull();
   expect(todo.is_done).toBe(true);
 
+  // Clear it once the board shows the saved limit: the dialog compares with the board's copy, which
+  // can lag behind the API on a busy machine (TT-039: files run in parallel).
+  await expect(page.locator('section[aria-label="Todo"]')).toContainText("(limit 3)");
   await dialog.getByLabel("WIP limit").fill("");
   await dialog.getByLabel("WIP limit").blur();
   await expect.poll(async () => (await columnsOf()).find((c) => c.name === "Todo")!.wip_limit).toBeNull();

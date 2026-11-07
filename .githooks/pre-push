@@ -1,3 +1,7 @@
 #!/bin/sh
 # The checks and the browser tests before every push (TT-035): see scripts/pre_push.py.
-exec python3 "$(git rev-parse --show-toplevel)/scripts/pre_push.py" "$@"
+# A checkout without that script (the pr-evidence worktree `make evidence` pushes from) has nothing
+# to check (TT-043).
+script="$(git rev-parse --show-toplevel)/scripts/pre_push.py"
+[ -f "$script" ] || exit 0
+exec python3 "$script" "$@"

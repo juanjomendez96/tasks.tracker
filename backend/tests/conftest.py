@@ -1,9 +1,30 @@
 import os
+import re
+
+
+def worker_database(worker: str | None) -> str:
+    """The test database of a pytest-xdist worker (`gw0` -> `tracker_test_gw0`), so parallel
+    workers never empty each other's tables (TT-039). Without xdist: `tracker_test`."""
+    if not worker:
+        return "tracker_test"
+    if not re.fullmatch(r"gw\d+", worker):
+        raise ValueError(f"unexpected xdist worker id {worker!r}")
+    return f"tracker_test_{worker}"
+
+
+def database_urls(env, worker: str | None) -> tuple[str, str]:
+    """(the URL the run started with, this process's test database URL). The xdist controller
+    imports this module first and rewrites DATABASE_URL; its workers inherit that, so the original
+    is kept in TRACKER_TEST_ADMIN_URL and used to create the worker databases (TT-039)."""
+    default = "postgresql+asyncpg://tracker:tracker@db:5432/tracker"
+    admin = env.get("TRACKER_TEST_ADMIN_URL") or env.get("DATABASE_URL", default)
+    return admin, admin.rsplit("/", 1)[0] + f"/{worker_database(worker)}"
+
 
 # Must happen before any `app` import: point the app at a dedicated test database.
-_base = os.environ.get("DATABASE_URL", "postgresql+asyncpg://tracker:tracker@db:5432/tracker")
-TEST_DB = "tracker_test"
-os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
+TEST_DB = worker_database(os.environ.get("PYTEST_XDIST_WORKER"))
+_base, os.environ["DATABASE_URL"] = database_urls(os.environ, os.environ.get("PYTEST_XDIST_WORKER"))
+os.environ["TRACKER_TEST_ADMIN_URL"] = _base
 os.environ["TRACKER_SECRET_KEY"] = "dGVzdC1zZWNyZXQta2V5LXRlc3Qtc2VjcmV0LWtleSE="  # 32 bytes
 os.environ["TRACKER_ADMIN_USERNAME"] = ""
 os.environ["TRACKER_ADMIN_PASSWORD"] = ""

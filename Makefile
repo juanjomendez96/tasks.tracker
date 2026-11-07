@@ -49,8 +49,9 @@ admin-qr:
 migrate:
 	docker compose exec api alembic upgrade head
 
+# Backend tests on up to 4 workers, one database each (TT-039). PYTEST_ADDOPTS="-n 0" runs them serially.
 test:
-	docker compose exec api pytest
+	docker compose exec -e PYTEST_ADDOPTS api pytest
 
 fmt:
 	docker compose exec api ruff format app tests
@@ -100,6 +101,7 @@ e2e:
 e2e-changed:
 	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test --only-changed=origin/main
 
-# Runs the tests, then attaches their screenshots to the current branch's pull request.
-evidence: e2e
+# Attaches the screenshots taken since HEAD was committed (the pre-push hook has just run the suite) to
+# the current branch's pull request, without rerunning e2e (TT-043). `make e2e evidence` runs both.
+evidence:
 	python3 scripts/publish_evidence.py

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { type APIRequestContext, type Page, expect, request } from "@playwright/test";
-import { AUTH_DIR } from "./auth";
+import { runFiles } from "./auth";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
@@ -13,9 +13,9 @@ export async function evidence(page: Page, name: string) {
   await page.screenshot({ path: path.join(EVIDENCE_DIR, `${name}.png`) });
 }
 
-/** This run's account (made by global-setup) and its personal API token. */
+/** This worker's run account (made by global-setup) and its personal API token. */
 export function runAccount(): { username: string; id: number; token: string } {
-  return JSON.parse(readFileSync(path.join(AUTH_DIR, "run.json"), "utf8"));
+  return JSON.parse(readFileSync(runFiles().run, "utf8"));
 }
 
 /** An API context that acts as this run's account with its personal token: the way Claude does. */
@@ -24,7 +24,7 @@ export async function apiContext(): Promise<APIRequestContext> {
 }
 
 /** An API context signed in with a saved browser session (cookie plus the CSRF header). */
-export async function sessionApi(state = path.join(AUTH_DIR, "admin.json")): Promise<APIRequestContext> {
+export async function sessionApi(state = runFiles().state): Promise<APIRequestContext> {
   const probe = await request.newContext({ baseURL: BASE, storageState: state });
   const csrf = ((await (await probe.get("/api/auth/me")).json()) as { csrf_token: string }).csrf_token;
   await probe.dispose();
@@ -44,7 +44,8 @@ export type Seed = {
 /** A throwaway project with one board, so tests never touch (or depend on) real data. */
 export async function seedProject(label: string): Promise<Seed> {
   const api = await apiContext();
-  const name = `E2E ${label} ${Date.now().toString(36)}`;
+  // Random, not time-based alone: two workers can seed the same label at once (TT-039).
+  const name = `E2E ${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const created = await api.post("/api/projects", { data: { name, color: "#4f7cff", first_admin_username: runAccount().username } });
   expect(created.ok()).toBeTruthy();
   const project = await created.json();

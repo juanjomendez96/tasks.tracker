@@ -6,6 +6,15 @@ import { msToNextStep, totpCode } from "./totp";
 export const BASE = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 export const AUTH_DIR = path.resolve(import.meta.dirname, ".auth");
 
+/**
+ * Each parallel worker acts as its own run account (TT-039): its projects, live events and Claude
+ * sessions stay out of the other workers' pages. Playwright sets TEST_PARALLEL_INDEX in each worker.
+ */
+export const runFiles = (slot: number | string = process.env.TEST_PARALLEL_INDEX ?? 0) => ({
+  state: path.join(AUTH_DIR, `admin-${slot}.json`),
+  run: path.join(AUTH_DIR, `run-${slot}.json`),
+});
+
 type Account = { username: string; password: string; totpSecret: string };
 
 /** The bootstrap admin: from E2E_ADMIN_* (CI), or from the TRACKER_ADMIN_* lines of ../.env. */
@@ -58,14 +67,13 @@ export type Person = {
   storageState: string;
 };
 
-let counter = 0;
-
 /**
  * A new, fully set up account made through the real endpoints: the admin creates it with a
  * temporary password, then the person enrols an authenticator and chooses their own password.
  */
 export async function createPerson(admin: APIRequestContext, role: "user" | "auditor" | "admin" = "user"): Promise<Person> {
-  const username = `e2e.${role}.${Date.now().toString(36)}${counter++}`;
+  // Random, not time-based: spec files run on several workers at once (TT-039).
+  const username = `e2e.${role}.${Math.random().toString(36).slice(2, 10)}`;
   const temporary = `temp-${Math.random().toString(36).slice(2)}-passphrase`;
   const made = await admin.post("/api/users", { data: { username, password: temporary, app_role: role } });
   expect(made.ok(), await made.text()).toBeTruthy();
