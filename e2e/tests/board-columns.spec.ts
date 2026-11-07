@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, type Route, expect, test } from "@playwright/test";
 import { createPerson, retire } from "../auth";
 import { type Seed, evidence, seedProject, sessionApi } from "../helpers";
 
@@ -92,6 +92,37 @@ test("the column options save colour, WIP limit and done one field at a time", a
   await dialog.getByLabel("WIP limit").fill("");
   await dialog.getByLabel("WIP limit").blur();
   await expect.poll(async () => (await columnsOf()).find((c) => c.name === "Todo")!.wip_limit).toBeNull();
+});
+
+test("clearing the WIP limit right after setting it is saved, before the board refetches", async ({ page }) => {
+  // TEST-TT-044-01 verifies REQ-TT-044-01.
+  await board(page);
+  const dialog = await options(page, "Todo");
+  // From here on the board's refetches are held, as on a busy machine: the dialog's copy stays stale.
+  const held: Route[] = [];
+  let holding = true;
+  await page.route(new RegExp(`/api/projects/[^/]+/boards/${seed.boardSlug}$`), (route) =>
+    holding && route.request().method() === "GET" ? held.push(route) : route.continue(),
+  );
+  const patches = patchesOf(page);
+  const wip = dialog.getByLabel("WIP limit");
+
+  await wip.fill("3");
+  await wip.blur();
+  await expect.poll(async () => (await columnsOf()).find((c) => c.name === "Todo")!.wip_limit).toBe(3);
+  await wip.fill("");
+  await wip.blur();
+  await expect.poll(() => patches.map((p) => JSON.parse(p))).toEqual([{ wip_limit: 3 }, { wip_limit: null }]);
+  await expect.poll(async () => (await columnsOf()).find((c) => c.name === "Todo")!.wip_limit).toBeNull();
+  await wip.focus();
+  await wip.blur(); // unchanged: nothing more is sent
+
+  holding = false;
+  expect(held.length).toBeGreaterThan(0); // the board did try to refetch meanwhile
+  for (const route of held) await route.continue();
+  await expect(page.locator('section[aria-label="Todo"]')).not.toContainText("(limit");
+  expect(patches).toHaveLength(2);
+  await evidence(page, "column-wip-cleared");
 });
 
 test("move left and right swap a column with its neighbour", async ({ page }) => {

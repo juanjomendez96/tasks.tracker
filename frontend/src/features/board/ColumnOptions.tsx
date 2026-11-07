@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -28,7 +28,13 @@ export function ColumnOptions({
   onClose: () => void;
 }) {
   const [wip, setWip] = useState(column.wip_limit?.toString() ?? "");
-  useEffect(() => setWip(column.wip_limit?.toString() ?? ""), [column.wip_limit]);
+  // The last limit saved from here or shown by the board: the board's copy lags behind a save until it
+  // refetches, so comparing with it would drop a change made meanwhile (TT-044).
+  const saved = useRef(column.wip_limit);
+  useEffect(() => {
+    saved.current = column.wip_limit;
+    setWip(column.wip_limit?.toString() ?? "");
+  }, [column.wip_limit]);
   const [done, setDone] = useState(column.is_done); // shown at once, then follows the server
   useEffect(() => setDone(column.is_done), [column.is_done]);
   const update = useInvalidating(
@@ -50,8 +56,10 @@ export function ColumnOptions({
   };
   const saveWip = () => {
     const next = wip.trim() === "" ? null : Number(wip);
-    if (next !== null && (!Number.isInteger(next) || next < 1)) return setWip(column.wip_limit?.toString() ?? "");
-    if (next !== column.wip_limit) update.mutate({ wip_limit: next });
+    if (next !== null && (!Number.isInteger(next) || next < 1)) return setWip(saved.current?.toString() ?? "");
+    if (next === saved.current) return;
+    saved.current = next;
+    update.mutate({ wip_limit: next }, { onError: () => (saved.current = column.wip_limit) });
   };
   const error = update.error ?? reorder.error;
 
