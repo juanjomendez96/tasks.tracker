@@ -229,6 +229,9 @@ export interface Idea {
   status: IdeaStatus;
   created_at: string;
   task_count: number;
+  inventor_id: number | null; // TT-047
+  inventor: string | null; // the inventor's username
+  inventor_access: boolean; // false once the inventor can no longer see the project
 }
 
 export interface IdeaTaskRef {

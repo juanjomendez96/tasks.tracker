@@ -329,8 +329,11 @@ export const api = {
   idea: (id: number) => request<IdeaDetail>(`/ideas/${id}`),
   createIdea: (data: Partial<Idea> & { project_id: number; title: string }) =>
     request<Idea>("/ideas", send("POST", data)),
-  updateIdea: (id: number, data: Partial<Omit<Idea, "id" | "project_id" | "created_at" | "task_count">>) =>
-    request<Idea>(`/ideas/${id}`, send("PATCH", data)),
+  updateIdea: (
+    id: number,
+    data: Partial<Omit<Idea, "id" | "project_id" | "created_at" | "task_count" | "inventor" | "inventor_access">>,
+  ) => request<Idea>(`/ideas/${id}`, send("PATCH", data)),
+  ideaInventors: (id: number) => request<Candidate[]>(`/ideas/${id}/inventors`),
   deleteIdea: (id: number) => request<void>(`/ideas/${id}`, send("DELETE")),
   promoteIdea: (id: number, data: { board_id?: number; column_id?: number; titles?: string[] }) =>
     request<Task[]>(`/ideas/${id}/promote`, send("POST", data)),

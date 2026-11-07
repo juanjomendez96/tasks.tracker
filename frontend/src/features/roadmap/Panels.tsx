@@ -54,7 +54,7 @@ export function Panels({
 }) {
   const [promoting, setPromoting] = useState<Idea | null>(null);
   const make = (idea: RoadmapIdea) =>
-    setPromoting({ ...idea, body: "", problem: "", outcome: "", links: [], created_at: "", task_count: 0 });
+    setPromoting({ ...idea, body: "", problem: "", outcome: "", links: [], created_at: "", task_count: 0, inventor_id: null, inventor: null, inventor_access: true });
   return (
     <div className="flex min-h-0 flex-col gap-3 lg:max-h-[min(68vh,60rem)]">
       <Panel title="Unscheduled" hint="Open tasks without a due date. Drag one onto the timeline to set it." count={roadmap.unscheduled.length}>

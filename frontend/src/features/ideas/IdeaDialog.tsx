@@ -1,4 +1,4 @@
-import { Archive, ArrowUpRight, FileText, Lightbulb, Link2, ListChecks, RotateCcw, Target, Trash2, X } from "lucide-react";
+import { Archive, ArrowUpRight, FileText, Lightbulb, Link2, ListChecks, RotateCcw, Target, Trash2, User, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { sentenceCase } from "@/lib/links";
-import { useIdea, useInvalidating } from "@/lib/queries";
+import { useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
 import type { Idea, IdeaStatus, Project } from "@/lib/types";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "../board/Inline";
 import { SideSection, TaskBar, TaskColumns } from "../board/TaskLayout";
@@ -40,6 +40,39 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const score = (value: number | null) => (value === null ? "Not set" : `${value} of 5`);
+
+/**
+ * Who came up with the idea (TT-047): any member of its project, or nobody. An inventor who has
+ * since lost access stays, marked "no access".
+ */
+function InventorPicker({ idea, onChange }: { idea: Idea; onChange: (inventorId: number | null) => void }) {
+  const { data: candidates = [] } = useIdeaInventors(idea.id);
+  const options = [
+    { value: "", label: "No inventor" },
+    ...candidates.map((c) => ({ value: String(c.id), label: c.username })),
+  ];
+  if (idea.inventor_id !== null && !candidates.some((c) => c.id === idea.inventor_id))
+    options.push({ value: String(idea.inventor_id), label: `${idea.inventor} (no access)` });
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <PickBadge
+        label="Inventor"
+        value={String(idea.inventor_id ?? "")}
+        options={options}
+        onChange={(v) => onChange(v ? Number(v) : null)}
+        color={idea.inventor ? "var(--accent)" : "var(--ink-soft)"}
+        icon={<User size={12} />}
+      >
+        {idea.inventor ?? "No inventor"}
+      </PickBadge>
+      {idea.inventor && !idea.inventor_access && (
+        <Badge tone="danger" title="This person can no longer see the project">
+          no access
+        </Badge>
+      )}
+    </span>
+  );
+}
 
 function IdeaDetails({
   idea: initial,
@@ -138,6 +171,9 @@ function IdeaDetails({
             >
               {sentenceCase(idea.status)}
             </PickBadge>
+          </Fact>
+          <Fact label="Inventor">
+            <InventorPicker idea={idea} onChange={(inventor_id) => patch.mutate({ inventor_id })} />
           </Fact>
           <Fact label="Impact">
             <PickBadge
