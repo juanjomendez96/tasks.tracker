@@ -279,7 +279,7 @@ also as `tt-1` or `tt001`.
 
 ### Search and jump (⌘K)
 
-Press ⌘K (Ctrl+K), or click **Jump to…** in the sidebar, and type. The palette finds, as you type:
+Press ⌘K (Ctrl+K), or click **Jump to…** in the sidebar (on a phone, in the top bar), and type. The palette finds, as you type:
 
 - **Tasks** by key (`TT-31`, `tt-031`, `tt031`, or just `31` inside a project), by title, and by words
   in their description or output. The last word may be the start of a word ("webho" finds "webhooks").
@@ -502,7 +502,8 @@ or a task), manage groups, and read and add note comments (see [docs/mcp-tools.m
 
 ### Customisation
 
-Click your name at the bottom of the sidebar to open your account menu. It is grouped:
+Click your name at the bottom of the sidebar (on a phone, your initials in the top bar) to open your
+account menu. It is grouped:
 
 - **Account:** **Password and sign-in** (password, authenticator, personal tokens).
 - **Administration**, only for the roles that have it: **Users** (application admins) and **Security
@@ -520,14 +521,21 @@ browsers share cookies between all the ports of one host, so with one shared nam
 second stack on `localhost` (another worktree, the production build of another checkout) used to sign
 you out of the first.
 
+A sign-in lasts 12 hours. Five minutes before it ends, a notice at the bottom of the page says when, so
+you can save your work. When a session has ended (expired, or signed out elsewhere), the app goes
+straight to the sign-in page and says "Your session ended. Sign in again."
+
 The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
 that choice. While collapsed, resting the pointer on the rail opens it over the page until the pointer
-leaves; that does not change the remembered choice. On a phone it starts collapsed, opens over the page
-and closes again after you pick a page.
+leaves; that does not change the remembered choice.
 
 ### On a phone
 
 Below 768px wide the app has a phone layout; a desktop looks as before.
+
+- **Navigation**: a slim bar at the top instead of the sidebar, so pages use the whole width. The menu
+  button opens the sidebar over the page (it closes again after you pick a page or tap outside it), then
+  **Jump to…** and the button with your initials for the account menu.
 
 - **Board**: one column at a time. Swipe sideways or tap a column in the row above the lanes (it shows
   each column's number of tasks). A swipe never moves a card: to drag one, hold it for a moment first.
