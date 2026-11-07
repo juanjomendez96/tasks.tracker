@@ -5,9 +5,9 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-053): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | e2e: an ended session goes to sign-in at once with the notice (seen failing: retries, no notice); then `retry`, `sessionEnded`, notice | REQ-TT-053-01, 02 | TEST-TT-053-01, 02 | todo |
-| 2 | Backend test for `session_expires_at` (seen failing), then the field; e2e for the warning (seen failing), then `SessionWarning` | REQ-TT-053-03 | TEST-TT-053-03, 04 | todo |
-| 3 | Docs (CLAUDE.md), verification, matrix | all | — | todo |
+| 1 | e2e: an ended session goes to sign-in at once with the notice (seen failing: retries, no notice); then `retry`, `sessionEnded`, notice | REQ-TT-053-01, 02 | TEST-TT-053-01, 02 | done |
+| 2 | Backend test for `session_expires_at` (seen failing), then the field; e2e for the warning (seen failing), then `SessionWarning` | REQ-TT-053-03 | TEST-TT-053-03, 04 | done |
+| 3 | Docs (CLAUDE.md), verification, matrix | all | — | done |
 
 ## Test plan
 | Test | Where | Verifies |

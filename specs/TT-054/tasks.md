@@ -5,8 +5,8 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-054): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Phone nav test and desktop guard (seen failing: rail, no top bar); then the top bar, phone drawer, `UserMenu` placement, frame | REQ-TT-054-01, 02, 03 | TEST-TT-054-01, 02, 03 | todo |
-| 2 | Docs (CLAUDE.md, README), verification, matrix | all | — | todo |
+| 1 | Phone nav test and desktop guard (seen failing: rail, no top bar); then the top bar, phone drawer, `UserMenu` placement, frame | REQ-TT-054-01, 02, 03 | TEST-TT-054-01, 02, 03 | done |
+| 2 | Docs (CLAUDE.md, README), verification, matrix | all | — | done |
 
 ## Test plan
 | Test | Where | Verifies |
