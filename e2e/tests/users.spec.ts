@@ -78,7 +78,7 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
   await expect(them).toHaveURL(/\/$|\/p\//);
   await expect(them.getByRole("heading", { name: "Users" })).toHaveCount(0);
   await them.goto("/settings/security");
-  await expect(them.getByRole("heading", { name: "Security" })).toBeVisible();
+  await expect(them.getByRole("heading", { name: "Password and sign-in" })).toBeVisible();
   await evidence(them, "security-settings");
   await context.close();
 

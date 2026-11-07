@@ -90,7 +90,7 @@ HTTPS, and this repository has no TLS setup.
 
 Claude Code signs in with a personal API token, not with a password. Create one once:
 
-1. Sign in, open **Security** from the menu on your name (`/settings/security`) and create a token under **Personal API tokens**.
+1. Sign in, open **Password and sign-in** from the menu on your name (`/settings/security`) and create a token under **Personal API tokens**.
    The token is shown once. Copy it.
 2. In the shell that starts Claude Code (for example in your shell profile), export it:
 
@@ -502,11 +502,23 @@ or a task), manage groups, and read and add note comments (see [docs/mcp-tools.m
 
 ### Customisation
 
-Click your name at the bottom of the sidebar to open your account menu. Pick a theme there (**Soft
-studio**, **Night shift**, **Drafting table**, **High contrast**, **Warm**, **Forest**, **Ocean** or
-**Mono**) and a mode: **Light**, **Dark** or **System**, which follows your computer's setting and is the
-default. The choice is saved on your account, so it follows you to every browser. The same menu holds
-**Security** (password, authenticator, tokens) and **Sign out**.
+Click your name at the bottom of the sidebar to open your account menu. It is grouped:
+
+- **Account:** **Password and sign-in** (password, authenticator, personal tokens).
+- **Administration**, only for the roles that have it: **Users** (application admins) and **Security
+  events** (application admins and auditors). They are not in the sidebar.
+- **Appearance:** **Theme: <name>** opens the themes (**Soft studio**, **Night shift**, **Drafting
+  table**, **High contrast**, **Warm**, **Forest**, **Ocean** or **Mono**), and the mode sits below it:
+  **Light**, **Dark** or **System**, which follows your computer's setting and is the default. The choice
+  is saved on your account, so it follows you to every browser.
+- **Sign out**, last.
+
+When one of those pages is open, the menu marks it and the button on your name shows its name.
+
+Each stack keeps its own sign-in cookie (`tt_session_<tag>`, the tag derived from `TRACKER_SECRET_KEY`):
+browsers share cookies between all the ports of one host, so with one shared name, signing in to a
+second stack on `localhost` (another worktree, the production build of another checkout) used to sign
+you out of the first.
 
 The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
 that choice. While collapsed, resting the pointer on the rail opens it over the page until the pointer

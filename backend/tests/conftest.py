@@ -38,6 +38,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.auth import SESSION_COOKIE
 from app.db import Base, SessionLocal, engine
 from app.main import app
 from app.services import clock, passwords, users
@@ -101,7 +102,7 @@ async def client():
     c = Client(
         transport=ASGITransport(app=app),
         base_url="http://test",
-        cookies={"tt_session": new.token},
+        cookies={SESSION_COOKIE: new.token},
         headers={"X-CSRF-Token": new.csrf_token},
     )
     c.username, c.user = admin.username, admin
@@ -188,7 +189,7 @@ async def as_user(db):
         c = AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
-            cookies={"tt_session": new.token},
+            cookies={SESSION_COOKIE: new.token},
             headers={"X-CSRF-Token": new.csrf_token},
         )
         clients.append(c)

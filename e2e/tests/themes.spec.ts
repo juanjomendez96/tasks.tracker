@@ -50,11 +50,17 @@ async function open(browser: Browser, init?: { preset: string; mode: string }) {
 
 const board = (page: Page) => page.goto(`/p/${seed.project.slug}/b/${seed.boardSlug}`);
 const trigger = (page: Page) => page.getByRole("button", { name: `Account and theme: ${person.username}` });
-const menu = (page: Page) => page.getByRole("menu");
+const menu = (page: Page) => page.getByRole("menu").first(); // the account menu, not the theme submenu
 const html = (page: Page) => page.locator("html");
 const saved = async () => (await (await person.api.get("/api/me/preferences")).json()) as { theme: string; mode: string };
+/** The themes sit in a submenu of the account menu since TT-048 ("Theme: <name>"). */
+const themeGroup = (page: Page) => page.getByRole("group", { name: "Theme" });
+async function openThemes(page: Page) {
+  await menu(page).getByRole("menuitem", { name: /^Theme: / }).click();
+  await expect(themeGroup(page)).toBeVisible();
+}
 
-test("the user button opens one menu with the account, every theme, the modes, Security and Sign out", async ({ browser }) => {
+test("the user button opens one menu with the account, every theme, the modes, Password and sign-in and Sign out", async ({ browser }) => {
   // TEST-TT-040-01 verifies REQ-TT-040-01; TEST-TT-040-02 verifies REQ-TT-040-02.
   const { context, page } = await open(browser);
   await board(page);
@@ -66,15 +72,16 @@ test("the user button opens one menu with the account, every theme, the modes, S
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
 
   await trigger(page).click();
-  await expect(menu(page)).toContainText(`Signed in as ${person.username}`);
+  await expect(menu(page)).toContainText(person.username);
   await expect(menu(page)).toContainText("User");
-  const themes = menu(page).getByRole("group", { name: "Theme" }).getByRole("menuitemradio");
-  await expect(themes).toHaveCount(8);
   const modes = menu(page).getByRole("group", { name: "Mode" }).getByRole("menuitemradio");
   await expect(modes).toHaveText(["Light", "Dark", "System"]);
   await expect(menu(page).getByRole("menuitemradio", { name: "System" })).toHaveAttribute("aria-checked", "true");
-  await expect(menu(page).getByRole("menuitem", { name: "Security" })).toBeVisible();
+  await expect(menu(page).getByRole("menuitem", { name: "Password and sign-in" })).toBeVisible();
   await expect(menu(page).getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await openThemes(page);
+  const themes = themeGroup(page).getByRole("menuitemradio");
+  await expect(themes).toHaveCount(8);
   await evidence(page, "user-menu");
 
   for (const [i, id] of THEMES.entries()) {
@@ -84,9 +91,9 @@ test("the user button opens one menu with the account, every theme, the modes, S
   }
   await expect.poll(async () => (await saved()).theme).toBe("mono");
 
-  await menu(page).getByRole("menuitem", { name: "Security" }).click();
+  await menu(page).getByRole("menuitem", { name: "Password and sign-in" }).click();
   await expect(page).toHaveURL(/\/settings\/security$/);
-  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Password and sign-in" })).toBeVisible();
   await context.close();
 });
 
@@ -119,8 +126,11 @@ test("the choice survives a reload, follows the account to a new browser and pai
   const first = await open(browser);
   await board(first.page);
   await trigger(first.page).click();
-  await menu(first.page).getByRole("menuitemradio", { name: "Forest" }).click();
+  await openThemes(first.page);
+  await themeGroup(first.page).getByRole("menuitemradio", { name: "Forest" }).click();
   await menu(first.page).getByRole("menuitemradio", { name: "Dark" }).click();
+  // Saved before the reload, as a person would wait: a reload in the same instant aborts the request.
+  await expect.poll(saved).toEqual({ theme: "forest", mode: "dark" });
   await first.page.keyboard.press("Escape");
   await first.page.reload();
   await expect(html(first.page)).toHaveAttribute("data-preset", "forest");
@@ -176,7 +186,8 @@ test("in the collapsed rail the menu opens beside the initials, by pointer and b
   await trigger(page).click();
   const box = (await menu(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1); // beside the rail, not under it
-  await menu(page).getByRole("menuitemradio", { name: "Ocean" }).click();
+  await openThemes(page);
+  await themeGroup(page).getByRole("menuitemradio", { name: "Ocean" }).click();
   await expect(html(page)).toHaveAttribute("data-preset", "ocean");
   // resting on the open menu does not peek the rail open (which would move the menu)
   await page.waitForTimeout(300);
@@ -187,19 +198,24 @@ test("in the collapsed rail the menu opens beside the initials, by pointer and b
   await expect(trigger(page)).toBeFocused();
 
   await page.mouse.move(rail.x + 700, rail.y + 300);
-  // Keyboard only: Enter opens, the arrows move, Enter picks, Escape closes back on the trigger.
+  // Keyboard only: Enter opens, the arrows move (ArrowRight into the theme submenu, TT-048), Enter
+  // picks, Escape closes back on the trigger.
   await page.keyboard.press("Enter");
   await expect(menu(page)).toBeVisible();
-  await expect(menu(page).getByRole("menuitemradio", { name: "Soft studio" })).toBeFocused();
+  await expect(menu(page).getByRole("menuitem", { name: "Password and sign-in" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu(page).getByRole("menuitem", { name: /^Theme: / })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(themeGroup(page).getByRole("menuitemradio", { name: "Soft studio" })).toBeFocused();
   // Radix moves the focus a moment after each key, so wait for it as a person would.
   const labels = ["Soft studio", "Night shift", "Drafting table", "High contrast", "Warm", "Forest", "Ocean", "Mono"];
   for (const label of labels.slice(1)) {
     await page.keyboard.press("ArrowDown");
-    await expect(menu(page).getByRole("menuitemradio", { name: label })).toBeFocused();
+    await expect(themeGroup(page).getByRole("menuitemradio", { name: label })).toBeFocused();
   }
   await page.keyboard.press("Enter");
   await expect(html(page)).toHaveAttribute("data-preset", "mono");
-  await expect(menu(page).getByRole("menuitemradio", { name: "Mono" })).toHaveAttribute("aria-checked", "true");
+  await expect(themeGroup(page).getByRole("menuitemradio", { name: "Mono" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
   await expect(trigger(page)).toBeFocused();
