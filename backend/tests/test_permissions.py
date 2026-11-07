@@ -408,6 +408,7 @@ def test_every_service_that_touches_project_data_takes_a_principal():
     internal = {
         "boards": {"get_board_row", "resolve_column"},
         "fields": {"list_defs", "validate_values", "merge_values"},
+        "ideas": {"annotate"},  # inventor_access of ideas the caller already read (TT-047)
         "links": {"annotate", "refs", "kind_from", "tasks_key_condition", "remove_between_rows"},
         "projects": {
             "slugify",

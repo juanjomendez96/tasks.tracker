@@ -425,6 +425,8 @@ class IdeaCreate(BaseModel):
     effort: Score | None = None
     links: list[str] = []
     tags: list[str] = []
+    # Omitted: the creator (TT-047); null: nobody; else a member of the project.
+    inventor_id: int | None = None
 
 
 class IdeaUpdate(BaseModel):
@@ -437,6 +439,7 @@ class IdeaUpdate(BaseModel):
     links: list[str] | None = None
     tags: list[str] | None = None
     status: IdeaStatus | None = None
+    inventor_id: int | None = None  # null clears; only a member of the project (TT-047)
 
 
 class IdeaOut(ORM):
@@ -453,6 +456,9 @@ class IdeaOut(ORM):
     status: str
     created_at: datetime
     task_count: int = 0
+    inventor_id: int | None = None
+    inventor: str | None = None  # the inventor's username (TT-047)
+    inventor_access: bool = True  # False once the inventor can no longer see the project
 
 
 class IdeaTaskRef(BaseModel):
