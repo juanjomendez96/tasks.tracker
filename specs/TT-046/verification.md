@@ -13,6 +13,9 @@ and the whole suite passed 162/162 on the rerun).
 
 After the rebase on origin/main (3739960): pytest 465 passed, ruff clean, `alembic check` clean,
 typecheck clean, unittest 124 OK, Playwright 163 passed.
+After the rebase on origin/main 104cda9 (TT-047, migration 0019; 0020 now revises 0019): the stack was
+upgraded 0018 → 0019 → 0020, `alembic check` clean, pytest 472 passed, ruff clean; the pre-push hook ran
+the whole browser suite on the pushed commit.
 
 | Test | Requirement | Command | Commit | Date | Result |
 |---|---|---|---|---|---|

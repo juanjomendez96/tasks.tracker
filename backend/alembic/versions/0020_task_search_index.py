@@ -4,13 +4,13 @@ An index only: no data changes and no backfill. The expression must stay the sam
 `models.TASK_SEARCH_SQL` and `tasks.search_vector()`, or the planner will not use it.
 
 Revision ID: 0020
-Revises: 0018
+Revises: 0019
 """
 
 from alembic import op
 
 revision = "0020"
-down_revision = "0018"
+down_revision = "0019"
 branch_labels = None
 depends_on = None
 
