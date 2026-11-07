@@ -4,7 +4,8 @@ import { type Seed, evidence, runAccount, seedProject, sessionApi } from "../hel
 
 // TT-064: Home, all of my work at a glance. It took over My work (TT-041): every task assigned to me
 // plus my personal tasks. TT-065 added My numbers and Ideas and Claude; TT-066 laid it out again: a
-// "Needs attention" strip, My tasks as dense rows with one Filters button, and a side column.
+// "Needs attention" strip, My tasks as dense rows with one Filters button, and a side column. TT-068 put
+// My numbers, Ideas and Claude and Recent activity in cards under My tasks, leaving My projects at the side.
 
 let seed: Seed;
 let admin: APIRequestContext;
@@ -134,8 +135,8 @@ test("the sidebar opens Home and the Personal board, which is not among the proj
   await expect(palette.getByRole("option", { name: "My work" })).toHaveCount(0);
 });
 
-test("/ is Home: the strip, My tasks and the side column, each linking to where the work is", async ({ page }) => {
-  // TEST-TT-064-10 verifies REQ-TT-064-10; TEST-TT-066-01 verifies REQ-TT-066-01.
+test("/ is Home: the strip, My tasks, the cards under it and My projects beside, each linking to where the work is", async ({ page }) => {
+  // TEST-TT-064-10 verifies REQ-TT-064-10; TEST-TT-066-01 verifies REQ-TT-066-01; TEST-TT-068-01 verifies REQ-TT-068-01.
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/); // no redirect to a board (D1)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -144,14 +145,28 @@ test("/ is Home: the strip, My tasks and the side column, each linking to where 
   await expect(page.getByRole("button", { name: "New personal task" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New idea" })).toBeVisible();
   const blocks = page.getByRole("main").getByRole("region");
-  await expect(blocks).toHaveText([/Overdue/, /^My tasks/, /^My projects/, /^My numbers/, /^Ideas and Claude/, /^Recent activity/]);
+  // Reading order: the three cards come after My tasks, My projects last.
+  await expect(blocks).toHaveText([/Overdue/, /^My tasks/, /^My numbers/, /^Ideas and Claude/, /^Recent activity/, /^My projects/]);
 
-  // Side by side on a wide screen: My tasks is the wider column; the side column is at most 360px.
+  // Side by side on a wide screen: My tasks is the wider column; the side column, at most 360px, holds
+  // only My projects; the cards sit under My tasks, in the main column.
   const tasks = (await block(page, "My tasks").boundingBox())!;
-  const side = (await page.getByRole("complementary", { name: "At a glance" }).boundingBox())!;
+  const aside = page.getByRole("complementary", { name: "At a glance" });
+  const side = (await aside.boundingBox())!;
   expect(side.x).toBeGreaterThan(tasks.x + tasks.width);
   expect(side.width).toBeLessThanOrEqual(360);
   expect(tasks.width).toBeGreaterThan(side.width);
+  await expect(aside.getByRole("region")).toHaveText([/^My projects/]);
+  const projectsBox = (await block(page, "My projects").boundingBox())!;
+  expect(projectsBox.y).toBeLessThan(tasks.y + tasks.height); // beside My tasks, not under it
+  for (const name of ["My numbers", "Ideas and Claude", "Recent activity"]) {
+    const card = (await block(page, name).boundingBox())!;
+    expect(card.y).toBeGreaterThanOrEqual(tasks.y + tasks.height);
+    expect(card.x).toBeGreaterThanOrEqual(tasks.x - 1);
+    expect(card.x + card.width).toBeLessThanOrEqual(tasks.x + tasks.width + 1);
+    // A bordered card like My tasks.
+    expect(await block(page, name).evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+  }
   const strip = (await block(page, "Needs attention").boundingBox())!;
   expect(strip.y + strip.height).toBeLessThanOrEqual(tasks.y);
 
@@ -171,12 +186,13 @@ test("/ is Home: the strip, My tasks and the side column, each linking to where 
   await expect(recent.getByRole("link", { name: /Edited description/ })).toBeVisible();
   await expect(recent.getByRole("link", { name: /mentioned you/ })).toBeVisible();
   await expect(block(page, "Ideas and Claude")).toContainText("Importer retries");
+  await page.setViewportSize({ width: 1440, height: 1500 }); // the cards under My tasks in the picture
   await page.mouse.move(900, 10);
-  await evidence(page, "home-redesign");
+  await evidence(page, "home-cards");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.waitForTimeout(500); // colour transitions finish before the screenshot
-  await evidence(page, "home-redesign-dark");
+  await evidence(page, "home-cards-dark");
   await page.emulateMedia({ colorScheme: "light" });
 
   // A change opens the task on its board.
@@ -246,8 +262,8 @@ test("My tasks: rows, groups, the Filters popover, opens, moves and adds", async
 
   // Grouping by due date, kept in the URL; the rows then say where each task is.
   await page.getByRole("button", { name: "By due date" }).click();
-  await expect(tasks.getByRole("heading", { name: "Overdue", exact: true })).toBeVisible();
-  await expect(tasks.getByRole("heading", { name: "This week", exact: true })).toBeVisible();
+  await expect(tasks.getByRole("heading", { name: /^Overdue · \d+$/ })).toBeVisible();
+  await expect(tasks.getByRole("heading", { name: /^This week · \d+$/ })).toBeVisible();
   await expect(row(page, "Ship the importer")).toContainText(`${seed.project.name} › `);
   expect(new URL(page.url()).searchParams.get("group")).toBe("due");
   await page.getByRole("button", { name: "By project" }).click();
@@ -350,8 +366,8 @@ test("Ideas and Claude: my open ideas open their dialog; Claude's sessions link 
   await expect(page.getByText("Offline mode for the importer")).toBeVisible();
 });
 
-test("a new account sees the empty states", async ({ browser }) => {
-  // TEST-TT-065-08 verifies REQ-TT-065-08 (empty states).
+test("a new account sees the empty states, the weekly chart as one line", async ({ browser }) => {
+  // TEST-TT-065-08 verifies REQ-TT-065-08 (empty states); TEST-TT-068-03 verifies REQ-TT-068-03.
   const person = await createPerson(admin);
   const context = await browser.newContext({ storageState: person.storageState, viewport: { width: 1440, height: 900 } });
   try {
@@ -360,7 +376,11 @@ test("a new account sees the empty states", async ({ browser }) => {
     await expect(block(page, "My tasks")).toContainText("You're all caught up.");
     await expect(block(page, "Ideas and Claude")).toContainText("You have no open ideas.");
     await expect(block(page, "Ideas and Claude")).toContainText("Claude isn't running anything for you.");
-    await expect(block(page, "My numbers").getByRole("button", { name: "This week: 0 finished" })).toBeVisible();
+    // Every week at 0: one line instead of an empty chart (TT-068).
+    const numbers = block(page, "My numbers");
+    await expect(numbers.getByText("Nothing finished in the last 5 weeks", { exact: true })).toBeVisible();
+    await expect(numbers.getByRole("list", { name: "Finished per week" })).toHaveCount(0);
+    await expect(numbers.getByRole("button", { name: /^My lead time/ })).toBeVisible();
     for (const name of ["Overdue", "Due today", "Due this week", "In progress", "Blocked"])
       await expect(tile(page, name)).toHaveAccessibleName(`${name}: 0`);
   } finally {
@@ -378,5 +398,5 @@ test("an old My work link lands on Home with its query", async ({ page }) => {
   expect(url.searchParams.get("task")).toBe(String(ship));
   expect(url.searchParams.get("group")).toBe("due");
   await page.keyboard.press("Escape");
-  await expect(block(page, "My tasks").getByRole("heading", { name: "Overdue", exact: true })).toBeVisible();
+  await expect(block(page, "My tasks").getByRole("heading", { name: /^Overdue · \d+$/ })).toBeVisible();
 });

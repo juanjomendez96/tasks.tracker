@@ -326,25 +326,31 @@ bottom:
   by due date (overdue, today, this week, later, no date). Done tasks show when you ask for them. The
   board's filters are behind one **Filters** button, which says how many are on; they stay in the URL.
   Click a row to open the usual dialog; change its column with the picker on the right (only where you
-  may edit; columns a rule refuses say **not allowed**).
+  may edit; columns a rule refuses say **not allowed**). Click a group's heading to fold it to one line
+  with its count, or use **Collapse all** / **Expand all**; a group shows 5 tasks, then **Show N more**.
+  Grouped by due date, a long list starts with Later and No due date folded. This browser remembers what
+  you folded; a tile above opens the groups it needs.
 
-Beside My tasks on a wide screen (under it below 1100px):
+Under My tasks, three cards (side by side on a wide screen):
 
-- **My projects**: one row per project you are a member of, with your role, its open tasks, the ones
-  assigned to you, and how many task changes others made since you last opened one of its boards.
-  Project admins also see Analytics' done (30 days), overdue and columns over their WIP limit on the same
-  line. The row opens the project's board.
 - **My numbers**: only yours, never compared with anyone. Tasks assigned to you that you finished (first
   moved into a done column) this week and in each of the 4 weeks before, as small bars; your lead time
   over the last 30 days (median and 85th percentile, as Analytics computes it); and your ideas turned
   into tasks in the last 30 days, with how many of their tasks are done. Click any of them to see the
-  list behind the number.
+  list behind the number. With nothing finished in 5 weeks, the bars are one line that says so.
 - **Ideas and Claude**: your newest open ideas (new or exploring) with their status and number, each
   opening the idea, and **All my ideas**; then what Claude is running for you now: your open sessions and
   their agents, with project, branch and how long they have run, linking to Claude sessions.
 - **Recent activity**: the latest changes others made to tasks assigned to you or created by you and the
   comments that mention you, on one timeline (5, then **Show more**), and the tasks you opened last in
   this browser.
+
+Beside My tasks on a wide screen (at the bottom below 1100px):
+
+- **My projects**: one row per project you are a member of, with your role, its open tasks, the ones
+  assigned to you, and how many task changes others made since you last opened one of its boards.
+  Project admins also see Analytics' done (30 days), overdue and columns over their WIP limit on the same
+  line. The row opens the project's board.
 
 Home replaced My work: old `/me` links open Home with the same task and grouping. Claude's `get_home` gives
 the same summary (numbers, ideas and sessions included) and `list_my_tasks` the My tasks list.

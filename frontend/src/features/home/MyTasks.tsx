@@ -1,5 +1,5 @@
-import { CalendarDays, Inbox } from "lucide-react";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { CalendarDays, ChevronRight, Inbox } from "lucide-react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -13,12 +13,17 @@ import { FilterBar } from "../board/FilterBar";
 import { AssigneeBadge } from "../board/TaskCard";
 import { TaskDialog } from "../board/TaskDialog";
 import { ATTENTION, attentionOf } from "./Attention";
+import { useFoldedGroups } from "./groups";
 
 const STATUSES: MyWorkStatus[] = ["open", "done", "all"];
 // Kept when the filters change: they are the page's own parameters, not filters.
 const PAGE_PARAMS = ["status", "group", "task", "attention", "numbers"];
 // What a move changes: the list, the boards, and Home's highlights and cards.
 export const AFFECTED = ["my-work", "board", "home"];
+// A group shows this many rows, then "Show N more" (TT-068, D8).
+const PAGE = 5;
+// A list longer than this, grouped by due date, starts with Later and No due date folded (D9).
+const LONG = 15;
 
 const PRIORITY_DOT: Record<Task["priority"], string> = {
   low: "bg-prio-low",
@@ -29,6 +34,8 @@ const PRIORITY_DOT: Record<Task["priority"], string> = {
 
 const segment = (on: boolean) =>
   cn("rounded-[7px] px-2.5 py-1 text-xs transition-colors", on ? "bg-surface text-ink shadow-[0_1px_2px_var(--line)]" : "text-ink-soft hover:text-ink");
+
+const toolbarLink = "py-1 text-ink-soft underline-offset-2 hover:text-ink hover:underline";
 
 /** Overdue, today, this week (7 days), later, no date: the local day decides (TT-041, D6). */
 const BUCKETS = ["Overdue", "Today", "This week", "Later", "No due date"] as const;
@@ -119,15 +126,55 @@ function Row({
   );
 }
 
-/** A small sticky label over a group of rows (project → board, or a due-date bucket). */
-function Group({ title, color, children }: { title: string; color?: string; children: ReactNode }) {
+/** A small sticky heading over a group of rows (project → board, or a due-date bucket). The heading is a
+ * button that folds the group and always shows how many tasks it holds (TT-068); a long group shows its
+ * first rows and "Show N more". */
+function Group({
+  title,
+  color,
+  rows,
+  folded,
+  onToggle,
+}: {
+  title: string;
+  color?: string;
+  rows: ReactNode[];
+  folded: boolean;
+  onToggle: () => void;
+}) {
+  const list = useId();
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, PAGE);
   return (
     <div role="group" aria-label={title} className="flex flex-col">
-      <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-2 pt-3 pb-1.5 text-xs font-semibold text-ink-soft">
-        {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} />}
-        {title}
+      <h3 className="sticky top-0 z-10 border-b border-line bg-surface text-xs font-semibold text-ink-soft">
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={list}
+          onClick={onToggle}
+          className="flex w-full items-center gap-2 px-2 pt-3 pb-1.5 text-left hover:text-ink max-md:min-h-11 max-md:pt-1.5"
+        >
+          <ChevronRight size={13} aria-hidden className={cn("shrink-0 transition-transform", !folded && "rotate-90")} />
+          {color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />}
+          <span className="min-w-0 truncate">{title}</span>
+          <span className="shrink-0 font-normal tabular-nums">· {rows.length}</span>
+        </button>
       </h3>
-      <ul className="flex flex-col">{children}</ul>
+      <ul id={list} hidden={folded} className="flex flex-col">
+        {shown}
+        {rows.length > PAGE && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setAll(!all)}
+              className="w-full px-2 py-1.5 text-left text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline max-md:min-h-11"
+            >
+              {all ? "Show fewer" : `Show ${rows.length - PAGE} more`}
+            </button>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }
@@ -143,6 +190,7 @@ export function MyTasks({ highlights }: { highlights: HomeData["highlights"] | u
   const attention = attentionOf(params);
   const filters = useMemo(() => paramsToFilters(params), [params]);
   const me = useMe()?.username;
+  const folds = useFoldedGroups(me ?? "");
   const { data, isLoading, error } = useMyWork(status);
   const navigate = useNavigate();
   const move = useInvalidating((d: { id: number; column_id: number }) => api.moveTask(d.id, { column_id: d.column_id }), AFFECTED);
@@ -197,15 +245,22 @@ export function MyTasks({ highlights }: { highlights: HomeData["highlights"] | u
     />
   );
 
+  // A tile shows only its tasks, so every group it leaves is open; the stored folds stay as they are (D11).
+  const long = shown.length > LONG;
+  const groupProps = (key: string, byDefault = false) => ({
+    folded: !attention && folds.isFolded(key, byDefault),
+    onToggle: () => folds.set([key], !folds.isFolded(key, byDefault)),
+  });
+  const groupKeys: string[] = [];
+
   let body: ReactNode;
   if (byDue) {
     body = BUCKETS.map((bucket) => {
       const here = shown.filter((t) => bucketOf(t) === bucket);
-      return here.length ? (
-        <Group key={bucket} title={bucket}>
-          {here.map(row)}
-        </Group>
-      ) : null;
+      if (!here.length) return null;
+      groupKeys.push(`due:${bucket}`);
+      const later = long && (bucket === "Later" || bucket === "No due date");
+      return <Group key={bucket} {...groupProps(`due:${bucket}`, later)} title={bucket} rows={here.map(row)} />;
     });
   } else {
     // Project › board, in the server's order (project name, board position).
@@ -216,11 +271,18 @@ export function MyTasks({ highlights }: { highlights: HomeData["highlights"] | u
       if (!g) groups.push((g = { board: b, tasks: [] }));
       g.tasks.push(t);
     }
-    body = groups.map(({ board: b, tasks }) => (
-      <Group key={b.id} title={`${b.personal ? "Personal" : b.project_name} › ${b.name}`} color={b.project_color}>
-        {tasks.map(row)}
-      </Group>
-    ));
+    body = groups.map(({ board: b, tasks }) => {
+      groupKeys.push(`board:${b.id}`);
+      return (
+        <Group
+          key={b.id}
+          {...groupProps(`board:${b.id}`)}
+          title={`${b.personal ? "Personal" : b.project_name} › ${b.name}`}
+          color={b.project_color}
+          rows={tasks.map(row)}
+        />
+      );
+    });
   }
 
   const label = attention ? ATTENTION.find(([kind]) => kind === attention)?.[1] : null;
@@ -251,6 +313,16 @@ export function MyTasks({ highlights }: { highlights: HomeData["highlights"] | u
             <option value="all">All tasks</option>
           </select>
           <FilterBar compact filters={filters} onChange={setFilters} tags={tags} fields={[]} />
+          {groupKeys.length > 0 && (
+            <div className="flex gap-2 text-xs">
+              <button type="button" className={toolbarLink} onClick={() => folds.set(groupKeys, true)}>
+                Collapse all
+              </button>
+              <button type="button" className={toolbarLink} onClick={() => folds.set(groupKeys, false)}>
+                Expand all
+              </button>
+            </div>
+          )}
         </header>
         {label && (
           <p className="flex items-center gap-2 border-b border-line bg-surface-2/50 px-4 py-1.5 text-xs text-ink-soft max-md:px-3">
