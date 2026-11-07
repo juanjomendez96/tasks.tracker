@@ -143,6 +143,7 @@ test("the Access view grants and removes project roles", async ({ page }) => {
   await expect(cell).toHaveValue("");
   await cell.selectOption("editor");
   await expect.poll(() => roleIn(alpha, p)).toBe("editor");
+  await expect(cell).toHaveValue("editor"); // the list has caught up, so the next change starts from editor
   await evidence(page, "users-access-view");
   await cell.selectOption("");
   await page.getByRole("dialog", { name: `Remove ${p.username} from ${alpha.project.name}?` }).getByRole("button", { name: "Remove from project" }).click();

@@ -158,7 +158,8 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
 - Tasks: `search_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `move_task` (also
   across boards), `get_task_history`, `list_task_sessions`, `add_pull_request`, `link_tasks`,
   `unlink_tasks`, `add_comment`, `delete_comment` (`create_task` and `update_task` take `parent` for
-  subtasks, and `start_date` and `due_date`)
+  subtasks, and `start_date` and `due_date`; an `@username` in a comment notifies that person)
+- My work: `list_my_tasks`, `list_notifications` (read only: who mentioned me, where and when)
 - Ideas: `add_idea`, `update_idea`, `get_idea`, `delete_idea`, `list_ideas`, `promote_idea` (onto a
   board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`,
@@ -365,6 +366,13 @@ and a small form to add one.
 Each task has a comment thread (markdown, from you or from Claude). It is a good place for what a Claude
 session found out or decided, with the session id.
 
+Type `@` in a task's comment box to mention someone: it offers the people who can read the project (arrow
+keys and Enter pick one), and a mention shows as a chip. The person gets a notification: the **bell** next
+to your account menu (in the top bar on a phone) shows how many are unread, lists who mentioned you, on
+which task and when, opens the task, and has **Mark all as read**. Claude's comments mention people the
+same way. Mentioning someone who cannot see the task, or yourself, sends nothing. Notifications are kept
+for 90 days; one about a task you can no longer see says only that.
+
 ### Ideas
 
 Ideas belong to a project and capture the problem, expected outcome, impact and effort (1-5) and links.
@@ -406,7 +414,10 @@ URL). A session shows its id and the `claude --resume <id>` command, each with a
 (**open**, **ended**, or **not closed** when it has had no activity for 12 hours), start, end or last
 activity, duration, branch and commit, worktree folder, model, the tasks it touched, notes and summary.
 Background agents are listed under the session that started them, with their type, status, branch and
-worktree; an agent shows who started it instead of a resume command. A task's dialog
+worktree; an agent shows who started it instead of a resume command. They are folded under their session
+(a session with a running agent starts unfolded): the chevron line says how many there are, how many are
+open and when the newest started, and **Collapse all** / **Expand all** sit in the page header. What you
+fold is remembered in this browser. A task's dialog
 lists the sessions that touched it. A session belongs to the person whose token recorded it: only they
 can change it, and a session without a project is visible to them and to application admins only.
 

@@ -14,15 +14,67 @@ const styles =
   "[&_.task-list-item]:ml-0 [&_.task-list-item]:list-none [&_.task-list-item>input]:mr-1.5 [&_.task-list-item>input]:align-middle [&_.task-list-item>input]:accent-[var(--accent)] " +
   "[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-ink-soft [&_hr]:my-3 [&_hr]:border-line";
 
-/** Rendered markdown, or a quiet placeholder when there is nothing to show. */
-export function MarkdownBlock({ text, empty }: { text: string; empty: string }) {
+type MdNode = { type: string; value?: string; children?: MdNode[]; data?: Record<string, unknown> };
+
+// `@name`, as the server finds it (TT-059): not inside a word or an e-mail address.
+const MENTION = /(?<![\w@.])@([A-Za-z0-9._-]{3,40})/g;
+// Text in these stays as written.
+const VERBATIM = new Set(["link", "linkReference", "inlineCode", "code"]);
+const CHIP = "rounded-full bg-accent/15 px-1.5 py-px font-medium text-accent";
+
+/** The known username a written `@name` stands for: as written, or without a sentence's full stop. */
+function known(raw: string, people: Set<string>): string | null {
+  const name = raw.toLowerCase();
+  if (people.has(name)) return name;
+  const trimmed = name.replace(/[._-]+$/, "");
+  return people.has(trimmed) ? trimmed : null;
+}
+
+/** A text node split into text and mention chips (`span[data-mention]`), for known people only. */
+function split(text: string, people: Set<string>): MdNode[] {
+  const out: MdNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MENTION)) {
+    const name = known(m[1], people);
+    if (!name) continue;
+    const end = m.index + 1 + name.length;
+    if (m.index > last) out.push({ type: "text", value: text.slice(last, m.index) });
+    out.push({
+      type: "mention",
+      data: { hName: "span", hProperties: { className: CHIP, dataMention: name } },
+      children: [{ type: "text", value: text.slice(m.index, end) }],
+    });
+    last = end;
+  }
+  if (last === 0) return [{ type: "text", value: text }];
+  if (last < text.length) out.push({ type: "text", value: text.slice(last) });
+  return out;
+}
+
+/** A remark plugin that shows mentions of these people as chips; anyone else stays plain text. */
+const mentionChips = (people: Set<string>) => () => (tree: MdNode) => {
+  const walk = (node: MdNode) => {
+    if (!node.children || VERBATIM.has(node.type)) return;
+    node.children = node.children.flatMap((child) => {
+      if (child.type === "text") return split(child.value ?? "", people);
+      walk(child);
+      return [child];
+    });
+  };
+  walk(tree);
+};
+
+/** Rendered markdown, or a quiet placeholder when there is nothing to show. With `mentions` (usernames),
+ * an `@username` of one of them is a chip (TT-059). */
+export function MarkdownBlock({ text, empty, mentions }: { text: string; empty: string; mentions?: string[] }) {
   if (!text.trim())
     return (
       <p className="rounded-chip border border-dashed border-line px-3 py-3 text-[13px] text-ink-soft">{empty}</p>
     );
+  const plugins = mentions?.length ? [remarkGfm, mentionChips(new Set(mentions))] : [remarkGfm];
   return (
     <div className={styles}>
-      <Markdown remarkPlugins={[remarkGfm]} components={{ a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}>
+      <Markdown remarkPlugins={plugins} components={{ a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}>
         {text}
       </Markdown>
     </div>

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.db import SessionLocal
 from app.models import ReportSchedule
-from app.services import clock, reports
+from app.services import clock, notifications, reports
 
 log = logging.getLogger("app.scheduler")
 
@@ -40,9 +40,11 @@ def _catch_up(row: ReportSchedule, now: datetime) -> tuple[datetime, bool, datet
 
 
 async def tick() -> int:
-    """Make every run that is due now; returns how many this call made."""
+    """Make every run that is due now; returns how many this call made. Each tick also deletes
+    notifications older than 90 days (TT-059)."""
     made = 0
     async with SessionLocal() as db:
+        await notifications.prune(db)
         while True:
             now = clock.now()
             row = await db.scalar(

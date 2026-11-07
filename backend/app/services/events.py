@@ -11,12 +11,16 @@ from app.services.principal import Principal
 _subscribers: set[asyncio.Queue[dict]] = set()
 
 
-def publish(event: str, data: dict, project_id: int | None = None) -> None:
-    """Tell every open stream. `project_id` says who may hear it (None: everyone signed in)."""
+def publish(
+    event: str, data: dict, project_id: int | None = None, user_id: int | None = None
+) -> None:
+    """Tell every open stream. `project_id` says who may hear it (None: everyone signed in);
+    `user_id` makes it one person's own event (TT-059), heard by nobody else."""
+    item = {"event": event, "data": data, "project_id": project_id, "user_id": user_id}
     for queue in list(_subscribers):
         if queue.full():  # slow consumer: drop the oldest instead of blocking writers
             queue.get_nowait()
-        queue.put_nowait({"event": event, "data": data, "project_id": project_id})
+        queue.put_nowait(item)
 
 
 async def subscribe() -> AsyncIterator[list[dict]]:

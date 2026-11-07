@@ -669,6 +669,52 @@ class PreferencesOut(BaseModel):
     mode: str
 
 
+# --- Notifications (TT-059) ---------------------------------------------------------------
+class NotificationTask(BaseModel):
+    """The task a notification is about, only while the recipient can see it."""
+
+    id: int
+    key: str
+    title: str
+    project_slug: str
+    board_slug: str
+
+
+class NotificationOut(BaseModel):
+    id: int
+    kind: str  # "mention"
+    actor: str  # "user" or "claude"
+    actor_username: str | None
+    created_at: datetime
+    read_at: datetime | None
+    access: bool  # False: "a task you can no longer see" (task and comment left out)
+    task: NotificationTask | None
+    comment_id: int | None
+
+
+class NotificationsOut(BaseModel):
+    items: list[NotificationOut]
+    unread: int  # all of the person's unread notifications, not only this page's
+
+
+class NotificationsRead(BaseModel):
+    """Mark some (`ids`) or all of the caller's notifications read."""
+
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = []
+    all: bool = False
+
+    @model_validator(mode="after")
+    def _something(self):
+        if not self.ids and not self.all:
+            raise ValueError("give the ids to mark read, or all: true")
+        return self
+
+
+class UnreadOut(BaseModel):
+    unread: int
+
+
 # --- Users --------------------------------------------------------------------------------
 Username = Annotated[str, StringConstraints(min_length=3, max_length=40, strip_whitespace=True)]
 

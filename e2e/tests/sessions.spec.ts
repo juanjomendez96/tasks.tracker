@@ -134,6 +134,7 @@ test("a background agent is listed under its session, with its worktree and bran
 
   await open(page, `?session=${s.id}`);
   const parent = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: new RegExp(s.id.slice(0, 8)) }) });
+  await parent.getByRole("button", { name: /^1 agent · 0 open/ }).click(); // ended agents start folded (TT-061)
   const nested = parent.getByRole("list", { name: "Agents" }).getByRole("button", { name: /general-purpose/ });
   await expect(nested).toContainText("fix/agent-work");
   await expect(nested).toContainText("Ended");

@@ -299,3 +299,48 @@ async def test_inventor_migration_backfills_from_the_created_row():
         assert (await conn.execute(inventors)).all() == expected
         assert await conn.scalar(CHECKSUM) == before
     await engine.dispose()
+
+
+async def test_notifications_migration_creates_the_table_and_round_trips():
+    """TEST-TT-059-13 verifies REQ-TT-059-13: 0022 creates `notifications`; downgrade drops it."""
+    admin = create_async_engine(_base, isolation_level="AUTOCOMMIT")
+    scratch = SCRATCH + "_notifications"
+    url = _base.rsplit("/", 1)[0] + f"/{scratch}"
+    async with admin.connect() as conn:
+        await conn.execute(text(f'DROP DATABASE IF EXISTS "{scratch}"'))
+        await conn.execute(text(f'CREATE DATABASE "{scratch}"'))
+    await admin.dispose()
+
+    def run(*args: str) -> None:
+        env = {**os.environ, "DATABASE_URL": url}
+        done = subprocess.run(
+            ["alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr + done.stdout
+
+    columns = text(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'notifications' "
+        "ORDER BY column_name"
+    )
+    expected = [
+        "actor",
+        "actor_user_id",
+        "comment_id",
+        "created_at",
+        "id",
+        "kind",
+        "read_at",
+        "task_id",
+        "user_id",
+    ]
+    engine = create_async_engine(url)
+    run("upgrade", "head")
+    async with engine.connect() as conn:
+        assert [r[0] for r in await conn.execute(columns)] == expected
+    run("downgrade", "0021")
+    async with engine.connect() as conn:
+        assert (await conn.execute(columns)).all() == []
+    run("upgrade", "head")
+    async with engine.connect() as conn:
+        assert [r[0] for r in await conn.execute(columns)] == expected
+    await engine.dispose()

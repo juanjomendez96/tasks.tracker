@@ -1,7 +1,18 @@
-import { Bot, FolderGit2, GitBranch, GitCommitHorizontal, Sparkles } from "lucide-react";
+import {
+  Bot,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  FolderGit2,
+  GitBranch,
+  GitCommitHorizontal,
+  Sparkles,
+} from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { CopyButton } from "@/components/ui/copy-button";
+import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { useAgentsExpanded } from "./expanded";
 import { useProjects, useSession, useSessions } from "@/lib/queries";
 import { useSetSearchParam } from "@/lib/searchParams";
 import type { ClaudeSession as Session, SessionDetail, SessionFilters, SessionStatus } from "@/lib/types";
@@ -10,6 +21,8 @@ import { MarkdownBlock } from "../board/MarkdownBlock";
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const field = "rounded-chip border border-line bg-bg/40 px-2 py-1 text-sm outline-none focus:border-accent";
+const toolButton =
+  "grid h-[30px] w-[30px] place-items-center rounded-chip border border-line bg-surface text-ink-soft hover:bg-surface-2 hover:text-ink max-md:h-11 max-md:w-11";
 
 export const STATUS_LABEL: Record<SessionStatus, string> = { open: "Open", ended: "Ended", not_closed: "Not closed" };
 export const STATUS_TONE: Record<SessionStatus, string> = {
@@ -65,11 +78,37 @@ export function Sessions() {
   const top = sessions.filter((s) => s.parent_id === null || !listed.has(s.parent_id));
   const agentsOf = (id: number) => sessions.filter((s) => s.parent_id === id);
   const filtered = Object.values(filters).some(Boolean);
+  // TT-061: agents fold under their session; the choice is this person's, in this browser.
+  const folding = useAgentsExpanded(useMe()?.username ?? "");
+  const withAgents = top.filter((s) => agentsOf(s.id).length > 0).map((s) => s.id);
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-end gap-3 border-b border-line px-6 py-3">
         <h1 className="mr-auto text-xl font-bold">Claude sessions</h1>
+        {withAgents.length > 0 && (
+          // icons only, so the filters keep their one line; the names are the labels and tooltips
+          <div className="flex gap-1">
+            <button
+              type="button"
+              aria-label="Collapse all"
+              title="Collapse all agents"
+              onClick={() => folding.setAll(withAgents, false)}
+              className={toolButton}
+            >
+              <ChevronsDownUp size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label="Expand all"
+              title="Expand all agents"
+              onClick={() => folding.setAll(withAgents, true)}
+              className={toolButton}
+            >
+              <ChevronsUpDown size={15} />
+            </button>
+          </div>
+        )}
         <label className="flex flex-col gap-1 text-xs text-ink-soft">
           Project
           <select value={filters.project ?? ""} onChange={(e) => set("project", e.target.value)} className={field}>
@@ -128,11 +167,21 @@ export function Sessions() {
           <ul className="overflow-y-auto border-r border-line p-3 max-md:border-r-0">
             {top.map((s) => {
               const agents = agentsOf(s.id);
+              const running = agents.some((a) => a.status === "open");
+              const shown = agents.length > 0 && folding.isExpanded(s.id, running);
               return (
                 <li key={s.id}>
                   <Row session={s} current={current} project={projectName(s.project_id)} onOpen={(id) => set("session", id)} />
                   {agents.length > 0 && (
-                    <ul aria-label="Agents" className="ml-4 border-l border-line pl-2">
+                    <AgentsToggle
+                      agents={agents}
+                      expanded={shown}
+                      controls={`agents-${s.id}`}
+                      onToggle={() => folding.toggle(s.id, running)}
+                    />
+                  )}
+                  {shown && (
+                    <ul id={`agents-${s.id}`} aria-label="Agents" className="animate-fade-in ml-4 border-l border-line pl-2">
                       {agents.map((a) => (
                         <li key={a.id}>
                           <Row session={a} current={current} onOpen={(id) => set("session", id)} />
@@ -156,6 +205,37 @@ export function Sessions() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Shows or hides a session's agents (TT-061), and says what is inside while they are hidden. */
+function AgentsToggle({
+  agents,
+  expanded,
+  controls,
+  onToggle,
+}: {
+  agents: Session[];
+  expanded: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
+  const running = agents.filter((a) => a.status === "open").length;
+  const newest = agents.reduce((a, b) => (b.started_at > a.started_at ? b : a));
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={onToggle}
+      className="ml-1 flex w-[calc(100%-0.25rem)] items-center gap-1.5 rounded-chip px-2 py-1 text-left text-xs text-ink-soft hover:bg-surface-2 hover:text-ink max-md:min-h-11"
+    >
+      <ChevronRight size={13} aria-hidden className={cn("shrink-0 transition-transform", expanded && "rotate-90")} />
+      <span className="truncate">
+        {agents.length} {agents.length === 1 ? "agent" : "agents"} ·{" "}
+        <span className={cn(running > 0 && "text-claude")}>{running} open</span> · newest {fmt(newest.started_at)}
+      </span>
+    </button>
   );
 }
 

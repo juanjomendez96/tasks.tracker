@@ -16,7 +16,9 @@ const AFFECTS: Record<string, string[]> = {
   tag: ["board", "tags"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity", "my-work"],
-  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "inventors", "my-work"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "inventors", "my-work", "mentionable", "notifications"],
+  // My own events only (TT-059): the server sends them to nobody else.
+  notification: ["notifications"],
   idea: ["ideas", "idea", "activity", "roadmap"],
   session: ["sessions", "session", "task-sessions"],
 };
@@ -33,6 +35,7 @@ const EVENTS = [
   "note.created", "note.updated", "note.deleted",
   "note_group.created", "note_group.updated", "note_group.deleted",
   "member.updated", "session.updated",
+  "notification.created", "notification.read",
 ];
 
 /** Refetch whatever changed on the server (MCP edits, other tabs) as soon as it happens. */
