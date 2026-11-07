@@ -2,6 +2,7 @@
 # ruff: noqa: F811  (the fixtures are imported from test_analytics)
 
 import random
+import time
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
@@ -312,12 +313,41 @@ async def test_forecast_lists_export_as_csv_for_their_target(client, project, se
 # --- Task 6: timing ----------------------------------------------------------------------------
 
 
+async def cpu_seconds(awaitable):
+    """CPU time this process spends until `awaitable` is done, and its result (TT-050).
+
+    The app runs in the test process (httpx ASGITransport), so this is the request's own work.
+    Unlike the wall clock it does not grow while the process waits for a CPU that another xdist
+    worker holds (CI: 4 workers on 2 vCPUs), nor while it waits for Postgres.
+    """
+    started = time.process_time()
+    result = await awaitable
+    return time.process_time() - started, result
+
+
+async def test_cpu_seconds_counts_work_not_waiting():
+    """TEST-TT-050-01 verifies REQ-TT-050-01: time spent waiting (for a CPU another pytest worker
+    holds, or for Postgres) is not counted; the process's own work is."""
+    import asyncio
+
+    waited, _ = await cpu_seconds(asyncio.sleep(0.3))
+    assert waited < 0.1
+
+    async def busy():
+        end = time.process_time() + 0.1
+        while time.process_time() < end:
+            pass
+        return "done"
+
+    worked, result = await cpu_seconds(busy())
+    assert worked >= 0.05 and result == "done"
+
+
 async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, seed, db):
     """TEST-TT-021-10 verifies REQ-TT-021-10 (server side): open-task and milestone forecasts on
-    1,000 tasks with 9 moves each (about 10,000 activity rows) stay within a 3 s guard; the 1 s
-    budget itself is checked by the browser timing test."""
-    import time
-
+    1,000 tasks with 9 moves each (about 10,000 activity rows) stay within a 3 s guard of CPU time
+    (TEST-TT-050-01 verifies REQ-TT-050-01); the 1 s budget itself is checked by the browser timing
+    test."""
     m = Milestone(project_id=project["id"], name="v1", target_date=TODAY + timedelta(days=30))
     db.add(m)
     await db.flush()
@@ -339,18 +369,20 @@ async def test_forecasts_answer_within_a_second_on_1000_tasks(client, project, s
 
     db.expunge_all()
     gc.collect()
-    # A regression guard, not the 1 s evidence: shared CI runners sometimes run this whole process
-    # several times slower (1.6-4 s), while typical CI times are 0.1-0.4 s. REQ-TT-021-10's 1 s is
-    # shown by the browser timing test (maintainer decision, 2026-11-03).
+    # A regression guard, not the 1 s evidence: typical CI times are 0.1-0.4 s. It measures CPU
+    # time, not the wall clock, which reached 4.8 s with 4 xdist workers on CI's 2 vCPUs (TT-050).
+    # REQ-TT-021-10's 1 s is shown by the browser timing test (maintainer decision, 2026-11-03).
     for path, params in (
         (FORECAST, {}),
         (FORECAST, {"by": str(TODAY + timedelta(days=60))}),
         (MILESTONES, {}),
     ):
         started = time.perf_counter()
-        await get(client, project, path, **params)
-        took = time.perf_counter() - started
-        print(f"forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s")
+        took, _ = await cpu_seconds(get(client, project, path, **params))
+        wall = time.perf_counter() - started
+        print(
+            f"forecast {path.rsplit('/', 1)[-1]} {params} took {took:.3f} s CPU, {wall:.3f} s wall"
+        )
         assert took < 3.0, (path, params, took)
     rows = await get(client, project)
     assert rows["enough_history"] and rows["remaining"] == 900
