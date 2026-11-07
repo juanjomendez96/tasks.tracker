@@ -14,7 +14,8 @@ test("auditors read everything and change nothing; the history says who did what
 
     // The task history names who created it.
     await page.goto(`/p/${seed.project.slug}/b/${seed.boardSlug}?task=${id}`);
-    await expect(page.getByRole("dialog").getByText(runAccount().username).first()).toBeVisible();
+    // visible only: the Assignee picker (TT-041) lists the name as a hidden option too
+    await expect(page.getByRole("dialog").getByText(runAccount().username).filter({ visible: true }).first()).toBeVisible();
     await evidence(page, "task-history-with-author");
 
     // An application auditor sees the project without being a member, read only.

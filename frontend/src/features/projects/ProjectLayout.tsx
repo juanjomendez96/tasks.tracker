@@ -59,6 +59,11 @@ export function ProjectLayout() {
     <div className="flex h-full flex-col" style={style}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 print:hidden">
         <h1 className="text-2xl font-bold">{project.name}</h1>
+        {project.personal && (
+          <span className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft">
+            Only you can see this project
+          </span>
+        )}
         {(project.my_role === "reviewer" || project.my_role === "auditor") && (
           <span
             className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft"

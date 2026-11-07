@@ -333,6 +333,8 @@ def test_every_service_that_touches_project_data_takes_a_principal():
             "default_columns",
             "seed_first_project",
             "annotate_roles",
+            "personal_key",  # pure: a key from a username (TT-041)
+            "refuse_personal",  # called on a project the caller has already checked
         },
         "sessions": {"status_of", "annotate"},  # status of rows the caller already read
         "tags": {"list_tags"},

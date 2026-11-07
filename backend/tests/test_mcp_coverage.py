@@ -18,6 +18,8 @@ COVERED = {
     ("PATCH", "/api/fields/{field_id}"): "update_field",
     ("DELETE", "/api/fields/{field_id}"): "delete_field",
     ("GET", "/api/ideas"): "list_ideas",
+    ("GET", "/api/me/personal"): "get_board",  # get_board(project="personal") (TT-041)
+    ("GET", "/api/me/tasks"): "list_my_tasks",
     ("POST", "/api/ideas"): "add_idea",
     ("GET", "/api/ideas/{idea_id}"): "get_idea",
     ("PATCH", "/api/ideas/{idea_id}"): "update_idea",
@@ -127,6 +129,8 @@ EXCLUDED = {
     ("PATCH", "/api/projects/{project_id}/members/{user_id}"): MEMBERS,
     ("DELETE", "/api/projects/{project_id}/members/{user_id}"): MEMBERS,
     ("PUT", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
+    # The assignee picker's list: Claude assigns by username and the server checks (TT-041, D13).
+    ("GET", "/api/boards/{board_id}/assignees"): MEMBERS,
     ("DELETE", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
     ("GET", "/api/events"): "the SSE stream for the UI",
     ("POST", "/api/sessions/{ref}/activity"): "the Stop hook's keep-alive, no user meaning (D7)",

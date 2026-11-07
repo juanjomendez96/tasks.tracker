@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BoardView, IdeaSort, SessionFilters } from "./types";
+import type { BoardView, IdeaSort, MyWorkStatus, SessionFilters } from "./types";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
@@ -16,6 +16,12 @@ export const useProjectActivity = (projectId: number) =>
 export const useSecurityEvents = () =>
   useQuery({ queryKey: ["security-events"], queryFn: api.securityEvents });
 export const useAllBoards = () => useQuery({ queryKey: ["boards"], queryFn: api.allBoards });
+/** Who may be assigned on a board (TT-041). */
+export const useAssignees = (boardId: number) =>
+  useQuery({ queryKey: ["assignees", boardId], queryFn: () => api.assignees(boardId) });
+/** My work: tasks assigned to me and my personal tasks (TT-041). */
+export const useMyWork = (status: MyWorkStatus) =>
+  useQuery({ queryKey: ["my-work", status], queryFn: () => api.myWork(status) });
 export const useBoardView = (project: string, board: string) =>
   useQuery({
     queryKey: ["board", project, board],

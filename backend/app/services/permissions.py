@@ -5,12 +5,22 @@ admin (administer the project and its members). A person has a role per project 
 a board membership replaces it on that board only. An application auditor is an auditor of every
 project without any stored row. Nobody else sees a project they are not a member of, not even an
 application admin: for them it does not exist.
+
+A personal project (TT-041, ADR-0012) belongs to one person: its owner is its project admin and
+nobody else has any role there, whatever memberships exist, application admins and auditors included.
 """
 
-from sqlalchemy import ColumnElement, select, true
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AppRole, BoardMembership, MemberRole, ProjectMembership, User
+from app.models import (
+    AppRole,
+    BoardMembership,
+    MemberRole,
+    Project,
+    ProjectMembership,
+    User,
+)
 from app.services.errors import Forbidden, NotFound
 from app.services.principal import Principal
 
@@ -35,23 +45,49 @@ def require_not_auditor(principal: Principal) -> None:
         raise Forbidden("auditors can only read")
 
 
+def _others_personal(principal: Principal):
+    """The ids of other people's personal projects: never visible (ADR-0012)."""
+    return select(Project.id).where(
+        Project.personal_owner_id.is_not(None), Project.personal_owner_id != principal.user_id
+    )
+
+
 def visible_clause(principal: Principal, column) -> ColumnElement[bool]:
     """`column IN visible projects`, for filtering rows that carry a project id."""
     if principal.app_role == AppRole.auditor.value:
-        return true()
-    return column.in_(
-        select(ProjectMembership.project_id).where(ProjectMembership.user_id == principal.user_id)
+        # Every project but other people's personal ones (rows without a project stay visible).
+        return or_(column.is_(None), column.not_in(_others_personal(principal)))
+    member_of = select(ProjectMembership.project_id).where(
+        ProjectMembership.user_id == principal.user_id
+    )
+    own = select(Project.id).where(Project.personal_owner_id == principal.user_id)
+    return or_(
+        and_(column.in_(member_of), column.not_in(_others_personal(principal))),
+        column.in_(own),
     )
 
 
 async def project_role(db: AsyncSession, principal: Principal, project_id: int) -> str | None:
-    """The person's role in a project: their membership, else auditor for application auditors."""
-    role = await db.scalar(
-        select(ProjectMembership.role).where(
-            ProjectMembership.project_id == project_id,
-            ProjectMembership.user_id == principal.user_id,
+    """The person's role in a project: the owner's admin role on a personal project (nobody
+    else's), else their membership, else auditor for application auditors."""
+    found = (
+        await db.execute(
+            select(Project.personal_owner_id, ProjectMembership.role)
+            .outerjoin(
+                ProjectMembership,
+                and_(
+                    ProjectMembership.project_id == Project.id,
+                    ProjectMembership.user_id == principal.user_id,
+                ),
+            )
+            .where(Project.id == project_id)
         )
-    )
+    ).first()
+    if found is None:
+        return None
+    owner, role = found
+    if owner is not None:
+        return MemberRole.admin.value if owner == principal.user_id else None
     if role is None and principal.app_role == AppRole.auditor.value:
         return MemberRole.auditor.value
     return role
@@ -60,7 +96,8 @@ async def project_role(db: AsyncSession, principal: Principal, project_id: int) 
 async def role_for(
     db: AsyncSession, principal: Principal, project_id: int, board_id: int | None = None
 ) -> str | None:
-    """The role on a board: the board override if there is one, else the project role."""
+    """The role on a board: the board override if there is one, else the project role.
+    (A personal project has no board roles: the members service refuses them.)"""
     role = await project_role(db, principal, project_id)
     if role is None or board_id is None:
         return role
@@ -98,3 +135,63 @@ async def can_see(db: AsyncSession, principal: Principal, project_id: int) -> bo
         return False
     await db.refresh(user)
     return await project_role(db, principal, project_id) is not None
+
+
+async def writers(db: AsyncSession, project_id: int, board_id: int) -> set[int]:
+    """The people who may write on a board (TT-041: who can be assigned there). On a personal
+    project only its owner; elsewhere the project role, replaced by a board override."""
+    owner = await db.scalar(select(Project.personal_owner_id).where(Project.id == project_id))
+    if owner is not None:
+        return {owner}
+    rows = await db.execute(
+        select(ProjectMembership.user_id, ProjectMembership.role, BoardMembership.role)
+        .outerjoin(
+            BoardMembership,
+            and_(
+                BoardMembership.user_id == ProjectMembership.user_id,
+                BoardMembership.board_id == board_id,
+            ),
+        )
+        .where(ProjectMembership.project_id == project_id)
+    )
+    return {uid for uid, role, override in rows if RANK[override or role] >= NEEDS["write"]}
+
+
+async def who_can_see(db: AsyncSession, pairs: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """Of (project id, user id) pairs, those whose person can see the project right now: an
+    enabled account and a role there (`project_role`'s rule, for many pairs in three queries)."""
+    if not pairs:
+        return set()
+    project_ids = {p for p, _ in pairs}
+    user_ids = {u for _, u in pairs}
+    people = {u.id: u for u in await db.scalars(select(User).where(User.id.in_(user_ids)))}
+    owners = dict(
+        (
+            await db.execute(
+                select(Project.id, Project.personal_owner_id).where(Project.id.in_(project_ids))
+            )
+        ).all()
+    )
+    members = set(
+        (
+            await db.execute(
+                select(ProjectMembership.project_id, ProjectMembership.user_id).where(
+                    ProjectMembership.project_id.in_(project_ids),
+                    ProjectMembership.user_id.in_(user_ids),
+                )
+            )
+        ).all()
+    )
+    seen = set()
+    for project_id, user_id in pairs:
+        user = people.get(user_id)
+        if user is None or user.disabled_at is not None:
+            continue
+        owner = owners.get(project_id)
+        if owner is not None:
+            ok = owner == user_id
+        else:
+            ok = (project_id, user_id) in members or user.app_role == AppRole.auditor.value
+        if ok:
+            seen.add((project_id, user_id))
+    return seen

@@ -98,6 +98,8 @@ class ProjectOut(ORM):
     settings: ProjectSettings
     # The caller's role in this project (admin, editor, reviewer, auditor); the UI hides what it forbids.
     my_role: str | None = None
+    # The caller's own personal project (TT-041): nobody else ever sees one.
+    personal: bool = False
 
 
 # --- Boards & columns --------------------------------------------------------
@@ -256,6 +258,7 @@ class TaskCreate(BaseModel):
     fields: dict[str, Any] = {}
     idea_id: int | None = None
     parent_id: int | None = None  # makes this a subtask
+    assignee_id: int | None = None  # someone who may write on the board (TT-041)
 
     _urls = field_validator("pull_requests")(clean_urls)
 
@@ -271,6 +274,7 @@ class TaskUpdate(BaseModel):
     start_date: date | None = None  # null clears it
     milestone_id: int | None = None  # null clears it; project admins only
     parent_id: int | None = None  # a task id makes it a subtask; null makes it a normal task
+    assignee_id: int | None = None  # null unassigns; only someone who may write on the board
     # Merged into the existing values; a null value clears that field.
     fields: dict[str, Any] | None = None
 
@@ -312,6 +316,9 @@ class TaskOut(ORM):
     parent_key: str | None = None  # "TT-003" on a subtask, so its card can say whose it is
     link_count: int = 0
     blocked: bool = False  # an unfinished task blocks this one
+    assignee_id: int | None = None
+    assignee: str | None = None  # the assignee's username (TT-041)
+    assignee_access: bool = True  # False once the assignee can no longer see the task
     created_at: datetime
     updated_at: datetime
 
@@ -383,6 +390,28 @@ class BoardViewOut(BaseModel):
     views: list[ViewOut]
     fields: list[FieldOut]
     tags: list[TagOut]
+
+
+# --- My work (TT-041) --------------------------------------------------------
+class MyBoardOut(BaseModel):
+    """A board that holds some of my work, with what a card needs to be moved there."""
+
+    id: int
+    slug: str
+    name: str
+    project_id: int
+    project_slug: str
+    project_name: str
+    project_color: str
+    personal: bool
+    can_write: bool  # may I move cards there (editor or admin on this board)
+    columns: list[ColumnOut]
+
+
+class MyWorkOut(BaseModel):
+    personal: ProjectOut  # my personal project, made on first use
+    boards: list[MyBoardOut]
+    tasks: list[TaskOut]
 
 
 # --- Ideas -------------------------------------------------------------------

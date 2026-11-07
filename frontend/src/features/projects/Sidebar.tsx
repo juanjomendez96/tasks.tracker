@@ -2,6 +2,8 @@ import { Command } from "cmdk";
 import {
   ChevronRight,
   Lightbulb,
+  ListTodo,
+  Lock,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -108,13 +110,15 @@ export function Sidebar() {
   const { peek, stop, onMouseEnter, onMouseLeave } = usePeek(folded, menuOpen);
   // while peeking the open layout floats over the page; the rail keeps its place
   const collapsed = folded && !peek;
-  const { data: projects = [] } = useProjects();
+  const { data: all = [] } = useProjects();
+  const projects = all.filter((p) => !p.personal); // "Personal" is its own entry (TT-041)
   const { data: boards = [] } = useAllBoards();
   const navigate = useNavigate();
   const me = useMe();
   const [palette, setPalette] = useState(false);
   const [creating, setCreating] = useState(false);
   const currentSlug = useMatch("/p/:slug/*")?.params.slug;
+  const onPersonal = !!currentSlug && all.some((p) => p.personal && p.slug === currentSlug);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -286,6 +290,8 @@ export function Sidebar() {
         <nav className="flex flex-col gap-0.5" aria-label="Sections">
           {!collapsed && <Label>Workspace</Label>}
           {[
+            { to: "/me", icon: <ListTodo size={15} />, label: "My work" },
+            { to: "/me/personal", icon: <Lock size={15} />, label: "Personal" },
             { to: "/ideas", icon: <Lightbulb size={15} />, label: "All ideas" },
             {
               to: "/sessions",
@@ -305,7 +311,10 @@ export function Sidebar() {
               aria-label={l.label}
               title={l.label}
               className={(s) =>
-                cn(link(s), collapsed && "justify-center px-1.5")
+                cn(
+                  link({ isActive: s.isActive || (l.to === "/me/personal" && onPersonal) }),
+                  collapsed && "justify-center px-1.5",
+                )
               }
             >
               {l.icon}

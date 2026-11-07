@@ -186,6 +186,41 @@ async def get_parent(
     return (await links.refs(db, {task.parent_id}))[task.parent_id]
 
 
+NOT_ASSIGNABLE = "this person cannot be assigned here: only editors and admins of the board can"
+
+
+async def _assignee(db: AsyncSession, project_id: int, board_id: int, user_id: int) -> User:
+    """The user to assign, if they may write on the board and their account is enabled (TT-041).
+    One message for every refusal, so it does not tell whether an account exists."""
+    user = await db.get(User, user_id)
+    if (
+        user is None
+        or user.disabled_at is not None
+        or user_id not in await permissions.writers(db, project_id, board_id)
+    ):
+        raise Invalid(NOT_ASSIGNABLE)
+    return user
+
+
+async def resolve_assignee(db: AsyncSession, principal: Principal, ref: str) -> int | None:
+    """MCP's `assignee`: "" (nobody), "me", or a username. An unknown username gets the same
+    answer as a person who may not be assigned."""
+    ref = ref.strip().lower()
+    if not ref:
+        return None
+    if ref == "me":
+        return principal.user_id
+    user_id = await db.scalar(select(User.id).where(User.username == ref))
+    if user_id is None:
+        raise Invalid(NOT_ASSIGNABLE)
+    return user_id
+
+
+def _record_assignment(db: AsyncSession, principal: Principal, task: Task) -> None:
+    username = task.assignee_user.username if task.assignee_user else None
+    events.record(db, "task", task.id, "assigned", principal, {"assignee": username})
+
+
 def _check_dates(start: date | None, due: date | None) -> None:
     """A task cannot start after it is due (the roadmap would draw a bar of negative length)."""
     if start is not None and due is not None and start > due:
@@ -216,6 +251,9 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
     milestone = None
     if data.milestone_id is not None:
         milestone = await milestones.for_task(db, principal, project.id, data.milestone_id)
+    assignee = None
+    if data.assignee_id is not None:
+        assignee = await _assignee(db, project.id, board.id, data.assignee_id)
     # Hand out the next number atomically, so concurrent creates never share one.
     number = await db.scalar(
         update(Project)
@@ -242,11 +280,14 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
         fields=values,
         idea_id=data.idea_id,
         parent_id=data.parent_id,
+        assignee_user=assignee,
         position=await _end_position(db, column.id),
     )
     db.add(task)
     await db.flush()
     events.record(db, "task", task.id, "created", principal, {"title": task.title})
+    if assignee is not None:
+        _record_assignment(db, principal, task)
     await session_links.link_from_change(db, principal, task.id, "created")
     await db.commit()
     events.publish("task.created", {"id": task.id, "project_id": task.project_id}, task.project_id)
@@ -277,6 +318,16 @@ async def update_task(
                     db, principal, task.project_id, "administer",
                     missing=f"task {task_id} not found",
                 )  # fmt: skip
+    assigned = False
+    if "assignee_id" in changes:
+        wanted = changes.pop("assignee_id")
+        if wanted != task.assignee_id:  # the same person again is no change
+            board_id = await db.scalar(select(Column.board_id).where(Column.id == task.column_id))
+            user = None
+            if wanted is not None:
+                user = await _assignee(db, task.project_id, board_id, wanted)
+            task.assignee_user = user
+            assigned = True
     before = {key: getattr(task, key) for key in changes}
     if "fields" in changes:
         # None for the whole dict means "no change"; per-key None clears that field.
@@ -297,6 +348,9 @@ async def update_task(
         if values:
             payload["values"] = values  # what they became, so the history can say it
         events.record(db, "task", task.id, "updated", principal, payload)
+    if assigned:
+        _record_assignment(db, principal, task)
+    if changed or assigned:
         await session_links.link_from_change(db, principal, task.id, "worked_on")
     await db.commit()
     events.publish("task.updated", {"id": task.id, "project_id": task.project_id}, task.project_id)
@@ -355,6 +409,8 @@ async def search_tasks(
     board_id: int | None = None,
     priority: str | None = None,
     field_values: dict | None = None,
+    assignee_id: int | None = None,
+    unassigned: bool = False,
 ) -> list[Task]:
     stmt = select(Task).order_by(Task.column_id, Task.position).limit(limit)
     if project_id is not None:
@@ -368,6 +424,10 @@ async def search_tasks(
         stmt = stmt.where(Task.column_id == column_id)
     if priority:
         stmt = stmt.where(Task.priority == priority)
+    if assignee_id is not None:
+        stmt = stmt.where(Task.assignee_id == assignee_id)
+    if unassigned:
+        stmt = stmt.where(Task.assignee_id.is_(None))
     if field_values:
         stmt = stmt.where(Task.fields.contains(field_values))
     if tag:
@@ -475,6 +535,9 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
             old = columns.get(payload.get("from"), "another column")
             new = columns.get(payload.get("to"), "another column")
             return f"Moved from {old} to {new}"
+        case "assigned":
+            name = payload.get("assignee")
+            return f"Assigned to {name}" if name else "Unassigned"
         case "pull_request_added":
             return f"Added pull request {payload.get('url', '')}".strip()
         case "linked":

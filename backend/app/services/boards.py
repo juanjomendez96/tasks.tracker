@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app import schemas
-from app.models import Board, Column, Project, Task
+from app.models import Board, Column, Project, Task, User
 from app.services import events, fields, links, permissions, projects, tags
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -105,6 +105,21 @@ async def get_board(
         raise NotFound(missing)
     await permissions.authorize(db, principal, board.project_id, action, missing=missing)
     return board
+
+
+async def assignees(
+    db: AsyncSession, principal: Principal, board_id: int
+) -> list[schemas.CandidateOut]:
+    """Who may be assigned on a board (TT-041): its writers with an enabled account."""
+    board = await get_board(db, principal, board_id)
+    ids = await permissions.writers(db, board.project_id, board.id)
+    rows = await db.scalars(
+        select(User).where(User.id.in_(ids), User.disabled_at.is_(None)).order_by(User.username)
+    )
+    return [
+        schemas.CandidateOut(id=u.id, username=u.username, display_name=u.display_name)
+        for u in rows
+    ]
 
 
 async def update_board(

@@ -30,6 +30,8 @@ import type {
   Me,
   Member,
   Candidate,
+  MyWork,
+  MyWorkStatus,
   MemberRole,
   User,
   AppRole,
@@ -223,6 +225,11 @@ export const api = {
   clearBoardRole: (boardId: number, userId: number) =>
     request<void>(`/boards/${boardId}/members/${userId}`, send("DELETE")),
   allBoards: () => request<Board[]>("/boards"),
+  /** Who may be assigned on a board: its editors and admins (TT-041). */
+  assignees: (boardId: number) => request<Candidate[]>(`/boards/${boardId}/assignees`),
+  /** My personal project, made on first use (TT-041). */
+  personalProject: () => request<Project>("/me/personal"),
+  myWork: (status: MyWorkStatus) => request<MyWork>(`/me/tasks${qs({ status })}`),
   boardView: (project: string, board: string) =>
     request<BoardView>(`/projects/${project}/boards/${board}`),
   createBoard: (projectId: number, data: { name: string; copy_columns_from?: number }) =>
@@ -282,12 +289,16 @@ export const api = {
     due_date?: string;
     start_date?: string;
     tags?: string[];
+    assignee_id?: number;
   }) =>
     request<Task>("/tasks", send("POST", data)),
   updateTask: (
     id: number,
     data: Partial<
-      Pick<Task, "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date" | "start_date" | "milestone_id">
+      Pick<
+        Task,
+        "title" | "description" | "output" | "pull_requests" | "priority" | "tags" | "due_date" | "start_date" | "milestone_id" | "assignee_id"
+      >
     > & {
       fields?: Record<string, FieldValue | null>;
     },

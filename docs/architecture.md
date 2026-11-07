@@ -58,7 +58,8 @@ Every write goes through the same path, whether it comes from the UI or from Cla
    as `task.updated`.
 5. `app/services/events.py` puts the event on the queue of every connected subscriber.
 6. The `/api/events` endpoint streams the queue to the browser as SSE. Before it sends an event, it checks
-   that the subscriber may still see the project (`permissions.can_see`).
+   that the subscriber may still see the project (`permissions.can_see`), so a personal project's events
+   reach its owner only (TT-041).
 7. [`frontend/src/lib/sse.ts`](../frontend/src/lib/sse.ts) listens for the named events. It maps the
    prefix of each event (`task` in `task.updated`) to TanStack Query keys, and invalidates them.
 8. TanStack Query refetches those queries, and the UI redraws.
@@ -198,7 +199,10 @@ CORS is limited to `CORS_ORIGINS` (default `http://localhost:5173`; it follows `
 ### Roles
 
 The application role and the project roles are described in [data-model.md](data-model.md#roles). Each
-service checks them in `services/permissions.py`, and the API and MCP share that check.
+service checks them in `services/permissions.py`, and the API and MCP share that check. A personal project
+(TT-041) is the one exception to "application auditors read every project": `project_role`,
+`visible_clause` and `can_see` give it to its owner only
+([ADR-0012](adr/0012-personal-projects-are-visible-only-to-their-owner.md)).
 
 ## The MCP mount
 

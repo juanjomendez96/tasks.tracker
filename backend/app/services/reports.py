@@ -20,8 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.config import settings
-from app.models import MemberRole, Project, ProjectMembership, ReportRun, ReportSchedule, User
-from app.services import analytics, audit, boards, clock, crypto, export, projects
+from app.models import MemberRole, Project, ReportRun, ReportSchedule, User
+from app.services import analytics, audit, boards, clock, crypto, export, permissions, projects
 from app.services.errors import Forbidden, Invalid, NotFound
 from app.services.principal import Principal
 
@@ -320,12 +320,7 @@ async def _owner_may_run(
     user = await db.get(User, schedule.created_by)
     if user is None or user.disabled_at is not None:
         return None, "the person who scheduled this report is disabled"
-    role = await db.scalar(
-        select(ProjectMembership.role).where(
-            ProjectMembership.project_id == schedule.project_id,
-            ProjectMembership.user_id == user.id,
-        )
-    )
+    role = await permissions.project_role(db, _owner(user), schedule.project_id)
     if role != MemberRole.admin.value:
         return None, "the person who scheduled this report is no longer a project admin"
     return user, None

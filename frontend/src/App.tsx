@@ -12,6 +12,8 @@ import { SignIn } from "@/features/auth/SignIn";
 import { Board } from "@/features/board/Board";
 import { CanvasPage } from "@/features/canvas/CanvasPage";
 import { Ideas } from "@/features/ideas/Ideas";
+import { MyWork } from "@/features/me/MyWork";
+import { PersonalRedirect } from "@/features/me/PersonalRedirect";
 import { NewProjectDialog } from "@/features/projects/NewProjectDialog";
 import { ProjectIndex, ProjectLayout } from "@/features/projects/ProjectLayout";
 import { Sidebar } from "@/features/projects/Sidebar";
@@ -28,7 +30,8 @@ function Home() {
   const me = useMe();
   const [creating, setCreating] = useState(false);
   if (!projects) return null;
-  if (projects[0]) return <Navigate to={`/p/${projects[0].slug}`} replace />;
+  const first = projects.find((p) => !p.personal); // the personal board has its own entry (TT-041)
+  if (first) return <Navigate to={`/p/${first.slug}`} replace />;
   if (me?.app_role !== "admin")
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
@@ -79,6 +82,8 @@ function Workspace() {
             <Route path="roadmap" element={<RoadmapRoute />} />
             <Route path="settings" element={<Settings />} />
           </Route>
+          <Route path="/me" element={<MyWork />} />
+          <Route path="/me/personal" element={<PersonalRedirect />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/sessions" element={<Sessions />} />
           <Route path="/settings/security" element={<SecuritySettings />} />

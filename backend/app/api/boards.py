@@ -18,6 +18,12 @@ async def list_all_boards(db: AsyncSession = DB, who: Principal = WHO):
     return await svc.list_all_boards(db, who)
 
 
+@router.get("/boards/{board_id}/assignees", response_model=list[schemas.CandidateOut])
+async def board_assignees(board_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    """Who may be assigned on this board: its editors and admins (TT-041)."""
+    return await svc.assignees(db, who, board_id)
+
+
 @router.patch("/boards/{board_id}", response_model=schemas.BoardOut)
 async def update_board(
     board_id: int, data: schemas.BoardUpdate, db: AsyncSession = DB, who: Principal = WHO

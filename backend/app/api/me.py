@@ -1,4 +1,5 @@
-"""The signed-in person's own preferences (TT-040). Thin: the rules live in services/preferences.py."""
+"""The signed-in person's own things: preferences (TT-040), personal project (TT-041).
+Thin: the rules live in the services."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
+from app.services import my_work, projects
 from app.services import preferences as svc
 from app.services.principal import Principal
 
@@ -23,3 +25,21 @@ async def update_preferences(
     data: schemas.PreferencesIn, db: AsyncSession = DB, who: Principal = WHO
 ):
     return await svc.update_preferences(db, who, data.model_dump(exclude_unset=True))
+
+
+@router.get("/personal", response_model=schemas.ProjectOut)
+async def personal_project(db: AsyncSession = DB, who: Principal = WHO):
+    """The caller's personal project, made on first use (only they can see it)."""
+    return await projects.get_project(db, who, projects.PERSONAL)
+
+
+@router.get("/tasks", response_model=schemas.MyWorkOut)
+async def my_tasks(
+    status: my_work.Status = "open",
+    project: str | None = None,
+    due: my_work.Due | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """My work: tasks assigned to me where I can see them, and my personal tasks."""
+    return await my_work.list_my_tasks(db, who, status, project, due)

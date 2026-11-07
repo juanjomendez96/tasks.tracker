@@ -3,19 +3,19 @@ import { useEffect } from "react";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
-  task: ["board", "idea", "sessions", "session", "task-sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags"],
-  link: ["board", "links", "activity", "roadmap"],
+  task: ["board", "idea", "sessions", "session", "task-sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags", "my-work"],
+  link: ["board", "links", "activity", "roadmap", "my-work"],
   milestone: ["milestones", "board", "activity", "roadmap"],
   comment: ["comments", "note-comments", "canvas", "activity"],
   note: ["canvas", "activity"],
   note_group: ["canvas", "activity"],
-  column: ["board", "roadmap"],
-  board: ["board", "boards", "idea", "activity", "roadmap"],
+  column: ["board", "roadmap", "my-work"],
+  board: ["board", "boards", "idea", "activity", "roadmap", "my-work"],
   field: ["board"],
   tag: ["board", "tags"],
   view: ["board"],
-  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity"],
-  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates"],
+  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity", "my-work"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "my-work"],
   idea: ["ideas", "idea", "activity", "roadmap"],
   session: ["sessions", "session", "task-sessions"],
 };

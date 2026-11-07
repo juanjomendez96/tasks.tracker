@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/auth";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
 import { useBoardView, useInvalidating, useMoveTask, useProjects } from "@/lib/queries";
 import type { Filters, Task, TaskRef } from "@/lib/types";
@@ -57,14 +58,15 @@ export function Board() {
   const collapsed = useCollapsedColumns(view?.board.id ?? 0);
   const { data: projects } = useProjects();
   const canEdit = projects?.find((p) => p.slug === slug)?.my_role === "admin";
+  const me = useMe()?.username;
 
   const visible = useMemo(
     () =>
       view?.columns.map((c) => ({
         ...c,
-        tasks: c.tasks.filter((t) => matches(t, filters, view.fields)),
+        tasks: c.tasks.filter((t) => matches(t, filters, view.fields, me)),
       })) ?? [],
-    [view, filters],
+    [view, filters, me],
   );
   const tagColors = useMemo(() => Object.fromEntries((view?.tags ?? []).map((t) => [t.name, t.color])), [view?.tags]);
 

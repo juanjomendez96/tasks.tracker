@@ -26,6 +26,7 @@ from app.services import (
     ideas,
     links,
     milestones,
+    my_work,
     people,
     projects,
     reports,
@@ -1114,14 +1115,19 @@ async def search_tasks(
     column: str | None = None,
     priority: Priority | None = None,
     fields: dict | None = None,
+    assignee: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
-    """Search tasks by text, tag, priority or custom field values (exact match).
+    """Search tasks by text, tag, priority, assignee or custom field values (exact match).
 
     `board` and `column` require `project`. `fields` e.g. {"skill": "fastapi"}.
+    `assignee` is a username, "me" or "none" (unassigned tasks).
     """
     principal = _principal()
     async with SessionLocal() as db:
+        assignee_id, unassigned = None, assignee == "none"
+        if assignee and not unassigned:
+            assignee_id = await tasks.resolve_assignee(db, principal, assignee)
         project_id = await _project_id(db, principal, project)
         if (board or column) and project_id is None:
             raise ValueError("`board` and `column` require `project`")
@@ -1142,6 +1148,8 @@ async def search_tasks(
             board_id=board_id,
             priority=priority.value if priority else None,
             field_values=fields,
+            assignee_id=assignee_id,
+            unassigned=unassigned,
         )
         return [_task(t) for t in rows]
 
@@ -1162,8 +1170,11 @@ async def create_task(
     start_date: str | None = None,
     due_date: str | None = None,
     milestone: str | None = None,
+    assignee: str | None = None,
 ) -> dict:
     """Create a task. `board` defaults to the first board, `column` to its first column.
+
+    `assignee` is a username or "me": someone who may edit on that board.
 
     `start_date` and `due_date` (YYYY-MM-DD) are when work starts and when it is due; the start
     cannot be after the due date.
@@ -1183,6 +1194,7 @@ async def create_task(
         milestone_id = None
         if milestone:
             milestone_id = (await milestones.resolve(db, principal, proj.id, milestone)).id
+        assignee_id = await tasks.resolve_assignee(db, principal, assignee) if assignee else None
         task = await tasks.create_task(
             db,
             principal,
@@ -1201,6 +1213,7 @@ async def create_task(
                 start_date=start_date or None,
                 due_date=due_date or None,
                 milestone_id=milestone_id,
+                assignee_id=assignee_id,
                 source=Source.mcp,
             ),
         )
@@ -1221,8 +1234,12 @@ async def update_task(
     due_date: str | None = None,
     milestone: str | None = None,
     parent: int | str | None = None,
+    assignee: str | None = None,
 ) -> dict:
     """Update a task. Only values you pass change; tags and pull_requests replace the list.
+
+    `assignee` is a username or "me" (someone who may edit on the task's board), or "" to
+    unassign.
 
     `start_date` and `due_date` are YYYY-MM-DD, or "" to clear them; the start cannot be after
     the due date.
@@ -1252,6 +1269,8 @@ async def update_task(
         task_id = await tasks.resolve_id(db, principal, task_id)
         if parent is not None:  # "" makes it a normal task
             given["parent_id"] = await tasks.resolve_id(db, principal, parent) if parent else None
+        if assignee is not None:  # "" unassigns
+            given["assignee_id"] = await tasks.resolve_assignee(db, principal, assignee)
         if milestone is not None:  # "" takes the task out of its milestone
             if milestone == "":
                 given["milestone_id"] = None
@@ -1413,6 +1432,31 @@ async def move_task(
             db, principal, task_id, schemas.TaskMove(column_id=col.id, before_id=first)
         )
         return _task(moved)
+
+
+@tool
+async def list_my_tasks(
+    status: Literal["open", "done", "all"] = "open",
+    project: str | None = None,
+    due: Literal["overdue", "week", "later", "none"] | None = None,
+) -> list[dict]:
+    """My work: every task assigned to me on a board I can see, plus my personal tasks.
+
+    `status` is open (default), done or all. `project` narrows it to one project (slug, id, or
+    "personal" for my personal project). `due` is overdue, week (the next 7 days), later or none.
+    Each task names its `project` (slug), `board` and `column`.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        work = await my_work.list_my_tasks(db, principal, status, project, due)
+        where = {c.id: (b.project_slug, b.name, c.name) for b in work.boards for c in b.columns}
+        return [
+            {
+                **t.model_dump(mode="json"),
+                **dict(zip(("project", "board", "column"), where[t.column_id], strict=True)),
+            }
+            for t in work.tasks
+        ]
 
 
 # --- Ideas -------------------------------------------------------------------

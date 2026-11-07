@@ -4,7 +4,15 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import AppRole, Board, BoardMembership, MemberRole, ProjectMembership, User
+from app.models import (
+    AppRole,
+    Board,
+    BoardMembership,
+    MemberRole,
+    Project,
+    ProjectMembership,
+    User,
+)
 from app.services import audit, events, projects
 from app.services.boards import get_board
 from app.services.errors import Invalid, NotFound
@@ -20,7 +28,7 @@ async def list_members(
     if principal.app_role == AppRole.admin.value:
         await projects.get_project_for_access(db, principal, project_id)
     else:
-        await projects.get_project(db, principal, project_id)
+        projects.refuse_personal(await projects.get_project(db, principal, project_id))
     rows = (
         await db.execute(
             select(ProjectMembership, User.username)
@@ -161,6 +169,7 @@ async def set_board_member(
 ) -> None:
     """Give a project member a different role on one board (never admin)."""
     board = await get_board(db, principal, board_id, "administer")
+    projects.refuse_personal(await db.get(Project, board.project_id))
     if role not in BOARD_ROLES:
         raise Invalid(f"a board role is one of {list(BOARD_ROLES)}; admins are project-wide")
     await _member(db, board.project_id, user_id)
@@ -189,6 +198,7 @@ async def remove_board_member(
     db: AsyncSession, principal: Principal, board_id: int, user_id: int
 ) -> None:
     board = await get_board(db, principal, board_id, "administer")
+    projects.refuse_personal(await db.get(Project, board.project_id))
     result = await db.execute(
         delete(BoardMembership).where(
             BoardMembership.board_id == board.id, BoardMembership.user_id == user_id

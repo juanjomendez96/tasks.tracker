@@ -25,7 +25,8 @@ The role each group of tools needs:
 
 | Group | Tools | Role needed |
 |---|---|---|
-| Reads | `list_projects`, `get_board`, `list_boards`, `get_project_activity`, `list_fields`, `list_tags`, `list_views`, `search_tasks`, `get_task`, `get_task_history`, `list_task_sessions`, `list_ideas`, `get_idea`, the board resource, `plan_next_steps` | Any role on the project. Application auditors read every project. `list_projects` and `list_boards` list only the projects the person can see. |
+| Reads | `list_projects`, `get_board`, `list_boards`, `get_project_activity`, `list_fields`, `list_tags`, `list_views`, `search_tasks`, `get_task`, `get_task_history`, `list_task_sessions`, `list_ideas`, `get_idea`, the board resource, `plan_next_steps` | Any role on the project. Application auditors read every project except other people's personal projects. `list_projects` and `list_boards` list only the projects the person can see. |
+| My work | `list_my_tasks` | Anyone signed in: the caller's own work only (TT-041). |
 | Comments | `add_comment`, `add_note_comment` | Reviewer or above. |
 | Content | `create_task`, `update_task`, `delete_task`, `move_task`, `add_pull_request`, `link_tasks`, `unlink_tasks`, `delete_comment`, `add_idea`, `update_idea`, `delete_idea`, `promote_idea`, `create_view`, `update_view`, `delete_view` | Editor or above. A board role on the board replaces the project role there. |
 | Project structure | `update_project`, `create_board`, `update_board`, `reorder_boards`, `add_column`, `update_column`, `reorder_columns`, `define_field`, `update_field`, `set_tag_color`, `clear_tag_color`, `create_milestone`, `list_milestones`, `update_milestone`, `delete_milestone` | Project admin. |
@@ -42,6 +43,10 @@ The role each group of tools needs:
 A project the person cannot see is reported as not found. A tool that the role does not allow fails with
 the message the REST API gives for the same request.
 
+Each person has a **personal project** (TT-041, ADR-0012): `project: "personal"` names the caller's own,
+made on first use, where they are project admin. Nobody else can see it, application admins and auditors
+included: for them it is not found. It has no members and cannot be deleted.
+
 Conventions used below:
 
 - Arguments are listed as `name` (type, default). An argument with no default is required.
@@ -51,8 +56,11 @@ Conventions used below:
   exception is `link_task_to_session`, which takes a numeric `task_id` only.
 - `field` is a custom field's key (for example `skill`) or its id. Comments, ideas, milestones, saved
   views, notes, note groups, report schedules and runs are addressed by their numeric id.
-- An argument that can be cleared (`start_date`, `due_date`, `parent`, `milestone` on `update_task`) takes
-  `""` to clear it; leaving it out keeps the value.
+- An argument that can be cleared (`start_date`, `due_date`, `parent`, `milestone`, `assignee` on
+  `update_task`) takes `""` to clear it; leaving it out keeps the value.
+- `assignee` is a username or `"me"`. Only someone who may edit on the task's board (editor or admin there,
+  the owner on a personal project) can be assigned; anyone else, or an unknown username, gets the same
+  refusal.
 - A tool that deletes something returns `{"deleted": <id, slug, name or key>}`.
 - `session` is a Claude Code session id (the external id; the SessionStart hook tells Claude which) or the internal id.
 - Tasks changed through these tools are linked to the caller's most recent open session automatically.
@@ -105,15 +113,16 @@ Conventions used below:
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `search_tasks` | `query` (str), `project` (str), `board` (str, needs `project`), `tag` (str), `column` (str, needs `project`), `priority` (see above), `fields` (object, e.g. `{"skill": "fastapi"}`), `limit` (int, `50`) | Search tasks by text, tag, priority or custom field values (exact match). |
+| `search_tasks` | `query` (str), `project` (str), `board` (str, needs `project`), `tag` (str), `column` (str, needs `project`), `priority` (see above), `fields` (object, e.g. `{"skill": "fastapi"}`), `assignee` (str: a username, `"me"` or `"none"`), `limit` (int, `50`) | Search tasks by text, tag, priority, assignee or custom field values (exact match). |
 | `get_task` | `task_id` (key or id) | One task in full, including its output, its links to other tasks and its comments. |
-| `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id), `start_date` (str, `YYYY-MM-DD`), `due_date` (str, `YYYY-MM-DD`), `milestone` (str, a milestone's name or id) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. `start_date` cannot be after `due_date`. `milestone` needs project admin. |
-| `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object), `start_date` and `due_date` (str, `YYYY-MM-DD`, or `""` to clear), `parent` (key or id, or `""` to make it a normal task), `milestone` (str, a name or id, or `""` to clear) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. Setting or clearing `milestone` needs project admin; the other values need editor. |
+| `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id), `start_date` (str, `YYYY-MM-DD`), `due_date` (str, `YYYY-MM-DD`), `milestone` (str, a milestone's name or id), `assignee` (str, a username or `"me"`) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. `start_date` cannot be after `due_date`. `milestone` needs project admin. |
+| `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object), `start_date` and `due_date` (str, `YYYY-MM-DD`, or `""` to clear), `parent` (key or id, or `""` to make it a normal task), `milestone` (str, a name or id, or `""` to clear), `assignee` (str, a username or `"me"`, or `""` to unassign) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. Setting or clearing `milestone` needs project admin; the other values need editor. |
 | `delete_task` | `task_id` (key or id) | Delete a task. Its subtasks stay, as normal tasks. There is no undo. |
 | `get_task_history` | `task_id` (key or id) | The task's history, newest first, as the task dialog shows it. |
 | `list_task_sessions` | `task_id` (key or id) | The Claude sessions that created, worked on or completed the task. |
 | `move_task` | `task_id` (key or id), `column` (str), `board` (str, defaults to the task's board), `position` (`top` or `bottom`, `bottom`) | Move a task to a column (by name or id), optionally on another board of its project. |
 | `add_pull_request` | `task_id` (key or id), `url` (str) | Attach a pull request link to a task without touching the ones already there. |
+| `list_my_tasks` | `status` (`open`, `done` or `all`, `open`), `project` (str, or `"personal"`), `due` (`overdue`, `week`, `later` or `none`) | My work: every task assigned to the caller on a project they can see now, plus the tasks of their personal project. Each task adds its `project` (slug), `board` and `column`. `week` is today to 7 days ahead. |
 
 ## Links and comments
 
