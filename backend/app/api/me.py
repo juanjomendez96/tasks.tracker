@@ -1,13 +1,13 @@
 """The signed-in person's own things: preferences (TT-040), personal project (TT-041).
 Thin: the rules live in the services."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
-from app.services import my_work, projects
+from app.services import my_work, notifications, projects
 from app.services import preferences as svc
 from app.services.principal import Principal
 
@@ -43,3 +43,21 @@ async def my_tasks(
 ):
     """My work: tasks assigned to me where I can see them, and my personal tasks."""
     return await my_work.list_my_tasks(db, who, status, project, due)
+
+
+@router.get("/notifications", response_model=schemas.NotificationsOut)
+async def my_notifications(
+    limit: int = Query(20, ge=1, le=100),
+    before: int | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """My notifications (TT-059), newest first; `before` is an id, for the next page."""
+    return await notifications.list_mine(db, who, limit, before)
+
+
+@router.post("/notifications/read", response_model=schemas.UnreadOut)
+async def read_notifications(
+    data: schemas.NotificationsRead, db: AsyncSession = DB, who: Principal = WHO
+):
+    return {"unread": await notifications.mark_read(db, who, data.ids, data.all)}

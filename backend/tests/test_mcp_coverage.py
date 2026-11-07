@@ -20,6 +20,7 @@ COVERED = {
     ("GET", "/api/ideas"): "list_ideas",
     ("GET", "/api/me/personal"): "get_board",  # get_board(project="personal") (TT-041)
     ("GET", "/api/me/tasks"): "list_my_tasks",
+    ("GET", "/api/me/notifications"): "list_notifications",
     ("POST", "/api/ideas"): "add_idea",
     ("GET", "/api/ideas/{idea_id}"): "get_idea",
     ("PATCH", "/api/ideas/{idea_id}"): "update_idea",
@@ -132,6 +133,10 @@ EXCLUDED = {
     # The assignee picker's list: Claude assigns by username and the server checks (TT-041, D13).
     ("GET", "/api/boards/{board_id}/assignees"): MEMBERS,
     ("GET", "/api/ideas/{idea_id}/inventors"): MEMBERS,
+    # TT-059: Claude writes @username and the server decides who is told (G1a).
+    ("GET", "/api/tasks/{task_id}/mentionable"): MEMBERS,
+    # TT-059 D5: list_notifications is read only; people mark them read in the app.
+    ("POST", "/api/me/notifications/read"): "marking notifications read stays in the UI (D5)",
     ("DELETE", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
     # TT-056 D4: Claude follows the rules like a person; get_board shows them.
     ("PUT", "/api/boards/{board_id}/rules"): "column rules are set by people in the UI only",

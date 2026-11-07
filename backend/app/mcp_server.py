@@ -27,6 +27,7 @@ from app.services import (
     links,
     milestones,
     my_work,
+    notifications,
     people,
     projects,
     reports,
@@ -1467,6 +1468,26 @@ async def list_my_tasks(
             }
             for t in work.tasks
         ]
+
+
+@tool
+async def list_notifications(unread_only: bool = False, limit: int = 20) -> dict:
+    """My notifications, newest first: who mentioned me in a comment, on which task, and when.
+
+    Read only: it marks nothing read (people do that in the app). Each one has `unread`; `task` is
+    empty, with `access` false, when I can no longer see it. `unread` at the top counts all of them.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        mine = await notifications.list_mine(
+            db, principal, max(1, min(limit, 100)), unread_only=unread_only
+        )
+        return {
+            "unread": mine.unread,
+            "notifications": [
+                {**n.model_dump(mode="json"), "unread": n.read_at is None} for n in mine.items
+            ],
+        }
 
 
 # --- Ideas -------------------------------------------------------------------
