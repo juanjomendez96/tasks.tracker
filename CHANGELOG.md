@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.50](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.49...v0.0.50) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- Home gets My numbers and Ideas and Claude, and reads top to bottom (TT-065, TT-066) ([`25190b9`](https://github.com/juanjomendez96/tasks.tracker/commit/25190b97be7e50eb861e2aae97d20d4c004b0488)) ([#52](https://github.com/juanjomendez96/tasks.tracker/pull/52)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.49](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.48...v0.0.49) - 2026-11-07
 
 1 commit: 1 fix.
