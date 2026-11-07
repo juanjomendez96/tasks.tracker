@@ -18,6 +18,7 @@ export function Lane({
   collapsed = false,
   onToggle,
   onOpen,
+  onMove,
   onAdd,
 }: {
   /** Column whose `tasks` are already filtered. */
@@ -32,6 +33,8 @@ export function Lane({
   collapsed?: boolean;
   onToggle?: () => void;
   onOpen: (task: Task) => void;
+  /** On a phone, each card offers a column picker to move it without dragging (TT-052). */
+  onMove?: (task: Task, columnId: number) => void;
   onAdd: (columnId: number, title: string) => void;
 }) {
   const [options, setOptions] = useState(false);
@@ -82,7 +85,7 @@ export function Lane({
         aria-label={column.name}
         data-collapsed="true"
         className={cn(
-          "flex max-h-full w-11 shrink-0 animate-fade-in flex-col items-center gap-2 rounded-card bg-surface-2/70 px-1 py-2 transition-colors",
+          "flex max-h-full w-11 shrink-0 animate-fade-in flex-col max-md:snap-start items-center gap-2 rounded-card bg-surface-2/70 px-1 py-2 transition-colors",
           isOver && "bg-surface-2 ring-2 ring-accent/50",
         )}
         style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
@@ -106,7 +109,7 @@ export function Lane({
     <section
       aria-label={column.name}
       className={cn(
-        "flex max-h-full w-[var(--lane-width)] shrink-0 flex-col rounded-card bg-surface-2/70 p-2 transition-colors",
+        "flex max-h-full w-[var(--lane-width)] shrink-0 flex-col rounded-card bg-surface-2/70 p-2 transition-colors max-md:w-full max-md:snap-start",
         isOver && "bg-surface-2 ring-2 ring-accent/50",
       )}
       style={column.color ? { boxShadow: `inset 0 3px 0 ${column.color}` } : undefined}
@@ -132,7 +135,7 @@ export function Lane({
             type="button"
             aria-label={`Column options for ${column.name}`}
             onClick={() => setOptions(true)}
-            className="ml-auto rounded-chip p-1 text-ink-soft opacity-0 group-hover:opacity-100 hover:bg-surface focus-visible:opacity-100"
+            className="ml-auto rounded-chip p-1 text-ink-soft opacity-0 group-hover:opacity-100 hover:bg-surface focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <SlidersHorizontal size={14} />
           </button>
@@ -149,7 +152,12 @@ export function Lane({
       <div ref={setNodeRef} className="flex min-h-10 flex-1 flex-col gap-[var(--card-gap)] overflow-y-auto">
         <SortableContext items={column.tasks.map((t) => `task-${t.id}`)} strategy={verticalListSortingStrategy}>
           {column.tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onOpen={onOpen} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              onOpen={onOpen}
+              move={onMove && { columns: siblings, onMove: (columnId) => onMove(task, columnId) }}
+            />
           ))}
         </SortableContext>
         {adding && (
