@@ -8,6 +8,7 @@ from app import schemas
 from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
 from app.services import (
     boards,
+    column_rules,
     events,
     fields,
     links,
@@ -301,6 +302,8 @@ async def create_task(db: AsyncSession, principal: Principal, data: schemas.Task
     )
     db.add(task)
     await db.flush()
+    # A new task enters its column from nowhere (TT-056); a refusal rolls all of this back.
+    await column_rules.check(db, principal, task, column, None)
     events.record(db, "task", task.id, "created", principal, {"title": task.title})
     if assignee is not None:
         _record_assignment(db, principal, task)
@@ -393,6 +396,8 @@ async def move_task(
     for neighbour in (data.after_id, data.before_id):
         if neighbour is not None and (await _row(db, neighbour)).column_id != column.id:
             raise Invalid("neighbour task is not in the target column")
+    # The board's column rules (TT-056): nobody can override them, not even an admin (D1).
+    await column_rules.check(db, principal, task, column, task.column_id)
 
     from_column = task.column_id
     task.position = await _position_between(db, column.id, task.id, data.after_id, data.before_id)
