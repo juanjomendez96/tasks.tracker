@@ -1471,11 +1471,19 @@ async def add_idea(
     effort: int | None = None,
     links: list[str] | None = None,
     tags: list[str] | None = None,
+    inventor: str | None = None,
 ) -> dict:
-    """Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high)."""
+    """Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high).
+
+    `inventor` is who came up with it: a username or "me" (a member of the project), or "" for
+    nobody. Omitted, it is you.
+    """
     principal = _principal()
     async with SessionLocal() as db:
         project_id = await _project_id(db, principal, project)
+        named = {}
+        if inventor is not None:
+            named["inventor_id"] = await ideas.resolve_inventor(db, principal, inventor)
         data = schemas.IdeaCreate(
             project_id=project_id,
             title=title,
@@ -1486,6 +1494,7 @@ async def add_idea(
             effort=effort,
             links=links or [],
             tags=tags or [],
+            **named,
         )
         return _dump(schemas.IdeaOut, await ideas.create_idea(db, principal, data))
 
@@ -1502,8 +1511,12 @@ async def update_idea(
     links: list[str] | None = None,
     tags: list[str] | None = None,
     status: IdeaStatus | None = None,
+    inventor: str | None = None,
 ) -> dict:
-    """Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change."""
+    """Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change.
+
+    `inventor` is a username or "me" (a member of the project), or "" to clear it.
+    """
     data = schemas.IdeaUpdate(
         **_given(
             title=title,
@@ -1519,6 +1532,8 @@ async def update_idea(
     )
     principal = _principal()
     async with SessionLocal() as db:
+        if inventor is not None:  # "" clears
+            data.inventor_id = await ideas.resolve_inventor(db, principal, inventor)
         return _dump(schemas.IdeaOut, await ideas.update_idea(db, principal, idea_id, data))
 
 

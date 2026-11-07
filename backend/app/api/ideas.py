@@ -34,6 +34,12 @@ async def get_idea(idea_id: int, db: AsyncSession = DB, who: Principal = WHO):
     return await svc.idea_detail(db, who, idea_id)
 
 
+@router.get("/{idea_id}/inventors", response_model=list[schemas.CandidateOut])
+async def idea_inventors(idea_id: int, db: AsyncSession = DB, who: Principal = WHO):
+    """Who can be named as the idea's inventor (TT-047): the project's members."""
+    return await svc.inventors(db, who, idea_id)
+
+
 @router.patch("/{idea_id}", response_model=schemas.IdeaOut)
 async def update_idea(
     idea_id: int, data: schemas.IdeaUpdate, db: AsyncSession = DB, who: Principal = WHO

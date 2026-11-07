@@ -158,6 +158,14 @@ export function Ideas() {
               {idea.problem && <span className="mt-0.5 line-clamp-3 block text-ink-soft">{idea.problem}</span>}
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 {!slug && <span className="text-xs text-ink-soft">{projectName(idea.project_id)}</span>}
+                {idea.inventor && (
+                  <span
+                    className={cn("text-xs text-ink-soft", !idea.inventor_access && "line-through")}
+                    title={idea.inventor_access ? undefined : "This person can no longer see the project"}
+                  >
+                    Idea by {idea.inventor}
+                  </span>
+                )}
                 <Pips label="Impact" value={idea.impact} />
                 <Pips label="Effort" value={idea.effort} />
                 {idea.tags.map((t) => (

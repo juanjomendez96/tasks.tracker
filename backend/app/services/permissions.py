@@ -162,6 +162,18 @@ async def writers(db: AsyncSession, project_id: int, board_id: int) -> set[int]:
     return {uid for uid, role, override in rows if RANK[override or role] >= NEEDS["write"]}
 
 
+async def readers(db: AsyncSession, project_id: int) -> set[int]:
+    """The members of a project, any role (TT-047: who can be an idea's inventor). On a personal
+    project only its owner. Application auditors without a membership are not included."""
+    owner = await db.scalar(select(Project.personal_owner_id).where(Project.id == project_id))
+    if owner is not None:
+        return {owner}
+    rows = await db.scalars(
+        select(ProjectMembership.user_id).where(ProjectMembership.project_id == project_id)
+    )
+    return set(rows)
+
+
 async def who_can_see(db: AsyncSession, pairs: set[tuple[int, int]]) -> set[tuple[int, int]]:
     """Of (project id, user id) pairs, those whose person can see the project right now: an
     enabled account and a role there (`project_role`'s rule, for many pairs in three queries)."""

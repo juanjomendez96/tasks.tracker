@@ -42,6 +42,8 @@ export const useIdeas = (
   p: { project?: number; status?: string; tag?: string; sort?: IdeaSort },
   enabled = true,
 ) => useQuery({ queryKey: ["ideas", p], queryFn: () => api.ideas(p), enabled });
+export const useIdeaInventors = (id: number) =>
+  useQuery({ queryKey: ["inventors", id], queryFn: () => api.ideaInventors(id) });
 export const useIdea = (id: number | null) =>
   useQuery({ queryKey: ["idea", id], queryFn: () => api.idea(id as number), enabled: id !== null });
 export const useSessions = (filters: SessionFilters = {}) =>

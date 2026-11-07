@@ -232,3 +232,70 @@ async def test_canvas_migration_keeps_every_comment_and_guards_the_downgrade():
     drift = run("check")
     assert drift.returncode == 0, drift.stderr + drift.stdout
     await engine.dispose()
+
+
+async def test_inventor_migration_backfills_from_the_created_row():
+    """TEST-TT-047-07 verifies REQ-TT-047-07: 0019 names the acting user of each idea's `created`
+    row, leaves the others empty, changes no activity row, and round-trips."""
+    admin = create_async_engine(_base, isolation_level="AUTOCOMMIT")
+    scratch = SCRATCH + "_inventor"
+    url = _base.rsplit("/", 1)[0] + f"/{scratch}"
+    async with admin.connect() as conn:
+        await conn.execute(text(f'DROP DATABASE IF EXISTS "{scratch}"'))
+        await conn.execute(text(f'CREATE DATABASE "{scratch}"'))
+    await admin.dispose()
+
+    def run(*args: str) -> None:
+        env = {**os.environ, "DATABASE_URL": url}
+        done = subprocess.run(
+            ["alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr + done.stdout
+
+    run("upgrade", "0018")
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO users (id, username, password_hash) VALUES (1, 'ana', 'x'), "
+                "(2, 'ben', 'x')"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO projects (id, slug, key, name, description, color, icon, archived, "
+                "settings, task_counter) VALUES (1, 'old', 'OLD', 'Old', '', '#fff', 'x', false, "
+                "'{}', 0)"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO ideas (id, project_id, title, body, tags, status) VALUES "
+                "(1, 1, 'by ana', '', '{}', 'new'), (2, 1, 'by ben', '', '{}', 'new'), "
+                "(3, 1, 'before accounts', '', '{}', 'new'), (4, 1, 'no row', '', '{}', 'new')"
+            )
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO activity_log (entity_type, entity_id, action, actor, actor_user_id, "
+                "payload) VALUES "
+                "('idea', 1, 'created', 'user', 1, '{}'), "
+                "('idea', 1, 'updated', 'user', 2, '{}'), "
+                "('idea', 2, 'created', 'claude', 2, '{}'), "
+                "('idea', 3, 'created', 'user', NULL, '{}'), "
+                "('task', 4, 'created', 'user', 1, '{}')"
+            )
+        )
+        before = await conn.scalar(CHECKSUM)
+    run("upgrade", "head")
+    inventors = text("SELECT id, inventor_id FROM ideas ORDER BY id")
+    expected = [(1, 1), (2, 2), (3, None), (4, None)]
+    async with engine.connect() as conn:
+        assert (await conn.execute(inventors)).all() == expected
+        assert await conn.scalar(CHECKSUM) == before
+    run("downgrade", "0018")
+    run("upgrade", "head")
+    async with engine.connect() as conn:
+        assert (await conn.execute(inventors)).all() == expected
+        assert await conn.scalar(CHECKSUM) == before
+    await engine.dispose()
