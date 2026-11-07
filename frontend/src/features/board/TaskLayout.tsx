@@ -26,9 +26,10 @@ export function SideSection({ title, children }: { title: string; children: Reac
 /** The dialog's sticky top bar: where the task lives on the left, actions and close on the right. */
 export function TaskBar({ left, actions }: { left: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-3 rounded-t-card border-b border-line bg-surface/95 px-6 py-3 backdrop-blur">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-soft">{left}</div>
-      <div className="flex shrink-0 items-center gap-2">
+    // On a phone the actions wrap to a second row when they don't fit beside the breadcrumb (TT-052).
+    <div className="sticky top-0 z-10 flex items-center gap-3 rounded-t-card border-b border-line bg-surface/95 px-6 py-3 backdrop-blur max-md:flex-wrap max-md:gap-2 max-md:rounded-none max-md:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-soft max-md:min-w-48">{left}</div>
+      <div className="flex shrink-0 items-center gap-2 max-md:ml-auto">
         {actions}
         <DialogClose />
       </div>

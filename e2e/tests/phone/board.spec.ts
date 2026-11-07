@@ -80,3 +80,57 @@ test("a card moves to another column from its Move picker, without dragging", as
   await expect(switcher(page).getByRole("button", { name: "In Progress 1" })).toBeVisible();
   await evidence(page, "phone-board-move-picker");
 });
+
+/** The box of an element, or a failure. */
+const box = async (locator: ReturnType<Page["locator"]>) => {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error("not on screen");
+  return b;
+};
+
+test("the task dialog fills the screen, stacks its rail and saves an edit and a comment", async ({ page }) => {
+  // TEST-TT-052-05 verifies REQ-TT-052-05.
+  await board(page);
+  await page.getByText("Plan the phone release", { exact: true }).tap();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect.poll(async () => box(dialog)).toEqual({ x: 0, y: 0, width: 390, height: 664 });
+  await evidence(page, "phone-task-dialog");
+
+  // The facts rail comes after the story, not beside it.
+  const comments = await box(dialog.getByRole("region", { name: "Comments" }));
+  const properties = await box(dialog.getByRole("heading", { name: "Properties" }));
+  expect(properties.y).toBeGreaterThan(comments.y + comments.height - 1);
+
+  await dialog.getByRole("button", { name: /^Title:/ }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Plan the phone release v2");
+  await dialog.getByLabel("Title", { exact: true }).press("Enter");
+  await expect
+    .poll(async () => ((await (await seed.api.get(`/api/tasks/${planId}`)).json()) as { title: string }).title)
+    .toBe("Plan the phone release v2");
+
+  const thread = dialog.getByRole("region", { name: "Comments" });
+  await thread.getByLabel("Write a comment").fill("Checked on a **phone**.");
+  await thread.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(thread.getByText("phone", { exact: true })).toBeVisible();
+  await evidence(page, "phone-task-dialog-comment");
+});
+
+test("the idea dialog fills the screen and its top bar does not overlap", async ({ page }) => {
+  // TEST-TT-052-05 verifies REQ-TT-052-05.
+  const made = await seed.api.post("/api/ideas", { data: { title: "Capture ideas on the bus", project_id: seed.project.id } });
+  expect(made.ok()).toBeTruthy();
+  await page.goto(`/p/${seed.project.slug}/ideas`);
+  await page.getByText("Capture ideas on the bus").tap();
+  const dialog = page.getByRole("dialog");
+  await expect.poll(async () => box(dialog)).toEqual({ x: 0, y: 0, width: 390, height: 664 });
+  const crumb = await box(dialog.getByText("Ideas", { exact: true }));
+  const discard = await box(dialog.getByRole("button", { name: "Discard idea" }));
+  const overlap =
+    crumb.x < discard.x + discard.width &&
+    discard.x < crumb.x + crumb.width &&
+    crumb.y < discard.y + discard.height &&
+    discard.y < crumb.y + crumb.height;
+  expect(overlap).toBe(false);
+  await evidence(page, "phone-idea-dialog");
+});
