@@ -5,8 +5,8 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-061): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Playwright (desktop and phone) seen failing; then `expanded.ts`, the toggle, the header buttons; TEST-TT-027-07 opens the agents first | REQ-TT-061-01..06 | TEST-TT-061-01..06 | open |
-| 2 | CLAUDE.md; verification and matrix | all | all | open |
+| 1 | Playwright (desktop and phone) seen failing; then `expanded.ts`, the toggle, the header buttons; TEST-TT-027-07 opens the agents first | REQ-TT-061-01..06 | TEST-TT-061-01..06 | done |
+| 2 | CLAUDE.md; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |

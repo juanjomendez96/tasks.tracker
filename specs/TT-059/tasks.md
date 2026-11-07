@@ -5,10 +5,10 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-059): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Migration test seen failing; then migration 0022 and the `Notification` model | REQ-TT-059-13 | TEST-TT-059-13 | open |
-| 2 | Backend tests for mentions, silence, self, list, lost access, read, live, pruning, MCP, candidates seen failing; then `notifications.py`, comment hook, per-user events, scheduler prune, routes, schemas, MCP tool, coverage map | REQ-TT-059-01..10 | TEST-TT-059-01..10 | open |
-| 3 | Playwright: bell count, open from a notification, mark all read, picker, chips, phone bell (evidence); then the UI | REQ-TT-059-11, REQ-TT-059-12 | TEST-TT-059-11, TEST-TT-059-12 | open |
-| 4 | Docs (CLAUDE.md, README, data-model, mcp-tools, ADR-0015); `make check`; verification and matrix | all | all | open |
+| 1 | Migration test seen failing; then migration 0022 and the `Notification` model | REQ-TT-059-13 | TEST-TT-059-13 | done |
+| 2 | Backend tests for mentions, silence, self, list, lost access, read, live, pruning, MCP, candidates seen failing; then `notifications.py`, comment hook, per-user events, scheduler prune, routes, schemas, MCP tool, coverage map | REQ-TT-059-01..10 | TEST-TT-059-01..10 | done |
+| 3 | Playwright: bell count, open from a notification, mark all read, picker, chips, phone bell (evidence); then the UI | REQ-TT-059-11, REQ-TT-059-12 | TEST-TT-059-11, TEST-TT-059-12 | done |
+| 4 | Docs (CLAUDE.md, README, data-model, mcp-tools, ADR-0015); `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |

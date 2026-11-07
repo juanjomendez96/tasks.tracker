@@ -28,7 +28,7 @@ Further decisions taken by the building agent (within the ones above):
 | D6 | Self-mention | Nothing is sent when the recipient is the principal's own user, Claude acting with that person's token included. |
 | D7 | Who can be notified | Enabled people in `permissions.readers(project)` at the time of the comment (members of any role; on a personal project the owner). Application auditors without a membership are not notified (as TT-047). |
 | D8 | A mention repeated in one comment | One notification per person per comment. |
-| D9 | The task is deleted | Its notifications go with it (`ON DELETE CASCADE`), as its comments do. |
+| D9 | The task or the comment is deleted | Its notifications go with it (`ON DELETE CASCADE` on both), as a task's comments do. |
 | D10 | Lost access | The notification stays; the API gives no task key, title or link, and the UI says "a task you can no longer see". |
 | D11 | Chips | A mention renders as a chip when the person is one of the task's current mention candidates; anyone else stays plain text. |
 
@@ -46,8 +46,8 @@ Further decisions taken by the building agent (within the ones above):
 ## Out of scope
 Email or browser push; kinds other than `mention`; per-kind preferences; mentions in task descriptions,
 idea comments or canvas note comments; marking read over MCP; scrolling the dialog to the comment;
-deleting single notifications; a notifications page of its own; withdrawing a notification when its
-comment is deleted (it stays and opens the task); editing comments (there is none).
+deleting single notifications; a notifications page of its own; a live update of the bell when a deleted
+comment takes its notification with it (the next refresh shows it); editing comments (there is none).
 
 ## Affected software items
 | Item | Safety class | How it is affected |
