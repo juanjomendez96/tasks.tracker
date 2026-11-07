@@ -3,6 +3,15 @@ import { api } from "./api";
 import type { BoardView, IdeaSort, MyWorkStatus, SessionFilters } from "./types";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
+/** ⌘K search (TT-046). A newer `q` cancels the request still running for the older one. */
+export const useSearch = (q: string, project: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ["search", q, project],
+    queryFn: ({ signal }) => api.search(q, project, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 10_000,
+  });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
 /** Every project with its number of admins, for the Users page (application admins only, TT-026). */
 export const useAccessProjects = () => useQuery({ queryKey: ["access-projects"], queryFn: api.accessProjects });

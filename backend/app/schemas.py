@@ -414,6 +414,38 @@ class MyWorkOut(BaseModel):
     tasks: list[TaskOut]
 
 
+# --- Search (TT-046) ---------------------------------------------------------
+class SearchTask(BaseModel):
+    """What a palette row shows for a task."""
+
+    id: int
+    key: str
+    title: str
+    project_id: int
+    project_slug: str
+    project_name: str
+    board_slug: str
+    board_name: str
+    column_name: str
+    priority: str
+    blocked: bool
+    done: bool
+
+
+class SearchIdea(BaseModel):
+    id: int
+    title: str
+    project_id: int
+    project_slug: str
+    project_name: str
+    status: str
+
+
+class SearchOut(BaseModel):
+    tasks: list[SearchTask]
+    ideas: list[SearchIdea]
+
+
 # --- Ideas -------------------------------------------------------------------
 class IdeaCreate(BaseModel):
     project_id: int

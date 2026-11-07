@@ -16,6 +16,7 @@ from app.api import (
     projects,
     reports,
     roadmap,
+    search,
     sessions,
     tasks,
     tokens,
@@ -46,6 +47,7 @@ for module in (
     reports,
     roadmap,
     canvas,
+    search,
 ):
     protected.include_router(module.router)
 router.include_router(protected)

@@ -274,7 +274,28 @@ personal task with **New personal task**. Claude's `list_my_tasks` gives the sam
 ### Task keys
 
 Each task has a key such as `TT-001`. It is the project's key plus a number that counts per project,
-across all its boards. Set the key in the project's settings. Claude and the search box accept keys too.
+across all its boards. Set the key in the project's settings. Claude and the search box accept keys too,
+also as `tt-1` or `tt001`.
+
+### Search and jump (⌘K)
+
+Press ⌘K (Ctrl+K), or click **Jump to…** in the sidebar, and type. The palette finds, as you type:
+
+- **Tasks** by key (`TT-31`, `tt-031`, `tt031`, or just `31` inside a project), by title, and by words
+  in their description or output. The last word may be the start of a word ("webho" finds "webhooks").
+  A key match comes first, then the project you are in.
+- **Ideas** by title.
+- **Boards and projects**, and **Pages** (Ideas, Canvas, Settings, My work, All ideas, Claude sessions;
+  Analytics and Roadmap only for project admins; Users and Security events only for those who may open
+  them).
+
+Each group shows at most five rows. Use the arrow keys and Enter: a task opens in its dialog on its board,
+an idea in its dialog. Esc closes the palette. With nothing typed, it lists **Recent**, the last five task
+dialogs you opened in this browser (kept per account), and the projects with their boards.
+
+Tasks and ideas come from the server (`GET /api/search?q=&project=&limit=`), which returns only what you
+may read, exactly as the boards do: other people's personal projects and projects you are not a member of
+never appear, not even as a count. Archived projects are not searched.
 
 ### The task dialog
 

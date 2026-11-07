@@ -739,3 +739,33 @@ export interface ReportRun {
 export interface ReportRunDetail extends ReportRun {
   snapshot: { tab: ReportTab; filters: ReportFilters; tz: string; computed_at: string; kpis: Kpis } | null;
 }
+
+/** A task row of the ⌘K search (TT-046): what the palette shows, nothing more. */
+export interface SearchTask {
+  id: number;
+  key: string;
+  title: string;
+  project_id: number;
+  project_slug: string;
+  project_name: string;
+  board_slug: string;
+  board_name: string;
+  column_name: string;
+  priority: Priority;
+  blocked: boolean;
+  done: boolean;
+}
+
+export interface SearchIdea {
+  id: number;
+  title: string;
+  project_id: number;
+  project_slug: string;
+  project_name: string;
+  status: IdeaStatus;
+}
+
+export interface SearchResults {
+  tasks: SearchTask[];
+  ideas: SearchIdea[];
+}

@@ -1,7 +1,7 @@
 import re
 from datetime import date
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -53,7 +53,21 @@ async def get_task(
     return task
 
 
-KEY_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)-0*(\d+)\s*$")
+# "TT-012", "tt-12" and "tt012" (TT-046: without the dash when the project key ends in a letter).
+KEY_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*?)-?0*(\d+)\s*$")
+MAX_NUMBER = 2**31 - 1  # Task.number is a 32-bit integer
+
+
+def search_vector():
+    """The text task search looks in: the expression of the GIN index ix_tasks_search (TT-046).
+    Literal SQL, not bind parameters, so that the planner sees the indexed expression."""
+    return func.to_tsvector(
+        literal_column("'simple'"),
+        Task.title.op("||")(literal_column("' '"))
+        .op("||")(Task.description)
+        .op("||")(literal_column("' '"))
+        .op("||")(Task.output),
+    )
 
 
 def key_condition(text: str):
@@ -62,6 +76,8 @@ def key_condition(text: str):
     if not found:
         return None
     prefix, number = found.group(1).upper(), int(found.group(2))
+    if number > MAX_NUMBER:
+        return None
     return (Task.number == number) & Task.project_id.in_(
         select(Project.id).where(Project.key == prefix)
     )
@@ -433,8 +449,7 @@ async def search_tasks(
     if tag:
         stmt = stmt.where(Task.tags.contains([tag]))
     if q:
-        vector = func.to_tsvector("simple", Task.title + " " + Task.description + " " + Task.output)
-        match = vector.op("@@")(func.websearch_to_tsquery("simple", q))
+        match = search_vector().op("@@")(func.websearch_to_tsquery("simple", q))
         by_key = key_condition(q)
         stmt = stmt.where(match if by_key is None else or_(match, by_key))
     found = list((await db.scalars(stmt)).all())

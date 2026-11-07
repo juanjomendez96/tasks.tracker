@@ -184,6 +184,9 @@ The rules that follow from the tables:
   `assignee_access: false`. Each change is an `assigned` row in the history.
 - **My work** (`GET /api/me/tasks`, `services/my_work.py`, read only) lists the tasks assigned to the caller
   in projects they can see now (`visible_clause`) plus their personal project's tasks.
+- **Search** (`GET /api/search`, `services/search.py`, read only, TT-046) returns tasks and ideas of the
+  non-archived projects the caller can see (`visible_clause`). Task text search uses the GIN expression
+  index `ix_tasks_search` on `to_tsvector('simple', title || ' ' || description || ' ' || output)`.
 - A subscriber receives a project's live events only while it may see the project (see
   [architecture.md](architecture.md)).
 

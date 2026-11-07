@@ -63,6 +63,7 @@ import type {
   NotePatch,
   ProjectAccess,
   Preferences,
+  SearchResults,
 } from "./types";
 
 let csrfToken = "";
@@ -109,6 +110,9 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  /** ⌘K search (TT-046): tasks and ideas the caller can see; `project` ranks its rows first. */
+  search: (q: string, project: string | undefined, signal?: AbortSignal) =>
+    request<SearchResults>(`/search${qs({ q, project })}`, { signal }),
   // analytics (project admins)
   kpis: (project: string, f: KpiFilters, tz: string) =>
     request<Kpis>(`/projects/${project}/analytics${qs({ ...f, tz })}`),
