@@ -10,6 +10,10 @@ _Status: G2+G3 approved by the main session on the maintainer's behalf (2026-11-
   goes into `CREATE DATABASE`). The module computes `TEST_DB = worker_database(os.environ.get("PYTEST_XDIST_WORKER"))`
   before importing the app; the existing session fixture already creates the database when missing and
   rebuilds `public` from the models, now per worker.
+- The xdist controller imports `conftest.py` too and rewrites `DATABASE_URL` to `tracker_test`;
+  workers inherit that. So `database_urls(env, worker)` keeps the URL the run started with in
+  `TRACKER_TEST_ADMIN_URL` and creates each worker database through it (found on PR #38's CI, where
+  `tracker_test` does not exist).
 - `test_migration.py` scratch databases are used by one test each, so they stay.
 - `pyproject.toml`: `pytest-xdist` in the dev group; `addopts = "-n auto --maxprocesses=4"`.
 - `Makefile`: `test: docker compose exec -e PYTEST_ADDOPTS api pytest` (a bare `-e NAME` forwards the

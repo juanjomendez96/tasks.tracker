@@ -8,6 +8,7 @@ _EARS wording. Status: G2 approved by the main session on the maintainer's behal
 - **Source:** ticket, Expected outcome (Backend); scope.md D1
 - **Acceptance criteria:**
   - The database name for worker `gw3` is `tracker_test_gw3`, for no worker `tracker_test`; any other worker id is refused.
+  - Workers create their databases through the URL the run started with, so a server without `tracker_test` (CI) works.
   - The full suite passes with several workers.
 
 ### REQ-TT-039-02: The backend suite runs on several workers by default

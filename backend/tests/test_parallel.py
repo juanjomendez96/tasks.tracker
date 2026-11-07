@@ -8,7 +8,7 @@ from app import schemas
 from app.db import SessionLocal
 from app.services import projects
 from app.services.principal import Principal
-from tests.conftest import worker_database
+from tests.conftest import database_urls, worker_database
 
 
 def test_each_xdist_worker_gets_its_own_database():
@@ -20,6 +20,22 @@ def test_each_xdist_worker_gets_its_own_database():
     for bad in ("master", 'gw1"; DROP', "gw"):
         with pytest.raises(ValueError):
             worker_database(bad)
+
+
+def test_workers_create_their_database_through_the_original_url():
+    """TEST-TT-039-01 verifies REQ-TT-039-01: the xdist controller imports this conftest first and
+    points DATABASE_URL at `tracker_test`; its workers inherit that environment, so they must reach
+    the server through the URL the run started with, not through `tracker_test` (missing in CI)."""
+    started = {"DATABASE_URL": "postgresql+asyncpg://u:p@h:5432/tracker"}
+    admin, test = database_urls(started, None)
+    assert admin == "postgresql+asyncpg://u:p@h:5432/tracker"
+    assert test == "postgresql+asyncpg://u:p@h:5432/tracker_test"
+
+    inherited = {"DATABASE_URL": test, "TRACKER_TEST_ADMIN_URL": admin}
+    assert database_urls(inherited, "gw1") == (
+        admin,
+        "postgresql+asyncpg://u:p@h:5432/tracker_test_gw1",
+    )
 
 
 async def test_projects_created_at_the_same_moment_get_distinct_keys(client):
