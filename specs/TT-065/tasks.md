@@ -5,9 +5,9 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-065): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Backend tests for weeks, lead time, promoted ideas, open ideas, sessions, MCP seen failing; then `analytics.load`, `home` additions, `owner_only`, schemas | REQ-TT-065-01 to -06 | TEST-TT-065-01 to -06 | todo |
-| 2 | Playwright: blocks, drill-downs, idea link, empty states, phone (evidence) seen failing; then the UI | REQ-TT-065-07 to -09 | TEST-TT-065-07 to -09 | todo |
-| 3 | Docs (CLAUDE.md, README, mcp-tools); `make check`; verification and matrix | all | all | todo |
+| 1 | Backend tests for weeks, lead time, promoted ideas, open ideas, sessions, MCP seen failing; then `analytics.load`, `home` additions, `owner_only`, schemas | REQ-TT-065-01 to -06 | TEST-TT-065-01 to -06 | done |
+| 2 | Playwright: blocks, drill-downs, idea link, empty states, phone (evidence) seen failing; then the UI | REQ-TT-065-07 to -09 | TEST-TT-065-07 to -09 | done |
+| 3 | Docs (CLAUDE.md, README, mcp-tools); `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
@@ -18,6 +18,6 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-065): 
 | TEST-TT-065-04 | `backend/tests/test_home_blocks.py` | REQ-TT-065-04 |
 | TEST-TT-065-05 | `backend/tests/test_home_blocks.py` | REQ-TT-065-05 |
 | TEST-TT-065-06 | `backend/tests/test_home_blocks.py` (MCP) | REQ-TT-065-06 |
-| TEST-TT-065-07 | `e2e/tests/home-blocks.spec.ts` | REQ-TT-065-07 |
-| TEST-TT-065-08 | `e2e/tests/home-blocks.spec.ts` | REQ-TT-065-08 |
-| TEST-TT-065-09 | `e2e/tests/phone/home.spec.ts`, `e2e/tests/phone/pages.spec.ts` | REQ-TT-065-09 |
+| TEST-TT-065-07 | `e2e/tests/home.spec.ts` | REQ-TT-065-07 |
+| TEST-TT-065-08 | `e2e/tests/home.spec.ts` | REQ-TT-065-08 |
+| TEST-TT-065-09 | `e2e/tests/phone/home.spec.ts` | REQ-TT-065-09 |

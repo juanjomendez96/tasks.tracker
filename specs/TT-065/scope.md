@@ -21,7 +21,7 @@ behind it, built from Analytics' own functions.
 | D22 | My open ideas | `ideas.list_ideas(status="open", inventor=me, sort="newest")`: the first 5 and the total. Each opens `/ideas?idea=<id>` (All ideas, where the dialog with Make tasks lives); "All my ideas" opens `/ideas?inventor=<me>`. |
 | D23 | Claude | My open (not ended, active within 12 h) sessions without a parent, newest first, at most 5, each with its open agents; only sessions I own (`user_id`), in projects I can see or without a project. Each links to `/sessions?session=<id>`. |
 | D24 | Drill-down | A number opens its list in place, under the numbers, and the open list is the URL's `numbers` parameter (`week:<monday>`, `lead`, `ideas`; TT-057), so Back closes it. |
-| D25 | Desktop layout | Right column, top to bottom: My numbers, Ideas and Claude, My projects, Recent activity; To do alone on the left. To do grows without bound, so a block under it would be out of sight. Below `xl` and on a phone, one column: To do, then the right column's blocks in the same order. |
+| D25 | Desktop layout | Right column, top to bottom: My numbers, Ideas and Claude, My projects, Recent activity; To do alone on the left. To do grows without bound, so a block under it would be out of sight. Below `xl` and on a phone, one column: To do, then the right column's blocks in the same order. _Superseded by TT-066 D5 (see log.md): the side column is My projects, My numbers, Ideas and Claude, Recent activity, beside My tasks from 1100px up._ |
 
 ## In scope
 - `services/home.py`: `numbers` and `ideas_and_claude` in `HomeOut`; `analytics.load`; `sessions.list_sessions(owner_only=...)`.
