@@ -4,22 +4,22 @@ _One row per test run that counts as evidence. Result is `pass` or `fail`. Recor
 
 | Test | Requirement | Command | Commit | Date | Result |
 |---|---|---|---|---|---|
-| TEST-TT-041-01 | REQ-TT-041-01 | `make check` (backend `tests/test_assignee.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-02 | REQ-TT-041-02 | `make check` (backend `tests/test_assignee.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-03 | REQ-TT-041-03 | `make check` (backend `tests/test_assignee.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-04 | REQ-TT-041-04 | `make check` (backend `tests/test_assignee.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-05 | REQ-TT-041-05 | `make check` (backend `tests/test_assignee.py`, MCP) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-06 | REQ-TT-041-06 | `make check` (e2e `tests/assignee.spec.ts`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-07 | REQ-TT-041-07 | `make check` (e2e `tests/assignee.spec.ts`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-08 | REQ-TT-041-08 | `make check` (backend `tests/test_personal_project.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-09 | REQ-TT-041-09 | `make check` (backend `tests/test_personal_project.py`: REST and MCP × application admin, application auditor, other user) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-10 | REQ-TT-041-10 | `make check` (backend `tests/test_personal_project.py`: `can_see` and the SSE stream per role) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-11 | REQ-TT-041-11 | `make check` (backend `tests/test_personal_project.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-12 | REQ-TT-041-12 | `make check` (backend `tests/test_my_work.py`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-13 | REQ-TT-041-13 | `make check` (backend `tests/test_my_work.py`, MCP) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-14 | REQ-TT-041-14 | `make check` (e2e `tests/my-work.spec.ts`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-15 | REQ-TT-041-15 | `make check` (e2e `tests/my-work.spec.ts`) | COMMIT | 2026-11-07 | pass |
-| TEST-TT-041-16 | REQ-TT-041-16 | `make check` (unit `tests/test_docs_personal.py`, `tests/test_docs_mcp_tools.py`) | COMMIT | 2026-11-07 | pass |
+| TEST-TT-041-01 | REQ-TT-041-01 | `make check` (backend `tests/test_assignee.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-02 | REQ-TT-041-02 | `make check` (backend `tests/test_assignee.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-03 | REQ-TT-041-03 | `make check` (backend `tests/test_assignee.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-04 | REQ-TT-041-04 | `make check` (backend `tests/test_assignee.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-05 | REQ-TT-041-05 | `make check` (backend `tests/test_assignee.py`, MCP) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-06 | REQ-TT-041-06 | `make check` (e2e `tests/assignee.spec.ts`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-07 | REQ-TT-041-07 | `make check` (e2e `tests/assignee.spec.ts`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-08 | REQ-TT-041-08 | `make check` (backend `tests/test_personal_project.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-09 | REQ-TT-041-09 | `make check` (backend `tests/test_personal_project.py`: REST and MCP × application admin, application auditor, other user) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-10 | REQ-TT-041-10 | `make check` (backend `tests/test_personal_project.py`: `can_see` and the SSE stream per role) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-11 | REQ-TT-041-11 | `make check` (backend `tests/test_personal_project.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-12 | REQ-TT-041-12 | `make check` (backend `tests/test_my_work.py`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-13 | REQ-TT-041-13 | `make check` (backend `tests/test_my_work.py`, MCP) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-14 | REQ-TT-041-14 | `make check` (e2e `tests/my-work.spec.ts`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-15 | REQ-TT-041-15 | `make check` (e2e `tests/my-work.spec.ts`) | c84e521 | 2026-11-07 | pass |
+| TEST-TT-041-16 | REQ-TT-041-16 | `make check` (unit `tests/test_docs_personal.py`, `tests/test_docs_mcp_tools.py`) | c84e521 | 2026-11-07 | pass |
 
 ## Security tests per role and channel (RISK-TT-041-01..05)
 | Channel | Application admin | Application auditor | Other user | Owner |
