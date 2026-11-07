@@ -1,6 +1,6 @@
 """The audit trail: a project's activity and the security events. Read only."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -18,6 +18,17 @@ async def project_activity(
     project_id: int, limit: int = 100, db: AsyncSession = DB, who: Principal = WHO
 ):
     return await svc.list_project_activity(db, who, project_id, limit)
+
+
+@router.get("/boards/{board_id}/rules/changes", response_model=list[schemas.ProjectActivityOut])
+async def rule_changes(
+    board_id: int,
+    limit: int = Query(5, ge=1, le=20),
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """A board's latest column rule changes, newest first (TT-067)."""
+    return await svc.list_rule_changes(db, who, board_id, limit)
 
 
 @router.get("/security-events", response_model=list[schemas.SecurityEventOut])

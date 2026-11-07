@@ -19,7 +19,7 @@ import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
 import { useAllBoards, useBoardView, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { RulesEditor } from "@/features/board/ColumnRules";
+import { RuleHistory, RulesEditor, RulesSaveBar, useRulesDraft, type RulesDraft } from "@/features/board/ColumnRules";
 import { Members } from "./Members";
 import { ProjectActivity } from "./ProjectActivity";
 import type { BoardView, Board, Column, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
@@ -417,15 +417,27 @@ function Columns({ view, boards, onPick }: { view: BoardView; boards: Board[]; o
 }
 
 // --- Column rules (TT-056) -----------------------------------------------------------------
-function Rules({ view, boards, onPick }: { view: BoardView; boards: Board[]; onPick: (slug: string) => void }) {
+function Rules({
+  view,
+  boards,
+  onPick,
+  draft,
+}: {
+  view: BoardView;
+  boards: Board[];
+  onPick: (slug: string) => void;
+  draft: RulesDraft;
+}) {
   return (
     <Section
       id="rules"
       title={`Column rules of ${view.board.name}`}
-      hint="Conditions a task must meet to enter a column of this board. A rule is on while it has a column. Nobody can override a rule, not even an admin or Claude: turn it off here to get past it. Tasks already in a column stay."
+      hint="Conditions a task must meet to enter a column of this board. A rule is on while it has a column. Nobody can override a rule, not even an admin or Claude: turn it off here to get past it. Tasks already in a column stay. Changes apply when you save them."
     >
       <BoardTabs boards={boards} selected={view.board.slug} onPick={onPick} />
-      <RulesEditor key={view.board.id} board={view.board} lanes={view.columns} fields={view.fields} />
+      <RulesEditor draft={draft} lanes={view.columns} fields={view.fields} />
+      <RulesSaveBar draft={draft} lanes={view.columns} fields={view.fields} />
+      <RuleHistory boardId={view.board.id} />
     </Section>
   );
 }
@@ -721,9 +733,12 @@ export function Settings() {
     (s) => !project?.personal || !NOT_PERSONAL.includes(s.id),
   );
   const active = tabs.find((s) => `#${s.id}` === hash)?.id ?? tabs[0]?.id ?? "general";
-  const openTab = (id: string) => navigate({ search, hash: `#${id}` }, { replace: true });
+  // Unsaved column rules (TT-067) ask before another tab, another board or a link drops them.
+  const rules = useRulesDraft(isAdmin ? view?.board : undefined);
+  const openTab = (id: string) => rules.guard(() => navigate({ search, hash: `#${id}` }, { replace: true }));
   // Keep the hash when switching boards, otherwise the page would jump back to the first tab.
-  const pickBoard = (board: string) => navigate({ search: `?board=${encodeURIComponent(board)}`, hash }, { replace: true });
+  const pickBoard = (board: string) =>
+    rules.guard(() => navigate({ search: `?board=${encodeURIComponent(board)}`, hash }, { replace: true }));
 
   if (!project || !view) return <p className="p-8 text-ink-soft">Loading settings…</p>;
   return (
@@ -754,7 +769,7 @@ export function Settings() {
         {active === "general" && <General project={project} />}
         {active === "boards" && <Boards project={project} boards={boards} selected={boardSlug} onPick={pickBoard} />}
         {active === "columns" && <Columns view={view} boards={boards} onPick={pickBoard} />}
-        {active === "rules" && <Rules view={view} boards={boards} onPick={pickBoard} />}
+        {active === "rules" && <Rules view={view} boards={boards} onPick={pickBoard} draft={rules} />}
         {active === "fields" && <Fields project={project} fields={view.fields} />}
         {active === "tags" && <Tags project={project} view={view} />}
         {active === "priorities" && <Priorities project={project} />}
@@ -762,6 +777,7 @@ export function Settings() {
         {active === "activity" && <ProjectActivity project={project} />}
         {active === "danger" && <DangerZone project={project} />}
       </div>
+      {rules.leave}
     </div>
   );
 }

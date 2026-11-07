@@ -43,6 +43,8 @@ COVERED = {
     ("POST", "/api/projects"): "create_project",
     ("PATCH", "/api/projects/{project_id}"): "update_project",
     ("GET", "/api/projects/{project_id}/activity"): "get_project_activity",
+    # TT-067: the same rows as the project activity, for one board's rule changes.
+    ("GET", "/api/boards/{board_id}/rules/changes"): "get_project_activity",
     ("POST", "/api/projects/{project_id}/boards"): "create_board",
     ("PUT", "/api/projects/{project_id}/boards/order"): "reorder_boards",
     ("GET", "/api/projects/{project_id}/fields"): "list_fields",

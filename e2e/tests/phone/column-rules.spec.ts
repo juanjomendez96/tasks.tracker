@@ -31,3 +31,23 @@ test("the column picker refuses a move that breaks a column rule, with the reaso
   const column = ((await (await seed.api.get(`/api/tasks/${id}`)).json()) as { column_id: number }).column_id;
   expect(column).toBe(seed.columns.Backlog);
 });
+
+test("skipping a ruled column is no way in: the picker refuses every later column", async ({ page }) => {
+  // TEST-TT-067-10 verifies REQ-TT-067-11: the evidence's rule, an assignee from Todo on.
+  const id = await seed.task("Unassigned work", "Backlog");
+  const boards = await (await seed.api.get(`/api/projects/${seed.project.id}/boards`)).json();
+  const later = ["Todo", "In Progress", "Review", "Done"].map((c) => seed.columns[c]);
+  const res = await seed.api.put(`/api/boards/${boards[0].id}/rules`, {
+    data: { rules: { assignee: { columns: later } } },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  await page.goto(`/p/${seed.project.slug}/b/${seed.boardSlug}`);
+  const picker = page.getByLabel("Move “Unassigned work” to column");
+  for (const name of ["Todo", "In Progress", "Review", "Done"])
+    await expect(picker.locator("option", { hasText: `${name} (not allowed)` })).toHaveCount(1);
+  await picker.selectOption({ label: "In Progress (not allowed)" });
+  await expect(page.getByRole("alert")).toContainText("assign it to someone");
+  const column = ((await (await seed.api.get(`/api/tasks/${id}`)).json()) as { column_id: number }).column_id;
+  expect(column).toBe(seed.columns.Backlog);
+});

@@ -272,7 +272,9 @@ A board's column rules (TT-056, ADR-0014) are one JSONB value, `boards.rules` (m
 `{}`): `{rule id: {"columns": [column ids], "value": ...}}`. A rule that is off is absent. The 19 rule ids
 and their values live in `RULES` of `services/column_rules.py`; a save (`PUT /api/boards/{id}/rules`,
 project admins) is validated against the board's columns, the project's custom fields and the roles, and
-recorded as one `rules_changed` activity row. Deleting a column removes it from every rule (and from
+recorded as one `rules_changed` activity row (TT-067: its `diff` lists the rules turned on with their
+columns and value, the columns added and removed and the value before and after, and the rules turned off,
+with column names as they were; `GET /api/boards/{id}/rules/changes` lists a board's latest). Deleting a column removes it from every rule (and from
 `allowed_from` sources); a rule left empty is removed. A deleted custom field is ignored by the field rule.
 `TaskOut.refused` is not stored: the board response computes it for the viewer.
 

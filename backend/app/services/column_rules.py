@@ -239,6 +239,7 @@ def _roles_value(value: Any, _: Scope) -> list[str]:
 # --- The table -------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Rule:
+    label: str  # as the editor shows it (frontend/src/lib/columnRules.ts; a test compares them)
     check: Callable[[Move], str | None]
     value: Callable[[Any, Scope], Any] = _no_value
     leaving: bool = (
@@ -248,25 +249,25 @@ class Rule:
 
 # In the ticket's order, which is also the order of the reasons in a refusal.
 RULES: dict[str, Rule] = {
-    "output": Rule(_output),
-    "assignee": Rule(_assignee),
-    "description": Rule(_description, _min_length),
-    "dates": Rule(_dates, _which_dates),
-    "priority": Rule(_priority),
-    "tag": Rule(_tag, _tags),
-    "milestone": Rule(_milestone),
-    "fields": Rule(_fields, _field_keys),
-    "pull_request": Rule(_pull_request),
-    "comment": Rule(_comment),
-    "not_blocked": Rule(_not_blocked),
-    "subtasks_done": Rule(_subtasks_done),
-    "parent_not_done": Rule(_parent_not_done),
-    "allowed_from": Rule(_allowed_from, _columns),
-    "no_reopening": Rule(_no_reopening, leaving=True),
-    "hard_wip": Rule(_hard_wip),
-    "per_person": Rule(_per_person, _limit),
-    "roles": Rule(_roles, _roles_value),
-    "not_assignee": Rule(_not_assignee),
+    "output": Rule("Output", _output),
+    "assignee": Rule("Assignee", _assignee),
+    "description": Rule("Description", _description, _min_length),
+    "dates": Rule("Dates", _dates, _which_dates),
+    "priority": Rule("Priority", _priority),
+    "tag": Rule("Tag", _tag, _tags),
+    "milestone": Rule("Milestone", _milestone),
+    "fields": Rule("Custom fields", _fields, _field_keys),
+    "pull_request": Rule("Pull request", _pull_request),
+    "comment": Rule("Comment", _comment),
+    "not_blocked": Rule("Not blocked", _not_blocked),
+    "subtasks_done": Rule("Subtasks done", _subtasks_done),
+    "parent_not_done": Rule("Parent not done", _parent_not_done),
+    "allowed_from": Rule("Allowed from", _allowed_from, _columns),
+    "no_reopening": Rule("No reopening", _no_reopening, leaving=True),
+    "hard_wip": Rule("Hard limit", _hard_wip),
+    "per_person": Rule("Per-person limit", _per_person, _limit),
+    "roles": Rule("Roles", _roles, _roles_value),
+    "not_assignee": Rule("Not the assignee", _not_assignee),
 }
 
 
@@ -319,9 +320,15 @@ async def set_rules(
     if board is None:
         raise NotFound(missing)
     await permissions.authorize(db, principal, board.project_id, "administer", missing=missing)
-    column_ids = set(await db.scalars(select(Column.id).where(Column.board_id == board.id)))
-    keys = {f.key for f in await fields.list_defs(db, board.project_id)}
-    new = validate(rules, Scope(column_ids, keys))
+    columns = (
+        await db.execute(
+            select(Column.id, Column.name)
+            .where(Column.board_id == board.id)
+            .order_by(Column.position)
+        )
+    ).all()
+    labels = {f.key: f.label for f in await fields.list_defs(db, board.project_id)}
+    new = validate(rules, Scope({c.id for c in columns}, set(labels)))
     old = board.rules or {}
     change = {
         "on": [r for r in RULES if r in new and r not in old],
@@ -330,6 +337,8 @@ async def set_rules(
     }
     board.rules = new
     if any(change.values()):
+        # TT-067: the whole difference in words, with the names as they are now (D5).
+        change["diff"] = diff(old, new, {c.id: c.name for c in columns}, labels)
         events.record(db, "board", board.id, "rules_changed", principal, change)
     await db.commit()
     events.publish(
@@ -353,8 +362,74 @@ def drop_column(rules: dict, column_id: int) -> dict:
     return out
 
 
+def _value_text(rule_id: str, value: Any, names: dict[int, str], labels: dict[str, str]):
+    """A rule's value in words, as the editor says it (`valueText` in lib/columnRules.ts)."""
+    match rule_id:
+        case "description":
+            return f"at least {value} characters" if value else None
+        case "dates":
+            return {"due": "a due date", "start": "a start date"}.get(value, "both dates")
+        case "tag":
+            return ", ".join(value) if value else "any tag"
+        case "fields":
+            return ", ".join(labels.get(k, k) for k in value)
+        case "allowed_from":
+            return "from " + ", ".join(n for c, n in names.items() if c in value)
+        case "per_person":
+            return f"{value} per person"
+        case "roles":
+            return ", ".join(f"{r}s" for r in value)
+    return None
+
+
+def diff(old: dict, new: dict, names: dict[int, str], labels: dict[str, str]) -> list[dict]:
+    """What a save changed, rule by rule in words: turned on (columns, value), changed (columns
+    added and removed, value before and after), turned off (columns). `names` is in board order."""
+
+    def cols(ids) -> list[str]:
+        return [n for c, n in names.items() if c in ids]
+
+    def text(rule_id, conf):
+        return _value_text(rule_id, conf.get("value"), names, labels)
+
+    on, changed, off = [], [], []
+    for r in RULES:
+        if r in new and r not in old:
+            on.append({"rule": r, "on": True, "columns": cols(new[r]["columns"]),
+                       "value": text(r, new[r])})  # fmt: skip
+        elif r in old and r not in new:
+            off.append({"rule": r, "off": True, "columns": cols(old[r]["columns"])})
+        elif r in new:
+            before, after = set(old[r]["columns"]), set(new[r]["columns"])
+            entry = {"rule": r, "added": cols(after - before), "removed": cols(before - after)}
+            if text(r, old[r]) != text(r, new[r]):
+                entry["value"] = [text(r, old[r]), text(r, new[r])]
+            if entry["added"] or entry["removed"] or "value" in entry:
+                changed.append(entry)
+    return on + changed + off
+
+
+def _diff_part(d: dict) -> str:
+    label = RULES[d["rule"]].label if d["rule"] in RULES else d["rule"]
+    if d.get("on"):
+        value = f" ({d['value']})" if d.get("value") else ""
+        return f"turned on {label}{value} for {', '.join(d['columns'])}"
+    if d.get("off"):
+        return f"turned off {label} on {', '.join(d['columns'])}"
+    what = [f"{verb} {', '.join(d[key])}" for key, verb in (("added", "added"),
+            ("removed", "removed")) if d.get(key)]  # fmt: skip
+    if d.get("value"):
+        before, after = d["value"]
+        what.append(f"{after or 'no value'} instead of {before or 'no value'}")
+    return f"{label}: {', '.join(what)}"
+
+
 def changed_sentence(payload: dict) -> str:
-    """ "Turned on output, assignee; turned off roles", for the project activity."""
+    """ "Turned on Output for Done; Assignee: added In Progress; turned off Roles on Done", for the
+    project activity. Rows from before TT-067 have no `diff` and keep their short sentence."""
+    if payload.get("diff"):
+        text = "; ".join(_diff_part(d) for d in payload["diff"])
+        return text[0].upper() + text[1:]
     parts = [
         f"{verb} {', '.join(r.replace('_', ' ') for r in payload[key])}"
         for key, verb in (("on", "turned on"), ("off", "turned off"), ("changed", "changed"))
