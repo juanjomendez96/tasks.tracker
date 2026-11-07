@@ -3,6 +3,15 @@ import { plainText } from "@/lib/markdown";
 import type { Idea } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** The idea's number, as people refer to it ("idea #472", TT-063), in a task key's style. */
+export function IdeaNumber({ id }: { id: number }) {
+  return (
+    <span title="Idea number" className="font-mono text-[11px] text-ink-soft">
+      #{id}
+    </span>
+  );
+}
+
 /** The problem as clean text, clamped (TT-058): no `**`, list items on their own lines. */
 export function IdeaPreview({ text, lines = 3 }: { text: string; lines?: 2 | 3 }) {
   const clean = plainText(text);

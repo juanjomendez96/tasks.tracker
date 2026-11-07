@@ -8,6 +8,7 @@ import { useSearch } from "@/lib/queries";
 import { recentTasks } from "@/lib/recent";
 import type { Board, Me, Priority, Project, SearchTask } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { IdeaNumber } from "../ideas/IdeaParts";
 
 /** At most this many rows per group (TT-046 D3). */
 const CAP = 5;
@@ -192,6 +193,7 @@ export function CommandPalette({
                       <span className="flex items-center gap-2">
                         <Lightbulb size={13} aria-hidden className="shrink-0 text-ink-soft" />
                         <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                        <IdeaNumber id={i.id} />
                       </span>
                       <span className="block truncate pl-5 text-xs text-ink-soft">
                         {i.project_name} · {i.status}
