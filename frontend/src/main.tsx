@@ -1,9 +1,9 @@
-import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
-import { ApiError } from "./lib/api";
+import { retryUnlessRefused, sessionEnded } from "./lib/auth";
 import { applyTheme, cachedTheme } from "./lib/theme";
 import "./theme.css";
 
@@ -11,13 +11,11 @@ import "./theme.css";
 applyTheme(cachedTheme());
 
 const queryClient: QueryClient = new QueryClient({
-  // A refused request means the session ended (expired, signed out elsewhere): show the sign-in page.
-  queryCache: new QueryCache({
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(["me"], null);
-    },
-  }),
-  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false } },
+  // A refused request means the session ended (expired, signed out elsewhere): show the sign-in page at
+  // once, without retrying (TT-053).
+  queryCache: new QueryCache({ onError: (error) => sessionEnded(queryClient, error) }),
+  mutationCache: new MutationCache({ onError: (error) => sessionEnded(queryClient, error) }),
+  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: retryUnlessRefused } },
 });
 
 createRoot(document.getElementById("root")!).render(

@@ -1,9 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound, ShieldCheck, SquareKanban } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { api } from "@/lib/api";
-import { useSignedIn } from "@/lib/auth";
+import { endedSession, useSignedIn } from "@/lib/auth";
 import type { EnrolStart, Me } from "@/lib/types";
 
 const field =
@@ -20,6 +21,8 @@ const secretOf = (uri: string) => new URL(uri).searchParams.get("secret") ?? "";
 
 export function SignIn() {
   const done = useSignedIn();
+  const qc = useQueryClient();
+  const [ended] = useState(() => endedSession(qc)); // TT-053: why this page is shown
   const [step, setStep] = useState<Step>({ name: "password" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +81,11 @@ export function SignIn() {
         {step.name === "password" && (
           <form onSubmit={submitPassword} className="flex flex-col gap-4">
             <Heading title="Sign in" hint="Use the account an administrator created for you." />
+            {ended && (
+              <p role="status" className="rounded-chip border border-line bg-surface-2 px-3 py-2 text-ink">
+                Your session ended. Sign in again.
+              </p>
+            )}
             <Labelled label="Username">
               <input
                 autoFocus
