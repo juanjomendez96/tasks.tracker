@@ -12,3 +12,4 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-11-07T14:45Z | 5 | claude (claude-opus-5-5, background agent) | Docs: CLAUDE.md, README (bd5dcac) | CLAUDE.md, README.md |
 | 2026-11-07T15:05Z | 5 | claude (claude-opus-5-5, background agent) | `make check` on 415448f: Playwright 190 passed (phone project included), rest clean. Trace check; matrix regenerated | verification.md, docs/samd/traceability.md |
 | 2026-11-07T15:05Z | 6 | main session (on the maintainer's behalf) | G4 approved by the main session on the maintainer's behalf (delegation, 2026-11-07) | verification.md |
+| 2026-11-07T15:15Z | 5 | claude (claude-opus-5-5, background agent) | Rebased on origin/main (only the v0.0.43 release commit is new, no conflict). Commit ids recorded above are now: aeca658→12805c6, 7d17ef6→4e4fee0, 2e3d8c7→e207c09, bd5dcac→3f6400c, 415448f→7979c4d (same code). The pre-push hook reruns the whole suite on the rebased head | log.md |
