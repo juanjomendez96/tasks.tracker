@@ -7,7 +7,7 @@ behalf, delegation, 2026-11-07)._
 |---|---|---|---|---|
 | 1 | Home tests updated for the new placement and new tests (reading order, side column holds only My projects, zero-week line) seen failing; then `Block` as a card, the cards under My tasks, the zero-week line | REQ-TT-068-01 to -03 | TEST-TT-068-01 to -03 | done |
 | 2 | Folding tests (fold with count, Collapse all / Expand all, Show N more, reload, due-date defaults, tile opens groups, phone target) seen failing; then `groups.ts` and the folding in `MyTasks` | REQ-TT-068-04 to -06 | TEST-TT-068-04 to -06 | done |
-| 3 | Docs (CLAUDE.md); evidence looked at; `make check`; verification and matrix | all | all | todo |
+| 3 | Docs (CLAUDE.md); evidence looked at; `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
