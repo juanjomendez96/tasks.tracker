@@ -115,7 +115,7 @@ class Run(unittest.TestCase):
         joined = [" ".join(c) for c in runner.calls]
         self.assertTrue(any("ruff check" in c for c in joined))
         self.assertTrue(any("ruff format --check" in c for c in joined))
-        self.assertTrue(any("npm run typecheck" in c for c in joined))
+        self.assertIn("make typecheck", joined)  # TEST-TT-049-02 verifies REQ-TT-049-02: e2e too
         self.assertTrue(any("unittest discover -s tests" in c for c in joined))
         self.assertEqual(joined[-1], "make e2e")
 

@@ -5,7 +5,7 @@ _Ordered; one red-green-refactor cycle each. Status: G3 approved by the main ses
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
 | 1 | unittest: `make -n typecheck` and `make -n check` name the e2e typecheck; seen failing. Then the Makefile; `make typecheck` seen failing on the spec error, then the type fix | REQ-TT-049-01 | TEST-TT-049-01 | done |
-| 2 | unittest: the hook's typecheck step runs `make typecheck`; seen failing. Then `pre_push.py`; README/CLAUDE.md | REQ-TT-049-02 | TEST-TT-049-02 | todo |
+| 2 | unittest: the hook's typecheck step runs `make typecheck`; seen failing. Then `pre_push.py`; README/CLAUDE.md | REQ-TT-049-02 | TEST-TT-049-02 | done |
 
 ## Test plan
 | Test | Where | Verifies |

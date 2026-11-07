@@ -37,7 +37,7 @@ COMMANDS = {
         EXEC + ["api", "ruff", "check", "app", "tests", "alembic"],
         EXEC + ["api", "ruff", "format", "--check", "app", "tests", "alembic"],
     ],
-    "typecheck": [EXEC + ["web", "npm", "run", "typecheck"]],
+    "typecheck": [["make", "typecheck"]],  # the frontend and e2e/ (TT-049)
     "unit": [[sys.executable, "-m", "unittest", "discover", "-s", "tests"]],
     "e2e": [["make", "e2e"]],
 }

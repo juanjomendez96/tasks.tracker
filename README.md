@@ -544,7 +544,8 @@ are plain code you own.
 - `make e2e`: the browser tests (see below); `make e2e-changed` runs only those affected by your changes
   since `origin/main`, for quick runs while working.
 - `make check`: everything CI runs (backend tests, ruff, `alembic check`, typecheck and build, unit tests)
-  plus the browser tests. Green here means green in CI.
+  plus the browser tests. Green here means green in CI. Its typecheck (`make typecheck`) also checks the
+  browser tests' TypeScript in `e2e/` on the host (TT-049), so run `make e2e-install` once first.
 
 ### Checks before every push
 
@@ -557,7 +558,7 @@ make install-git-hooks   # git config core.hooksPath .githooks
 ```
 
 `git push` then runs [`scripts/pre_push.py`](scripts/pre_push.py) against this checkout's own stack
-(starting it with `make up` if it is down): ruff, typecheck and the unit tests, then `make e2e`. A failure
+(starting it with `make up` if it is down): ruff, `make typecheck` (frontend and `e2e/`) and the unit tests, then `make e2e`. A failure
 stops the push and says which step failed (Playwright's output is in `e2e/test-results`). Pushes of only
 `*.md`, `docs/` or `specs/` run just the unit tests; pushes to `main` or `pr-evidence`, tags and branch
 deletions run nothing. `SKIP_E2E=1 git push` skips the browser tests, and `git push --no-verify` skips
