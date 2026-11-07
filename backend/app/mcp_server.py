@@ -857,7 +857,11 @@ async def get_report_file(project: str, run: int, name: str) -> dict:
 
 @tool
 async def get_roadmap(
-    project: str, board: str | None = None, months: int = 6, tag: str | None = None
+    project: str,
+    board: str | None = None,
+    months: int = 6,
+    tag: str | None = None,
+    milestone: str | None = None,
 ) -> dict:
     """The project's plan, the same data as its Roadmap page (project admins only).
 
@@ -867,12 +871,13 @@ async def get_roadmap(
     blocked task starts); `unscheduled` are open tasks without a due date, urgent first;
     `later` are open ideas, best impact for least effort first; `milestones` carry done and
     total task counts and `late`. `months` (1 to 24) is the window length, starting at the
-    first day of last month; `board` (slug or id) and `tag` narrow the tasks.
+    first day of last month; `board` (slug or id), `tag` and `milestone` (a milestone id, or
+    "none" for tasks without one) narrow the tasks.
     """
     principal = _principal()
     async with SessionLocal() as db:
         result = await roadmap.build_roadmap(
-            db, principal, project, board=board, months=months, tag=tag
+            db, principal, project, board=board, months=months, tag=tag, milestone=milestone
         )
         return result.model_dump(mode="json")
 
