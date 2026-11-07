@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BoardView, IdeaSort, MyWorkStatus, SessionFilters } from "./types";
+import type { BoardView, MyWorkStatus, SessionFilters } from "./types";
+import type { IdeaQuery } from "./api";
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: api.projects });
 /** ⌘K search (TT-046). A newer `q` cancels the request still running for the older one. */
@@ -47,8 +48,10 @@ export const useTags = (projectId: number | undefined) =>
     queryFn: () => api.tags(projectId as number),
     enabled: projectId !== undefined,
   });
+export const useIdeaCounts = (p: Omit<IdeaQuery, "status" | "sort">, enabled = true) =>
+  useQuery({ queryKey: ["ideas", "counts", p], queryFn: () => api.ideaCounts(p), enabled });
 export const useIdeas = (
-  p: { project?: number; status?: string; tag?: string; sort?: IdeaSort },
+  p: IdeaQuery,
   enabled = true,
 ) => useQuery({ queryKey: ["ideas", p], queryFn: () => api.ideas(p), enabled });
 export const useIdeaInventors = (id: number) =>
