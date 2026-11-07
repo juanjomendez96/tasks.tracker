@@ -59,6 +59,7 @@ export function MyNumbers({ numbers }: { numbers: HomeNumbers | undefined }) {
   if (!numbers) return <Block id="home-numbers" title="My numbers">{null}</Block>;
 
   const max = Math.max(1, ...numbers.weeks.map((w) => w.tasks.length));
+  const none = numbers.weeks.every((w) => !w.tasks.length);
   const last = numbers.weeks.length - 1;
   const week = numbers.weeks.find((w) => `week:${w.week}` === open);
   const done = numbers.ideas.reduce((n, i) => n + i.tasks_done, 0);
@@ -93,41 +94,46 @@ export function MyNumbers({ numbers }: { numbers: HomeNumbers | undefined }) {
 
   return (
     <Block id="home-numbers" title="My numbers">
-      <div className="flex flex-col gap-1">
-        <span className="text-[11px] text-ink-soft">Tasks I finished, per week</span>
-        <ul aria-label="Finished per week" className="flex h-16 items-end gap-1.5">
-          {numbers.weeks.map((w, n) => {
-            const count = w.tasks.length;
-            const on = open === `week:${w.week}`;
-            return (
-              <li key={w.week} className="flex h-full flex-1 flex-col">
-                <button
-                  type="button"
-                  aria-expanded={on}
-                  aria-label={`${weekLabel(w.week, n === last)}: ${count} finished`}
-                  title={`${weekLabel(w.week, n === last)}: ${count} finished`}
-                  onClick={() => toggle(`week:${w.week}`)}
-                  className="group flex h-full w-full flex-col items-center justify-end gap-0.5"
-                >
-                  <span className={cn("text-[11px] tabular-nums", n === last ? "font-bold text-ink" : "text-ink-soft")}>{count}</span>
-                  <span
-                    className={cn(
-                      "w-full rounded-t-[4px] transition-colors",
-                      n === last ? "bg-accent" : "bg-ink-soft/40 group-hover:bg-ink-soft/70",
-                      on && "ring-2 ring-ink ring-offset-1 ring-offset-bg",
-                    )}
-                    style={{ height: count ? `${Math.max(8, (count / max) * 100) * 0.7}%` : "2px" }}
-                  />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div aria-hidden className="flex justify-between text-[10px] text-ink-soft">
-          <span>{day(numbers.weeks[0].week)}</span>
-          <span>This week</span>
+      {/* Every week at 0: one line, not an empty chart (TT-068, D5). */}
+      {none ? (
+        <p className="text-sm text-ink-soft">Nothing finished in the last {numbers.weeks.length} weeks</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] text-ink-soft">Tasks I finished, per week</span>
+          <ul aria-label="Finished per week" className="flex h-16 items-end gap-1.5">
+            {numbers.weeks.map((w, n) => {
+              const count = w.tasks.length;
+              const on = open === `week:${w.week}`;
+              return (
+                <li key={w.week} className="flex h-full flex-1 flex-col">
+                  <button
+                    type="button"
+                    aria-expanded={on}
+                    aria-label={`${weekLabel(w.week, n === last)}: ${count} finished`}
+                    title={`${weekLabel(w.week, n === last)}: ${count} finished`}
+                    onClick={() => toggle(`week:${w.week}`)}
+                    className="group flex h-full w-full flex-col items-center justify-end gap-0.5"
+                  >
+                    <span className={cn("text-[11px] tabular-nums", n === last ? "font-bold text-ink" : "text-ink-soft")}>{count}</span>
+                    <span
+                      className={cn(
+                        "w-full rounded-t-[4px] transition-colors",
+                        n === last ? "bg-accent" : "bg-ink-soft/40 group-hover:bg-ink-soft/70",
+                        on && "ring-2 ring-ink ring-offset-1 ring-offset-bg",
+                      )}
+                      style={{ height: count ? `${Math.max(8, (count / max) * 100) * 0.7}%` : "2px" }}
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div aria-hidden className="flex justify-between text-[10px] text-ink-soft">
+            <span>{day(numbers.weeks[0].week)}</span>
+            <span>This week</span>
+          </div>
         </div>
-      </div>
+      )}
       <div className="flex gap-2">
         <Figure
           label="My lead time"

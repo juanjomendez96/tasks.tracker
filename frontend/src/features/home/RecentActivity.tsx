@@ -23,7 +23,7 @@ type Entry = {
 
 /** Changes by others on my tasks and mentions of me, as one timeline, newest first (TT-064 D12, D13;
  * TT-066: 5, then Show more), and below it the tasks I opened last in this browser (D14). */
-export function RecentActivity({ data }: { data: HomeData | undefined }) {
+export function RecentActivity({ data, className }: { data: HomeData | undefined; className?: string }) {
   const me = useMe()?.username ?? "";
   const opened = recentTasks(me); // this browser's ⌘K Recent list
   const [all, setAll] = useState(false);
@@ -54,7 +54,7 @@ export function RecentActivity({ data }: { data: HomeData | undefined }) {
     ) : null;
 
   return (
-    <Block id="home-recent" title="Recent activity" actions={more}>
+    <Block id="home-recent" title="Recent activity" actions={more} className={className}>
       {data && !entries.length && <p className="text-sm text-ink-soft">No changes by others to your tasks, and no mentions.</p>}
       {!!entries.length && (
         <ol aria-label="Changes and mentions" className="flex flex-col">
