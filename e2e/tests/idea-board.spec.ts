@@ -30,6 +30,8 @@ const status = async (title: string) =>
   ((await (await seed.api.get(`/api/ideas/${ids[title]}`)).json()) as { status: string }).status;
 
 async function drag(page: Page, title: string, to: string) {
+  // A live refresh from the previous drag can redraw the lanes between measuring and dropping
+  // under the full parallel suite; callers that expect a dialog retry the whole drag (toPass).
   const from = (await page.getByRole("button", { name: title, exact: true }).boundingBox())!;
   const target = (await lane(page, to).boundingBox())!;
   await page.mouse.move(from.x + 20, from.y + 10);
@@ -55,21 +57,27 @@ test("the board has a column per status; dragging changes the status, with Make 
   await expect(lane(page, "Exploring")).toContainText("Drag me to exploring");
 
   // Turned into tasks opens Make tasks; cancelling leaves the idea where it was.
-  await drag(page, "Drop me on tasks", "Turned into tasks");
   const make = page.getByRole("dialog", { name: "Make tasks from idea" });
-  await expect(make).toBeVisible();
+  await expect(async () => {
+    await drag(page, "Drop me on tasks", "Turned into tasks");
+    await expect(make).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
   await make.getByRole("button", { name: "Cancel" }).click();
   expect(await status("Drop me on tasks")).toBe("exploring");
   await expect(lane(page, "Exploring")).toContainText("Drop me on tasks");
 
   // Leaving Turned into tasks asks first.
-  await drag(page, "Already promoted", "Discarded");
   const ask = page.getByRole("dialog", { name: /out of Turned into tasks/ });
-  await expect(ask).toBeVisible();
+  const dragUntilAsked = () =>
+    expect(async () => {
+      await drag(page, "Already promoted", "Discarded");
+      await expect(ask).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+  await dragUntilAsked();
   await evidence(page, "idea-board-leave-confirm");
   await ask.getByRole("button", { name: "Cancel" }).click();
   expect(await status("Already promoted")).toBe("promoted");
-  await drag(page, "Already promoted", "Discarded");
+  await dragUntilAsked();
   await ask.getByRole("button", { name: "Move to Discarded" }).click();
   await expect.poll(() => status("Already promoted")).toBe("discarded");
 
