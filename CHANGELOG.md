@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.45](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.44...v0.0.45) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- milestone filter on the board and roadmap, and reloading keeps what was on screen (TT-055, TT-057) ([`163d50a`](https://github.com/juanjomendez96/tasks.tracker/commit/163d50a0699603978cf4d384cda3434c53f628e2)) ([#46](https://github.com/juanjomendez96/tasks.tracker/pull/46)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.44](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.43...v0.0.44) - 2026-11-07
 
 1 commit: 1 fix.
