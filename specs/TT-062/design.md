@@ -12,7 +12,7 @@ runtime component, storage or architecture change._
 - `components/ui/app-logo.tsx`: `AppLogo({ size })`, the same shapes with `fill="var(--accent)"` and
   `var(--accent-ink)`; `role="img"`, label "Tasks Tracker logo". Used by `Sidebar.tsx` (one spot serves open,
   rail and the phone's open sidebar), `SignIn.tsx`, `ChangePassword.tsx`.
-- `docker-compose.yml`: the web service also mounts `./frontend/public` and `./frontend/index.html`.
+- `docker-compose.yml`: the web service also mounts `./frontend/public` (a directory; `index.html` comes with the image, `make up` rebuilds it).
 
 ## Rejected alternatives
 - `currentColor` only: the square needs two colours (accent and accent ink).

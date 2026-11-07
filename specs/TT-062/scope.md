@@ -19,7 +19,7 @@ and the sign-in and change-password cards.
 | D2 | Favicon colours | Fixed: coral `#e5533f` square, white marks; reads on light and dark tabs. |
 | D3 | In-app colours | `AppLogo` (`components/ui/app-logo.tsx`) draws the same shapes in `var(--accent)` and `var(--accent-ink)`, so it follows all 8 themes and both modes, and a project's accent. |
 | D4 | Copies | `favicon.ico` (16/32/48 PNG entries) and `apple-touch-icon.png` (180) are made from `favicon.svg` by `scripts/make_favicon.py` (`rsvg-convert` from librsvg on the host, plus a stdlib ICO packer). |
-| D5 | Dev server | The web container mounts `frontend/public` and `frontend/index.html` as it mounts `src`, so the dev stack serves them without a rebuild. The prod image already copies the Vite build (`public/` included) into nginx. |
+| D5 | Dev server | The web container mounts `frontend/public` as it mounts `src`, so the dev stack serves the icons without a rebuild. `index.html` is not mounted: a single-file bind mount breaks when git replaces the file (a rebase left Vite with no `/app/index.html`, see log.md); `make up` rebuilds the image, which copies it. The prod image already copies the Vite build (`public/` included) into nginx. |
 | D6 | Phone top bar | It has no logo spot today (menu, search, user); none is added, so TT-059's bell edits there do not clash. |
 
 ## In scope
