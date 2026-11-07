@@ -17,11 +17,25 @@ async def list_ideas(
     status: str | None = None,
     tag: str | None = None,
     sort: str = "newest",
+    inventor: str | None = None,
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
-    """status: new | exploring | promoted | discarded | open (new + exploring)."""
-    return await svc.list_ideas(db, who, project, status, tag, sort)
+    """status: new | exploring | promoted | discarded | open (new + exploring).
+    inventor: a username (TT-058)."""
+    return await svc.list_ideas(db, who, project, status, tag, sort, inventor)
+
+
+@router.get("/counts", response_model=schemas.IdeaCountsOut)
+async def idea_counts(
+    project: int | None = None,
+    tag: str | None = None,
+    inventor: str | None = None,
+    db: AsyncSession = DB,
+    who: Principal = WHO,
+):
+    """Ideas per status, plus open, all and done, with the list's filters (TT-058)."""
+    return await svc.counts(db, who, project, tag, inventor)
 
 
 @router.post("", response_model=schemas.IdeaOut, status_code=201)

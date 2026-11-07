@@ -1,4 +1,4 @@
-import { SquareKanban } from "lucide-react";
+import { AppLogo } from "@/components/ui/app-logo";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useSignOut } from "@/lib/auth";
@@ -13,9 +13,7 @@ export function ChangePassword({ me }: { me: Me }) {
     <div className="grid min-h-full place-items-center bg-bg px-4 py-10">
       <div className="animate-pop-in w-[min(26rem,100%)] rounded-card border border-line bg-surface p-6 shadow-2xl">
         <div className="mb-5 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-chip bg-accent text-accent-ink shadow-sm">
-            <SquareKanban size={19} />
-          </span>
+          <AppLogo size={36} className="shrink-0 drop-shadow-sm" />
           <p className="font-[family-name:var(--font-display)] text-lg leading-none font-bold">Tasks Tracker</p>
         </div>
         <h1 className="font-[family-name:var(--font-display)] text-xl font-bold">Choose your own password</h1>
