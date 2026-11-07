@@ -22,7 +22,7 @@ export function SecuritySettings() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-8">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Security</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Password and sign-in</h1>
         <p className="text-ink-soft">
           Signed in as <strong className="text-ink">{me.username}</strong> ({me.app_role}).
         </p>

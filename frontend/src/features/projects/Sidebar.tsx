@@ -6,11 +6,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  ScrollText,
   Search,
   Sparkles,
   SquareKanban,
-  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useMatch } from "react-router-dom";
@@ -291,12 +289,7 @@ export function Sidebar() {
               icon: <Sparkles size={15} />,
               label: "Claude sessions",
             },
-            ...(me?.app_role === "admin"
-              ? [{ to: "/admin/users", icon: <Users size={15} />, label: "Users" }]
-              : []),
-            ...(me?.app_role === "admin" || me?.app_role === "auditor"
-              ? [{ to: "/admin/security-events", icon: <ScrollText size={15} />, label: "Security events" }]
-              : []),
+            // Users and Security events live in the account menu (TT-048)
           ].map((l) => (
             <NavLink
               key={l.to}
