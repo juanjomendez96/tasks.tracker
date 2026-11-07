@@ -22,8 +22,13 @@ import { usePreloadRoadmap } from "@/features/roadmap/RoadmapRoute";
 const tab = ({ isActive }: { isActive: boolean }) =>
   cn(
     "flex items-center gap-1.5 rounded-chip px-3 py-1.5 whitespace-nowrap text-ink-soft hover:bg-surface-2 hover:text-ink",
+    // A phone shows the icons only, at touch size; the name stays for screen readers (TT-052).
+    "max-md:relative max-md:min-h-11 max-md:min-w-11 max-md:shrink-0 max-md:justify-center max-md:px-2",
     isActive && "bg-surface font-medium text-ink shadow-[0_1px_0_var(--line)]",
   );
+
+/** A tab's name: hidden on a phone, where the icon stands for it. */
+const Label = ({ children }: { children: string }) => <span className="max-md:sr-only">{children}</span>;
 
 /** Frame for everything under /p/:slug. Applies the project's accent and priority colours. */
 export function ProjectLayout() {
@@ -57,54 +62,58 @@ export function ProjectLayout() {
 
   return (
     <div className="flex h-full flex-col" style={style}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 print:hidden">
-        <h1 className="text-2xl font-bold">{project.name}</h1>
+      {/* On a phone: the name and the settings on one row, the nav on the next (TT-052). */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 print:hidden max-md:gap-x-2 max-md:gap-y-1 max-md:px-3 max-md:pt-2">
+        <h1 className="text-2xl font-bold max-md:min-w-0 max-md:flex-1 max-md:truncate max-md:text-lg">{project.name}</h1>
         {project.personal && (
-          <span className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft">
+          <span className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft max-md:order-3">
             Only you can see this project
           </span>
         )}
         {(project.my_role === "reviewer" || project.my_role === "auditor") && (
           <span
-            className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft"
+            className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-xs text-ink-soft max-md:order-3"
             title="Your role in this project"
           >
             {project.my_role === "reviewer" ? "Reviewer: read and comment" : "Auditor: read only"}
           </span>
         )}
         {/* Wraps on a narrow screen instead of scrolling sideways (TT-031). */}
-        <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-label="Project">
+        <nav
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-1 max-md:order-2 max-md:w-full max-md:flex-none max-md:flex-nowrap"
+          aria-label="Project"
+        >
           <BoardMenu
             slug={slug}
             boards={boards}
             current={current}
             onNew={project.my_role === "admin" ? () => setCreating(true) : undefined}
           />
-          <span className="mx-1 h-5 w-px bg-line" />
+          <span className="mx-1 h-5 w-px bg-line max-md:hidden" />
           <NavLink to={`/p/${slug}/ideas`} className={tab}>
-            <Lightbulb size={14} /> Ideas
+            <Lightbulb size={14} /> <Label>Ideas</Label>
           </NavLink>
           {project.my_role && (
             <NavLink to={`/p/${slug}/canvas`} className={tab}>
-              <StickyNote size={14} /> Canvas
+              <StickyNote size={14} /> <Label>Canvas</Label>
             </NavLink>
           )}
           {project.my_role === "admin" && (
             <NavLink to={`/p/${slug}/roadmap`} className={tab}>
-              <GanttChart size={14} /> Roadmap
+              <GanttChart size={14} /> <Label>Roadmap</Label>
             </NavLink>
           )}
           {/* Analytics is for project admins only, People included (TT-036). */}
           {project.my_role === "admin" && (
             <NavLink to={`/p/${slug}/analytics`} className={tab}>
-              <BarChart3 size={14} /> Analytics
+              <BarChart3 size={14} /> <Label>Analytics</Label>
             </NavLink>
           )}
         </nav>
         <NavLink
           to={`/p/${slug}/settings${current ? `?board=${current}` : ""}`}
           aria-label="Project settings"
-          className="rounded-chip p-2 text-ink-soft hover:bg-surface-2"
+          className="rounded-chip p-2 text-ink-soft hover:bg-surface-2 max-md:order-1 max-md:grid max-md:min-h-11 max-md:min-w-11 max-md:place-items-center"
         >
           <Settings size={16} />
         </NavLink>
@@ -148,7 +157,7 @@ function BoardMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={shown ? `Board: ${shown.name}` : "Boards"}
-        className={tab({ isActive: !!shown })}
+        className={cn(tab({ isActive: !!shown }), "max-md:min-w-0 max-md:shrink")}
       >
         {shown && <Dot color={shown.color} />}
         <span className="max-w-48 truncate">{shown ? shown.name : "Boards"}</span>

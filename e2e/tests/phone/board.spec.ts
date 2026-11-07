@@ -134,3 +134,48 @@ test("the idea dialog fills the screen and its top bar does not overlap", async 
   expect(overlap).toBe(false);
   await evidence(page, "phone-idea-dialog");
 });
+
+test("the project header keeps the name on one line and the nav on one row of touch-size tabs", async ({ page }) => {
+  // TEST-TT-052-06 verifies REQ-TT-052-06.
+  await board(page);
+  const nav = page.getByRole("navigation", { name: "Project" });
+  const controls = [
+    nav.getByRole("button", { name: "Board: Board" }),
+    nav.getByRole("link", { name: "Ideas" }),
+    nav.getByRole("link", { name: "Canvas" }),
+    nav.getByRole("link", { name: "Roadmap" }),
+    nav.getByRole("link", { name: "Analytics" }),
+  ];
+  const boxes = await Promise.all(controls.map((c) => box(c)));
+  for (const b of boxes) {
+    expect(b.width).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(b.y - boxes[0].y)).toBeLessThan(2); // one row
+  }
+  // The settings link sits on the name's row.
+  const settings = await box(page.getByRole("link", { name: "Project settings" }));
+  expect(settings.width).toBeGreaterThanOrEqual(44);
+  expect(settings.height).toBeGreaterThanOrEqual(44);
+  const title = await box(page.getByRole("heading", { level: 1 }));
+  expect(title.height).toBeLessThan(40);
+  expect(settings.y).toBeLessThan(boxes[0].y);
+  await evidence(page, "phone-header");
+});
+
+test("the board's filters live in a sheet and stay in the URL", async ({ page }) => {
+  // TEST-TT-052-07 verifies REQ-TT-052-07.
+  await board(page);
+  await expect(page.getByPlaceholder("Search tasks")).toHaveCount(0);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: "high" }).click();
+  await expect(page).toHaveURL(/priority=high/);
+  await evidence(page, "phone-filters-sheet");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Filters · 1" })).toBeVisible();
+  await expect(switcher(page).getByRole("button", { name: "Backlog 1" })).toBeVisible();
+
+  await page.goto("/me");
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+  await expect(page.getByPlaceholder("Search tasks")).toHaveCount(0);
+});
