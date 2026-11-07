@@ -1,21 +1,26 @@
-import { Archive, ArrowUpRight, Lightbulb, Plus, RotateCcw, Zap } from "lucide-react";
+import { Archive, ArrowUpRight, Columns3, Lightbulb, List, Plus, RotateCcw, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
-import { useIdeas, useInvalidating, useProjects } from "@/lib/queries";
-import type { Idea, IdeaSort, IdeaStatus } from "@/lib/types";
+import { useIdeaCounts, useIdeas, useProjects } from "@/lib/queries";
+import type { Idea, IdeaCounts, IdeaSort } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { IdeaDialog } from "./IdeaDialog";
+import { IdeaPreview, Progress } from "./IdeaParts";
+import { IdeasBoard } from "./IdeasBoard";
 import { NewIdeaDialog } from "./NewIdeaDialog";
-import { PromoteDialog } from "./PromoteDialog";
+import { STATUSES, StatusMenu, useStatusChange } from "./status";
 import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 
-const TABS = [
-  { id: "open", label: "Open" },
-  { id: "promoted", label: "Turned into tasks" },
-  { id: "discarded", label: "Discarded" },
-] as const;
+/** The status tabs (TT-058): Open (new + exploring) is the default (D1); each shows the server's count. */
+const TABS: { id: string; label: string; count: keyof IdeaCounts; empty: string }[] = [
+  { id: "open", label: "Open", count: "open", empty: "No open ideas. Write one down with “New idea”, or ask Claude to add_idea during a session." },
+  { id: "new", label: "New", count: "new", empty: STATUSES.new.empty },
+  { id: "exploring", label: "Exploring", count: "exploring", empty: STATUSES.exploring.empty },
+  { id: "promoted", label: "Turned into tasks", count: "promoted", empty: STATUSES.promoted.empty },
+  { id: "discarded", label: "Discarded", count: "discarded", empty: STATUSES.discarded.empty },
+  { id: "all", label: "All", count: "all", empty: "No ideas yet. Write one down with “New idea”." },
+];
 const SORTS: { id: IdeaSort; label: string }[] = [
   { id: "newest", label: "Newest" },
   { id: "quick_wins", label: "Quick wins first" },
@@ -39,8 +44,11 @@ function Pips({ label, value }: { label: string; value: number | null }) {
 }
 
 const isQuickWin = (i: Idea) => i.impact !== null && i.effort !== null && i.impact >= 4 && i.effort <= 2;
+const select = "rounded-chip border border-line bg-surface px-2 py-1";
+const switchButton = (on: boolean) =>
+  cn("flex items-center gap-1 rounded-chip px-2.5 py-1 text-xs", on ? "bg-ink text-bg" : "text-ink-soft hover:bg-surface-2 hover:text-ink");
 
-/** Ideas of one project (/p/:slug/ideas) or of all projects (/ideas). */
+/** Ideas of one project (/p/:slug/ideas) or of all projects (/ideas), as a list or a board by status. */
 export function Ideas() {
   const { slug } = useParams();
   const [params] = useSearchParams();
@@ -52,24 +60,27 @@ export function Ideas() {
   // On a project route, ideas wait for that project's id: never the all-projects list (TT-038).
   const ready = !slug || projectId !== undefined;
 
-  const tab = params.get("tab") ?? "open";
+  const board = params.get("view") === "board";
+  const tabId = params.get("tab") ?? "open";
+  const tab = TABS.find((t) => t.id === tabId) ?? TABS[0];
   const sort = (params.get("sort") ?? "newest") as IdeaSort;
   const tag = params.get("tag") ?? "";
-  const { data: fetched = [], isLoading } = useIdeas({ project: projectId, status: tab, sort }, ready);
-  const ideas = tag ? fetched.filter((i) => i.tags.includes(tag)) : fetched;
-  const allTags = [...new Set(fetched.flatMap((i) => i.tags))].sort();
+  const inventor = params.get("inventor") ?? "";
+  // Tag and inventor are filtered on the server, so the counts and the rows always agree (TT-058).
+  const filters = { project: projectId, tag: tag || undefined, inventor: inventor || undefined };
+  const status = board || tab.id === "all" ? undefined : tab.id;
+  const { data: ideas = [], isLoading } = useIdeas({ ...filters, status, sort }, ready);
+  const { data: counts } = useIdeaCounts(filters, ready);
 
   const wanted = Number(params.get("idea")) || null;
   const { data: all = [], isSuccess: allLoaded } = useIdeas({ project: projectId }, ready);
+  const allTags = [...new Set(all.flatMap((i) => i.tags))].sort();
+  const inventors = [...new Set(all.flatMap((i) => (i.inventor ? [i.inventor] : [])))].sort();
   const dialog = useDialogParam("idea");
   // An idea made a moment ago may not be in the list yet.
   const [fresh, setFresh] = useState<Idea | null>(null);
   const [creating, setCreating] = useState(false);
-  const [promoting, setPromoting] = useState<Idea | null>(null);
-  const setStatus = useInvalidating(
-    ({ id, status }: { id: number; status: IdeaStatus }) => api.updateIdea(id, { status }),
-    ["ideas", "idea"],
-  );
+  const statusChange = useStatusChange();
   // ?idea=ID is the open dialog (TT-057); an idea that is not in this list (another project's, deleted,
   // hidden) opens nothing and the parameter goes.
   const shown = (wanted && (all.find((i) => i.id === wanted) ?? (fresh?.id === wanted ? fresh : null))) || null;
@@ -77,19 +88,20 @@ export function Ideas() {
     if (wanted && allLoaded && !shown) dialog.drop();
   }, [wanted, allLoaded, shown, dialog]);
   const closeEditor = dialog.close;
-  const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
+  const projectOf = (id: number) => projects.find((p) => p.id === id);
+  const open = (idea: Idea) => dialog.open(String(idea.id));
 
   return (
-    <div className="relative mx-auto flex h-full max-w-6xl flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12 max-md:px-3">
+    <div
+      className={cn(
+        "relative mx-auto flex h-full w-full flex-col gap-4 overflow-y-auto px-6 pt-4 pb-12 max-md:px-3",
+        board ? "max-w-none" : "max-w-6xl",
+      )}
+    >
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{slug ? "Ideas" : "All ideas"}</h1>
         {!slug && (
-          <select
-            aria-label="Project"
-            value={pickedProject ?? ""}
-            onChange={(e) => setParam("project", e.target.value)}
-            className="rounded-chip border border-line bg-surface px-2 py-1"
-          >
+          <select aria-label="Project" value={pickedProject ?? ""} onChange={(e) => setParam("project", e.target.value)} className={select}>
             <option value="">All projects</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -98,29 +110,46 @@ export function Ideas() {
             ))}
           </select>
         )}
-        <Button className="ml-auto" onClick={() => setCreating(true)} disabled={projects.length === 0}>
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={!board} className={switchButton(!board)} onClick={() => setParam("view", "")}>
+            <List size={13} /> List
+          </button>
+          <button type="button" aria-pressed={board} className={switchButton(board)} onClick={() => setParam("view", "board")}>
+            <Columns3 size={13} /> Board
+          </button>
+        </div>
+        <Button onClick={() => setCreating(true)} disabled={projects.length === 0}>
           <Plus size={14} /> New idea
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="tablist" aria-label="Idea status">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setParam("tab", t.id === "open" ? "" : t.id)}
-              className={cn(
-                "rounded-chip px-3 py-1.5",
-                tab === t.id ? "bg-surface font-medium shadow-[0_1px_0_var(--line)]" : "text-ink-soft hover:bg-surface-2",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <select aria-label="Sort ideas" value={sort} onChange={(e) => setParam("sort", e.target.value === "newest" ? "" : e.target.value)} className="ml-auto rounded-chip border border-line bg-surface px-2 py-1">
+        {!board && (
+          <div className="flex max-w-full gap-1 overflow-x-auto" role="tablist" aria-label="Idea status">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab.id === t.id}
+                onClick={() => setParam("tab", t.id === "open" ? "" : t.id)}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-chip px-3 py-1.5 whitespace-nowrap",
+                  tab.id === t.id ? "bg-surface font-medium shadow-[0_1px_0_var(--line)]" : "text-ink-soft hover:bg-surface-2",
+                )}
+              >
+                {t.label}{" "}
+                <span className="rounded-full bg-surface-2 px-1.5 text-xs text-ink-soft tabular-nums">{counts?.[t.count] ?? "–"}</span>
+                {t.id === "promoted" && !!counts?.done && <span className="text-xs text-ok">· {counts.done} done</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        <select
+          aria-label="Sort ideas"
+          value={sort}
+          onChange={(e) => setParam("sort", e.target.value === "newest" ? "" : e.target.value)}
+          className={cn(select, "ml-auto")}
+        >
           {SORTS.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
@@ -128,79 +157,105 @@ export function Ideas() {
           ))}
         </select>
         {allTags.length > 0 && (
-          <select aria-label="Filter by tag" value={tag} onChange={(e) => setParam("tag", e.target.value)} className="rounded-chip border border-line bg-surface px-2 py-1">
+          <select aria-label="Filter by tag" value={tag} onChange={(e) => setParam("tag", e.target.value)} className={select}>
             <option value="">Any tag</option>
             {allTags.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
         )}
+        {inventors.length > 0 && (
+          <select aria-label="Filter by inventor" value={inventor} onChange={(e) => setParam("inventor", e.target.value)} className={select}>
+            <option value="">Anyone's</option>
+            {inventors.map((name) => (
+              <option key={name} value={name}>
+                Idea by {name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
-      {ready && !isLoading && ideas.length === 0 && (
-        <p className="flex items-center gap-2 text-ink-soft">
-          <Lightbulb size={16} />
-          {tab === "open"
-            ? "No open ideas. Write one down with “New idea”, or ask Claude to add_idea during a session."
-            : "Nothing here."}
-        </p>
+      {board ? (
+        <IdeasBoard ideas={ideas} onOpen={open} onChange={statusChange.change} projectSlug={(i) => projectOf(i.project_id)?.slug} />
+      ) : (
+        <>
+          {ready && !isLoading && ideas.length === 0 && (
+            <p className="flex items-center gap-2 text-ink-soft">
+              <Lightbulb size={16} />
+              {tab.empty}
+            </p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {ideas.map((idea) => (
+              <li
+                key={idea.id}
+                className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3 max-md:flex-col max-md:gap-2"
+              >
+                <div className="shrink-0 pt-0.5 md:w-40">
+                  <StatusMenu idea={idea} onChange={(s) => statusChange.change(idea, s)} />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5 max-md:w-full">
+                  <button className="min-w-0 text-left" onClick={() => open(idea)}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{idea.title}</span>
+                      {isQuickWin(idea) && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-claude-soft px-1.5 text-[11px] text-claude">
+                          <Zap size={10} /> quick win
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block">
+                      <IdeaPreview text={idea.problem} />
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {!slug && <span className="text-xs text-ink-soft">{projectOf(idea.project_id)?.name}</span>}
+                      {idea.inventor && (
+                        <span
+                          className={cn("text-xs text-ink-soft", !idea.inventor_access && "line-through")}
+                          title={idea.inventor_access ? undefined : "This person can no longer see the project"}
+                        >
+                          Idea by {idea.inventor}
+                        </span>
+                      )}
+                      <Pips label="Impact" value={idea.impact} />
+                      <Pips label="Effort" value={idea.effort} />
+                      {idea.tags.map((t) => (
+                        <span key={t} className="rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-soft">
+                          {t}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                  {idea.task_count > 0 && projectOf(idea.project_id) && (
+                    <Progress idea={idea} projectSlug={projectOf(idea.project_id)!.slug} />
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5 max-md:self-end">
+                  {idea.status === "discarded" ? (
+                    <Button size="sm" variant="outline" onClick={() => statusChange.change(idea, "new")}>
+                      <RotateCcw size={13} /> Restore
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="sm" variant="ghost" onClick={() => statusChange.change(idea, "discarded")}>
+                        <Archive size={13} /> Discard
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={idea.status === "promoted" ? "outline" : "primary"}
+                        onClick={() => statusChange.promote(idea)}
+                      >
+                        <ArrowUpRight size={13} /> {idea.status === "promoted" ? "More tasks" : "Make tasks"}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <ul className="flex flex-col gap-2">
-        {ideas.map((idea) => (
-          <li key={idea.id} className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3 max-md:flex-col max-md:gap-2">
-            <button className="min-w-0 flex-1 text-left max-md:w-full" onClick={() => dialog.open(String(idea.id))}>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{idea.title}</span>
-                {isQuickWin(idea) && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-claude-soft px-1.5 text-[11px] text-claude">
-                    <Zap size={10} /> quick win
-                  </span>
-                )}
-              </span>
-              {idea.problem && <span className="mt-0.5 line-clamp-3 block text-ink-soft">{idea.problem}</span>}
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                {!slug && <span className="text-xs text-ink-soft">{projectName(idea.project_id)}</span>}
-                {idea.inventor && (
-                  <span
-                    className={cn("text-xs text-ink-soft", !idea.inventor_access && "line-through")}
-                    title={idea.inventor_access ? undefined : "This person can no longer see the project"}
-                  >
-                    Idea by {idea.inventor}
-                  </span>
-                )}
-                <Pips label="Impact" value={idea.impact} />
-                <Pips label="Effort" value={idea.effort} />
-                {idea.tags.map((t) => (
-                  <span key={t} className="rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-soft">
-                    {t}
-                  </span>
-                ))}
-                {idea.task_count > 0 && (
-                  <span className="text-xs text-ink-soft">
-                    {idea.task_count} task{idea.task_count === 1 ? "" : "s"}
-                  </span>
-                )}
-              </span>
-            </button>
-            <div className="flex shrink-0 items-center gap-1.5 max-md:self-end">
-              {idea.status === "discarded" ? (
-                <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: idea.id, status: "new" })}>
-                  <RotateCcw size={13} /> Restore
-                </Button>
-              ) : (
-                <>
-                  <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: idea.id, status: "discarded" })}>
-                    <Archive size={13} /> Discard
-                  </Button>
-                  <Button size="sm" variant={idea.status === "promoted" ? "outline" : "primary"} onClick={() => setPromoting(idea)}>
-                    <ArrowUpRight size={13} /> {idea.status === "promoted" ? "More tasks" : "Make tasks"}
-                  </Button>
-                </>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
 
       <IdeaDialog
         idea={shown}
@@ -208,7 +263,7 @@ export function Ideas() {
         onClose={closeEditor}
         onPromote={(idea) => {
           closeEditor();
-          setPromoting(idea);
+          statusChange.promote(idea);
         }}
       />
       <NewIdeaDialog
@@ -222,7 +277,7 @@ export function Ideas() {
           dialog.open(String(idea.id));
         }}
       />
-      <PromoteDialog idea={promoting} onClose={() => setPromoting(null)} />
+      {statusChange.dialogs}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { type RefObject, useEffect, useState } from "react";
-import type { Column } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** The lanes (not "Add column") inside the lanes box, in board order. */
@@ -9,7 +8,14 @@ const lanesOf = (box: HTMLElement, count: number) => Array.from(box.children).sl
  * On a phone the board shows one column at a time (TT-052): this row names every column with the number
  * of tasks it shows, marks the one in view, and scrolls to the one picked.
  */
-export function ColumnSwitcher({ columns, lanes }: { columns: Column[]; lanes: RefObject<HTMLDivElement | null> }) {
+export function ColumnSwitcher({
+  columns,
+  lanes,
+}: {
+  /** A board's columns, or the ideas board's statuses (TT-058): a name and the items it shows. */
+  columns: { id: number | string; name: string; tasks: unknown[] }[];
+  lanes: RefObject<HTMLDivElement | null>;
+}) {
   const [current, setCurrent] = useState(0);
 
   // The current column is the lane whose left edge is nearest the box's left padding.
