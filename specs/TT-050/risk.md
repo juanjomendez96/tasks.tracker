@@ -5,7 +5,7 @@ _Status: G2 approved by the main session on the maintainer's behalf (delegation,
 ### RISK-TT-050-01: The guard stops catching a slow forecast
 - **Category:** verification
 - **Hazard / threat:** CPU time leaves out Postgres's own time, so a forecast made slow by a bad query (for example a missing index) would pass the guard.
-- **Control:** REQ-TT-050-01 (the Python side, where the forecast's work and its earlier regressions are, is still guarded at 3 s; the 1 s budget of REQ-TT-021-10 is still shown end to end by the browser timing test)
+- **Control:** REQ-TT-050-01 (the Python side, where the forecast's work and its earlier regressions are, is still guarded at 3 s; TT-021's 1 s budget is still shown end to end by the browser timing test)
 - **Residual risk:** acceptable.
 
 ### RISK-TT-050-02: The test still flakes in CI
