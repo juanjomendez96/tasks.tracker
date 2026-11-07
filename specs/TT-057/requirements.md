@@ -32,11 +32,11 @@ _EARS wording. Status: G2 approved by the main session on the maintainer's behal
   - Zoom in and pan, reload: the same zoom level and position; a note selected and a thread open, reload: the same.
 
 ### REQ-TT-057-05: The analytics drill-down list is in the URL
-- **Statement:** WHEN a number on the Analytics page opens its list of tasks, the system shall keep that list in the URL (`drill`), so it is open again after a reload, and shall remove it when the list is closed or a page filter changes.
+- **Statement:** WHEN a number on the Analytics page opens its list of tasks, the system shall keep that list in the URL (`drill`) and a task dialog opened from one of its rows as `task=<id>`, so both are open again after a reload, and shall remove them when the list is closed or a page filter or tab changes.
 - **Type:** functional (UI)
 - **Source:** audit ("any other page")
 - **Acceptance criteria:**
-  - A tile opened, reload: the same list is open.
+  - A tile opened, reload: the same list is open; a row's task opened, reload: the same dialog over the list; Back closes the dialog.
 
 ### REQ-TT-057-06: A missing item opens nothing
 - **Statement:** IF a dialog or selection parameter (`task`, `idea`, `user`, `note`, `thread`) names something the viewer cannot see or that does not exist, THEN the system shall open nothing, show no error, and drop the parameter from the URL.

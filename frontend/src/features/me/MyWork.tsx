@@ -1,11 +1,11 @@
 import { ListTodo } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { filtersToParams, matches, paramsToFilters } from "@/lib/filters";
 import { useBoardView, useInvalidating, useMyWork } from "@/lib/queries";
-import { useSetSearchParam } from "@/lib/searchParams";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 import type { Filters, MyBoard, MyWorkStatus, Task, TagInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BoardContext } from "../board/context";
@@ -16,7 +16,7 @@ import { TaskDialog } from "../board/TaskDialog";
 
 const STATUSES: MyWorkStatus[] = ["open", "done", "all"];
 // Kept when the filters change: they are the page's own parameters, not filters.
-const PAGE_PARAMS = ["status", "group"];
+const PAGE_PARAMS = ["status", "group", "task"];
 
 const toggle = (on: boolean) =>
   cn(
@@ -125,7 +125,12 @@ export function MyWork() {
 
   // ?task=ID opens that task in the usual dialog, with its own board's view.
   const openId = Number(params.get("task")) || null;
+  const dialog = useDialogParam("task");
   const openTask = data?.tasks.find((t) => t.id === openId) ?? null;
+  // A task that is not on this page (done, unassigned, out of reach) opens nothing (TT-057).
+  useEffect(() => {
+    if (openId && data && !openTask) dialog.drop();
+  }, [openId, data, openTask, dialog]);
   const openBoard = openTask ? boardOf.get(openTask.column_id) : undefined;
   const { data: view } = useBoardView(openBoard?.project_slug ?? "", openBoard?.slug ?? "");
   const dialogTask = openTask && view ? (view.columns.flatMap((c) => c.tasks).find((t) => t.id === openTask.id) ?? openTask) : null;
@@ -143,7 +148,7 @@ export function MyWork() {
         key={t.id}
         task={t}
         board={board}
-        onOpen={() => setParam("task", String(t.id))}
+        onOpen={() => dialog.open(String(t.id))}
         onMove={(column_id) => move.mutate({ id: t.id, column_id })}
       />
     );
@@ -233,7 +238,7 @@ export function MyWork() {
         <TaskDialog
           task={dialogTask}
           view={view}
-          onClose={() => setParam("task", "")}
+          onClose={dialog.close}
           onOpenTask={(other) => navigate(`/p/${view.project.slug}/b/${other.board_slug}?task=${other.id}`)}
         />
       )}

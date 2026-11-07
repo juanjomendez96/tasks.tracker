@@ -1,24 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Maximize, Plus, SquareDashed, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api } from "@/lib/api";
 import { useCanvas, useProjects } from "@/lib/queries";
+import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 import type { Canvas, Note, NoteGroup, NoteGroupPatch, NotePatch } from "@/lib/types";
 import { CanvasContext, type CanvasActions } from "./actions";
 import { GroupArea } from "./GroupArea";
 import { NoteCard } from "./NoteCard";
 import { MakeIdeaDialog, MakeTaskDialog, NoteThreadDialog } from "./NoteDialogs";
+import { readPosition, writePosition, type View } from "./position";
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 const STEP = 1.25;
 const clamp = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 const round = (n: number) => Math.round(n * 100) / 100;
-
-type View = { x: number; y: number; z: number };
 
 /** The project's canvas: sticky notes on an area you pan and zoom. Everyone in the project sees it. */
 export function CanvasPage() {
@@ -35,12 +35,31 @@ export function CanvasPage() {
   const [view, setView] = useState<View>({ x: 40, y: 40, z: 1 });
   const viewRef = useRef(view);
   viewRef.current = view;
+  // Pan and zoom are kept per project in this browser (TT-057): read once the project is known, then saved.
+  const placed = useRef<number | null>(null);
+  useEffect(() => {
+    if (!project) return;
+    if (placed.current !== project.id) {
+      placed.current = project.id;
+      const saved = readPosition(project.id);
+      if (saved) setView({ ...saved, z: clamp(saved.z) });
+      return;
+    }
+    writePosition(project.id, view);
+  }, [project, view]);
   const viewport = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  // The selected note and an open comment thread live in the URL (TT-057).
+  const [params] = useSearchParams();
+  const setParam = useSetSearchParam();
+  const threadParam = useDialogParam("thread");
+  const selected = Number(params.get("note")) || null;
+  const setSelected = (id: number | null) => {
+    if (id !== (Number(new URLSearchParams(window.location.search).get("note")) || null)) setParam("note", id ? String(id) : "");
+  };
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [deletingGroup, setDeletingGroup] = useState<NoteGroup | null>(null);
-  const [thread, setThread] = useState<number | null>(null);
+  const thread = Number(params.get("thread")) || null;
   const [idea, setIdea] = useState<Note | null>(null);
   const [task, setTask] = useState<Note | null>(null);
   const own = useRef(new Set<string>());
@@ -155,7 +174,7 @@ export function CanvasPage() {
   const actions: CanvasActions = useMemo(() => {
     const live = () => latest.current;
     return {
-      select: (id) => setSelected(id),
+      select: (id) => latest.current.select(id),
       edit: (id) => setEditing(id),
       isOwnMove: (kind, id) => own.current.has(`${kind}${id}`),
       justDragged: () => performance.now() - lastDrag.current < 80,
@@ -166,22 +185,26 @@ export function CanvasPage() {
       reload: () => live().reload(),
       askDelete: (note) => setDeleting(note),
       askDeleteGroup: (group) => setDeletingGroup(group),
-      openThread: (id) => setThread(id),
+      openThread: (id) => latest.current.openThread(id),
       makeIdea: (note) => setIdea(note),
       makeTask: (note) => setTask(note),
     };
   }, []);
-  const latest = useRef<Pick<CanvasActions, "moveStart" | "resizeStart" | "saveNote" | "saveGroup" | "reload">>({
+  const latest = useRef<Pick<CanvasActions, "moveStart" | "resizeStart" | "saveNote" | "saveGroup" | "reload" | "select" | "openThread">>({
     moveStart: () => {},
     resizeStart: () => {},
     saveNote,
     saveGroup,
     reload,
+    select: setSelected,
+    openThread: () => {},
   });
   latest.current = {
     saveNote,
     saveGroup,
     reload,
+    select: setSelected,
+    openThread: (id) => threadParam.open(String(id)),
     moveStart: (e, kind, id) => {
       if (kind === "group") {
         const group = canvas?.groups.find((g) => g.id === id);
@@ -307,6 +330,15 @@ export function CanvasPage() {
     api.deleteGroup(id).catch(reload);
   };
 
+  // A note that is not on this canvas (deleted, another project's) is neither selected nor opened.
+  const missing = (id: number | null) => id !== null && !!canvas && !canvas.notes.some((n) => n.id === id);
+  const dropSelected = missing(selected);
+  const dropThread = missing(thread);
+  useEffect(() => {
+    if (dropSelected) setParam("note", "");
+    if (dropThread) threadParam.drop();
+  }, [dropSelected, dropThread, setParam, threadParam]);
+
   if (error) return <p className="p-8 text-prio-urgent">Couldn't load the canvas: {String(error)}</p>;
   if (!canvas || !project) return <p className="p-8 text-ink-soft">Loading canvas…</p>;
 
@@ -394,7 +426,7 @@ export function CanvasPage() {
         note={canvas.notes.find((n) => n.id === thread) ?? null}
         canComment={canComment}
         canWrite={canWrite}
-        onClose={() => setThread(null)}
+        onClose={threadParam.close}
       />
     </CanvasContext.Provider>
   );

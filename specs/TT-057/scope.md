@@ -34,6 +34,8 @@ out of scope: they hold unsaved input, not "what I am looking at".
 | | note text being edited; "Make idea"/"Make task" and delete dialogs | lost | out of scope (editor, forms) |
 | `/p/:slug/analytics` | tab, period, board, tag, review column, forecast target | kept (URL) | unchanged |
 | | drill-down list (the tasks behind a number) | **lost** (`useState`) | `drill=<query>` |
+| | task dialog opened from a drill-down row | **lost** (`useState`) | `task=<id>` |
+| | task dialog opened from a Blockers row or a Flow chart dot | lost (`useState`) | not changed: follow-up idea (each list loads per tab, so one `task` parameter cannot tell which list holds it) |
 | `/p/:slug/analytics/reports/:runId` | the run (route) | kept | unchanged |
 | `/p/:slug/roadmap` | zoom, board, tag, window | kept (URL) | kept; plus `milestone` (TT-055) |
 | | task dialog of a bar or unscheduled task | **lost** (`useState`) | `task=<id>` |

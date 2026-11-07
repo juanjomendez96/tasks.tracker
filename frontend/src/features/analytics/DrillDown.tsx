@@ -1,10 +1,11 @@
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BoardContext } from "@/features/board/context";
 import { TaskDialog } from "@/features/board/TaskDialog";
 import { useBoardView } from "@/lib/queries";
+import { useDialogParam } from "@/lib/searchParams";
 import type { DrillQuery, DrillRow, KpiFilters, TaskRef } from "@/lib/types";
 import { exportUrl } from "./ExportMenu";
 import { useDrill } from "./useAnalytics";
@@ -45,7 +46,14 @@ export function DrillDown({
 }) {
   const query = pick && (({ label: _, ...q }) => q)(pick);
   const { data: rows, isLoading, error } = useDrill(project, filters, query);
-  const [open, setOpen] = useState<DrillRow | null>(null);
+  // ?task=ID is a row's open dialog (TT-057); a task that is not in the list opens nothing.
+  const [params] = useSearchParams();
+  const dialog = useDialogParam("task");
+  const wanted = pick ? Number(params.get("task")) || null : null;
+  const open = (wanted && rows?.find((r) => r.task_id === wanted)) || null;
+  useEffect(() => {
+    if (wanted && rows && !open) dialog.drop();
+  }, [wanted, rows, open, dialog]);
   if (!pick) return null;
   return (
     <section aria-label="Tasks behind this number" className="animate-fade-in rounded-card border border-line bg-surface p-4">
@@ -67,7 +75,7 @@ export function DrillDown({
         <ul className="divide-y divide-line">
           {rows.map((row, i) => (
             <li key={`${row.task_id}-${row.at}-${i}`}>
-              <button onClick={() => setOpen(row)} className="flex w-full items-baseline gap-3 rounded-chip px-2 py-1.5 text-left hover:bg-surface-2">
+              <button onClick={() => dialog.open(String(row.task_id))} className="flex w-full items-baseline gap-3 rounded-chip px-2 py-1.5 text-left hover:bg-surface-2">
                 <span className="w-20 shrink-0 font-mono text-xs text-ink-soft">{row.key}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 <span className="hidden shrink-0 text-xs text-ink-soft sm:inline">{row.board_name}</span>
@@ -86,7 +94,7 @@ export function DrillDown({
           ))}
         </ul>
       )}
-      {open && <RowDialog project={project} row={open} onClose={() => setOpen(null)} />}
+      {open && <RowDialog project={project} row={open} onClose={dialog.close} />}
     </section>
   );
 }

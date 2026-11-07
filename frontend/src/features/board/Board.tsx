@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { usePhone } from "@/lib/hooks";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
+import { useDialogParam } from "@/lib/searchParams";
 import { useBoardView, useInvalidating, useMilestones, useMoveTask, useProjects } from "@/lib/queries";
 import type { Filters, MilestoneRef, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -53,7 +54,7 @@ export function Board() {
   const renameView = useInvalidating((d: { id: number; name: string }) => api.updateView(d.id, { name: d.name }), ["board"]);
   const deleteView = useInvalidating((id: number) => api.deleteView(id), ["board"]);
   const [active, setActive] = useState<Task | null>(null);
-  const [open, setOpen] = useState<Task | null>(null);
+  const dialog = useDialogParam("task");
   const navigate = useNavigate();
   const wantedTask = Number(params.get("task")) || null;
   // A small drag distance keeps clicks (open dialog) distinct from drags. On a touch screen a card
@@ -87,28 +88,29 @@ export function Board() {
   );
   const tagColors = useMemo(() => Object.fromEntries((view?.tags ?? []).map((t) => [t.name, t.color])), [view?.tags]);
 
-  // ?task=ID (set when following a link to a task on another board) opens that task once.
+  // ?task=ID is the open dialog (TT-057). A task that is not on this board, or that this person cannot
+  // see, opens nothing and the parameter goes.
+  const allTasks = useMemo(() => view?.columns.flatMap((c) => c.tasks) ?? [], [view]);
+  const dialogTask = (wantedTask && allTasks.find((t) => t.id === wantedTask)) || null;
   useEffect(() => {
-    if (!wantedTask || !view) return;
-    const found = view.columns.flatMap((c) => c.tasks).find((t) => t.id === wantedTask);
-    if (found) setOpen(found);
-    const next = new URLSearchParams(params);
-    next.delete("task");
-    setParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedTask, view?.board.id]);
+    if (wantedTask && view && !dialogTask) dialog.drop();
+  }, [wantedTask, view, dialogTask, dialog]);
 
   if (isLoading) return <p className="p-8 text-ink-soft">Loading board…</p>;
   if (error || !view) return <p className="p-8 text-prio-urgent">Couldn't load this board: {String(error)}</p>;
 
-  const setFilters = (next: Filters) => setParams(filtersToParams(next), { replace: true });
+  const setFilters = (next: Filters) => {
+    const p = filtersToParams(next);
+    const task = new URLSearchParams(window.location.search).get("task");
+    if (task) p.set("task", task); // a filter change never closes the open task
+    setParams(p, { replace: true });
+  };
   const activeView = view.views.find((v) => filterKey(v.filters) === filterKey(filters));
-  const dialogTask = open ? (view.columns.flatMap((c) => c.tasks).find((t) => t.id === open.id) ?? open) : null;
 
   /** Follow a link: stay on this board when the task is here, otherwise go to its board. */
   const openLinked = (other: TaskRef) => {
-    const local = view.columns.flatMap((c) => c.tasks).find((t) => t.id === other.id);
-    if (local) setOpen(local);
+    const local = allTasks.find((t) => t.id === other.id);
+    if (local) dialog.open(String(local.id));
     else navigate(`/p/${view.project.slug}/b/${other.board_slug}?task=${other.id}`);
   };
 
@@ -201,7 +203,7 @@ export function Board() {
                 canEdit={canEdit}
                 collapsed={collapsed.isCollapsed(column.id)}
                 onToggle={() => collapsed.toggle(column.id)}
-                onOpen={setOpen}
+                onOpen={(task) => dialog.open(String(task.id))}
                 onMove={phone ? (task, column_id) => move.mutate({ id: task.id, column_id }) : undefined}
                 onAdd={(column_id, title) =>
                   create.mutate({ project_id: view.project.id, board_id: view.board.id, column_id, title })
@@ -212,7 +214,7 @@ export function Board() {
           </div>
           <DragOverlay>{active && <CardBody task={active} dragging />}</DragOverlay>
         </DndContext>
-        <TaskDialog task={dialogTask} view={view} onClose={() => setOpen(null)} onOpenTask={openLinked} />
+        <TaskDialog task={dialogTask} view={view} onClose={dialog.close} onOpenTask={openLinked} />
       </div>
     </BoardContext.Provider>
   );
