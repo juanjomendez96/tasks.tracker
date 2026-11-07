@@ -112,9 +112,8 @@ export function UserMenu({
         title={current ? `${me.username}: ${current.label}` : collapsed ? me.username : undefined}
         className={cn(
           "flex shrink-0 items-center gap-2 rounded-chip border border-line bg-surface text-left text-ink transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2",
-          !topBar && "mt-auto",
           current && "ring-2 ring-accent/70",
-          topBar ? "h-11 w-11 justify-center" : collapsed ? "h-10 w-10 justify-center" : "w-full p-1.5 pr-2",
+          topBar ? "h-11 w-11 justify-center" : collapsed ? "h-10 w-10 justify-center" : "min-w-0 flex-1 p-1.5 pr-2",
         )}
       >
         <Initials me={me} />

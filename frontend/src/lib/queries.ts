@@ -73,6 +73,11 @@ export const useTaskParent = (id: number, hasParent: boolean) =>
 
 export const useTaskComments = (id: number) =>
   useQuery({ queryKey: ["comments", id], queryFn: () => api.taskComments(id) });
+/** Who can be @mentioned in a task's comments (TT-059). */
+export const useMentionable = (taskId: number) =>
+  useQuery({ queryKey: ["mentionable", taskId], queryFn: () => api.mentionable(taskId) });
+/** My notifications (TT-059); live events refresh them. */
+export const useNotifications = () => useQuery({ queryKey: ["notifications"], queryFn: api.notifications });
 
 export const useCanvas = (project: string) =>
   useQuery({ queryKey: ["canvas", project], queryFn: () => api.canvas(project), enabled: !!project });

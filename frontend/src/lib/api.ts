@@ -31,6 +31,7 @@ import type {
   Me,
   Member,
   Candidate,
+  NotificationsPage,
   MyWork,
   MyWorkStatus,
   MemberRole,
@@ -185,6 +186,9 @@ export const api = {
     request<void>("/auth/password", send("POST", { current_password, new_password })),
   preferences: () => request<Preferences>("/me/preferences"),
   setPreferences: (change: Partial<Preferences>) => request<Preferences>("/me/preferences", send("PATCH", change)),
+  notifications: () => request<NotificationsPage>("/me/notifications"),
+  markNotificationsRead: (which: { ids: number[] } | { all: true }) =>
+    request<{ unread: number }>("/me/notifications/read", send("POST", which)),
 
   // the audit trail
   projectActivity: (projectId: number) => request<ProjectActivity[]>(`/projects/${projectId}/activity`),
@@ -323,6 +327,7 @@ export const api = {
   addComment: (id: number, body: string) =>
     request<Comment>(`/tasks/${id}/comments`, send("POST", { body })),
   deleteComment: (id: number) => request<void>(`/comments/${id}`, send("DELETE")),
+  mentionable: (taskId: number) => request<Candidate[]>(`/tasks/${taskId}/mentionable`),
   taskActivity: (id: number) => request<Activity[]>(`/tasks/${id}/activity`),
   taskLinks: (id: number) => request<TaskLink[]>(`/tasks/${id}/links`),
   addLink: (id: number, data: { other_id: number; kind: LinkKind }) =>

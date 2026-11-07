@@ -336,6 +336,24 @@ export type User = {
 /** An active person who is not in a project yet (the Members picker). */
 export type Candidate = { id: number; username: string; display_name: string };
 
+/** One of my notifications (TT-059): only mentions so far. `task` is null once I cannot see it. */
+export interface AppNotification {
+  id: number;
+  kind: "mention";
+  actor: "user" | "claude";
+  actor_username: string | null;
+  created_at: string;
+  read_at: string | null;
+  access: boolean;
+  task: { id: number; key: string; title: string; project_slug: string; board_slug: string } | null;
+  comment_id: number | null;
+}
+
+export interface NotificationsPage {
+  items: AppNotification[];
+  unread: number;
+}
+
 /** A board that holds some of my work (TT-041), with its columns for the card's picker. */
 export interface MyBoard {
   id: number;

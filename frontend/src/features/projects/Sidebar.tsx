@@ -20,6 +20,7 @@ import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./CommandPalette";
 import { NewProjectDialog } from "./NewProjectDialog";
+import { NotificationBell } from "./Notifications";
 import { UserMenu } from "./UserMenu";
 
 const row =
@@ -335,7 +336,13 @@ export function Sidebar() {
           ))}
         </nav>
 
-        {me && !phone && <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />}
+        {me && !phone && (
+          // the footer: the account menu and the bell (TT-059), stacked in the rail
+          <div className={cn("mt-auto flex gap-1.5", collapsed ? "flex-col items-center" : "items-center")}>
+            <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />
+            <NotificationBell collapsed={collapsed} onOpenChange={setMenuOpen} />
+          </div>
+        )}
       </aside>
   );
 
@@ -364,6 +371,7 @@ export function Sidebar() {
             <Search size={15} />
             <span className="truncate">Jump to…</span>
           </button>
+          <NotificationBell collapsed placement="top-bar" onOpenChange={setMenuOpen} />
           {me && <UserMenu me={me} collapsed placement="top-bar" onOpenChange={setMenuOpen} />}
         </header>
         {backdrop}
