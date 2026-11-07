@@ -1,6 +1,6 @@
 [project]
 name = "tasks-tracker"
-version = "0.0.45"
+version = "0.0.46"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
