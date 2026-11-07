@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.41](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.40...v0.0.41) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- typecheck e2e, steady forecast timing guard, evidence posts only the branch's screenshots (TT-049, TT-050, TT-051) ([`4925684`](https://github.com/juanjomendez96/tasks.tracker/commit/492568491a61ecbd3c3bdb3264290127130a83b7)) ([#42](https://github.com/juanjomendez96/tasks.tracker/pull/42)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.40](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.39...v0.0.40) - 2026-11-07
 
 1 commit: 1 fix.
