@@ -61,7 +61,9 @@ Every write goes through the same path, whether it comes from the UI or from Cla
    batch and, before sending it, checks once which of the batch's projects the subscriber may still see
    (`permissions.visible_projects`, a fixed number of queries per batch, TT-045), so a personal project's
    events reach its owner only (TT-041) and a burst of writes costs one check, not one per event. Events
-   without a project (such as `project.deleted`) go to every subscriber.
+   without a project (such as `project.deleted`) go to every subscriber. An event published with a
+   `user_id` (`notification.created`, `notification.read`; TT-059, ADR-0015) goes only to that person's
+   streams, with no project check.
 7. [`frontend/src/lib/sse.ts`](../frontend/src/lib/sse.ts) listens for the named events. It maps the
    prefix of each event (`task` in `task.updated`) to TanStack Query keys, and invalidates them.
 8. TanStack Query refetches those queries, and the UI redraws.
