@@ -261,8 +261,20 @@ changes.
 Each board can have **column rules**: conditions a task must meet before it can move into a column, for
 example an output before Done, an assignee before In Progress, or "Done only from Review". All 19 rules are
 off by default. Project admins turn them on in **Settings → Rules** (tick the columns a rule applies to and
-set its value) or from a column's options on the board (a switch per rule for that column). Each change
-shows in the project's activity.
+set its value) or from a column's options on the board (a switch per rule for that column).
+
+Changes are a draft until you click **Save** (TT-067): the editor marks "Unsaved changes", **Discard** goes
+back to the saved rules, and leaving the page or closing the column options asks first. Save lists every
+difference in plain words ("Turn on Description (at least 20 characters) for Todo, In Progress", "Assignee:
+add In Progress", "Turn off Hard limit on Review") and applies them at once, as one entry in the project's
+activity; **Recent rule changes** under the editor shows the latest ones with who and when. If someone else
+saves the rules while you edit, the editor says so and lets you reload.
+
+A rule applies only to the columns it ticks, so a task can reach a later column by skipping a ruled one.
+Settings → Rules says what each rule asks ("A task must have an assignee to enter Todo, In Progress"),
+warns when a later column can be reached that way ("Tasks can still reach In Progress, Review and Done
+without an assignee by skipping Todo"), and its **From … on** picker ticks a column and every column after
+it (for the 13 rules about the task itself).
 
 | Rule | A task entering the column needs |
 |---|---|
