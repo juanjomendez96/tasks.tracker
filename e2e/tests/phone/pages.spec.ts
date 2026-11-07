@@ -46,7 +46,7 @@ const routes = () => {
     ["my-work", `/me`, "My work"],
     ["all-ideas", `/ideas`, "An idea on the phone"],
     ["sessions", `/sessions`, "Claude sessions"],
-    ["security", `/settings/security`, "Security"],
+    ["security", `/settings/security`, "Password and sign-in"],
     ["users", `/admin/users`, "New user"],
     ["security-events", `/admin/security-events`, "Security events"],
   ] as const;
