@@ -53,4 +53,4 @@ reviewer agent was run):
   confirmed failing against the CLAUDE.md of the commit before them (no `personal_owner_id`, no `list_my_tasks`).
 
 ## Release review (G4)
-Pending (relayed by the main session).
+Approved by the main session on the maintainer's behalf on 2026-11-07 (overnight delegation). RISK-TT-041-07 cleared: no project on the dev database has slug `personal` or `personal-*`. ADR-0004 status left open for the maintainer.
