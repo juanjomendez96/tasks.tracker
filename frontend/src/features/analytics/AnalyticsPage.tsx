@@ -188,7 +188,8 @@ export function AnalyticsPage() {
         {full && <ExportMenu project={slug} filters={filters} items={full.exports.map(withPage)} />}
       </div>
 
-      <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line">
+      {/* On a phone the row scrolls in its own box, not the page (TT-052). */}
+      <div role="tablist" aria-label="Analytics views" className="mb-4 flex gap-1 border-b border-line max-md:overflow-x-auto">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -198,7 +199,7 @@ export function AnalyticsPage() {
             aria-controls={`analytics-panel-${t.id}`}
             onClick={() => set("tab", t.id === tabs[0].id ? "" : t.id)}
             className={cn(
-              "-mb-px border-b-2 px-3 py-1.5 text-sm",
+              "-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap max-md:mb-0",
               t.id === tab.id ? "border-accent font-semibold text-ink" : "border-transparent text-ink-soft hover:text-ink",
             )}
           >
