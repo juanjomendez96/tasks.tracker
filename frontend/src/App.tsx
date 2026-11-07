@@ -69,10 +69,11 @@ export default function App() {
 function Workspace({ me }: { me: Me }) {
   useLiveUpdates();
   return (
-    <div className="flex h-full">
+    // On a phone the sidebar is a top bar above the page (TT-054).
+    <div className="flex h-full max-md:flex-col">
       <SessionWarning me={me} />
       <Sidebar />
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto max-md:min-h-0">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/p/:slug" element={<ProjectLayout />}>
