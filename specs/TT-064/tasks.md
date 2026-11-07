@@ -5,9 +5,9 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-064): 
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | Backend tests for highlights, refusals, cards and roles, admin numbers, visits, changes, mentions, MCP seen failing; then `home.py`, `record_visit` in `board_view`, refusals in `my_work`, `activity_out`, schemas, route, MCP tool, coverage | REQ-TT-064-01, -02, -04 to -09 | TEST-TT-064-01, -02, -04 to -09 | todo |
-| 2 | Playwright: Home page, To do (My work's test moved), links, sidebar entry, ⌘K, `/me` redirect, empty state, phone (evidence) seen failing; then the UI, My work deleted | REQ-TT-064-03, -10 to -14 | TEST-TT-064-03, -10 to -14 | todo |
-| 3 | Docs (CLAUDE.md, README, data-model, mcp-tools); `make check`; verification and matrix | all | all | todo |
+| 1 | Backend tests for highlights, refusals, cards and roles, admin numbers, visits, changes, mentions, MCP seen failing; then `home.py`, `record_visit` in `board_view`, refusals in `my_work`, `activity_out`, schemas, route, MCP tool, coverage | REQ-TT-064-01, -02, -04 to -09 | TEST-TT-064-01, -02, -04 to -09 | done |
+| 2 | Playwright: Home page, To do (My work's test moved), links, sidebar entry, ⌘K, `/me` redirect, empty state, phone (evidence) seen failing; then the UI, My work deleted | REQ-TT-064-03, -10 to -14 | TEST-TT-064-03, -10 to -14 | done |
+| 3 | Docs (CLAUDE.md, README, data-model, mcp-tools); `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
