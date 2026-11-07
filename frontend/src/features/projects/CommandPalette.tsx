@@ -95,7 +95,7 @@ export function CommandPalette({
           : []),
         { value: `settings-${p.id}`, label: `${p.name} › Settings`, to: `/p/${p.slug}/settings` },
       ]),
-      { value: "page-me", label: "My work", to: "/me" },
+      { value: "page-home", label: "Home", to: "/" },
       { value: "page-ideas", label: "All ideas", to: "/ideas" },
       { value: "page-sessions", label: "Claude sessions", to: "/sessions" },
       ...(admin ? [{ value: "page-users", label: "Users", to: "/admin/users" }] : []),

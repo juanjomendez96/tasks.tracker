@@ -388,6 +388,52 @@ export interface MyWork {
 }
 
 export type MyWorkStatus = "open" | "done" | "all";
+
+/** Home (TT-064): a task as Home links to it, on its own board. */
+export interface HomeTask {
+  id: number;
+  key: string;
+  title: string;
+  due_date: string | null;
+  project_slug: string;
+  board_slug: string;
+}
+
+export interface HomeProject {
+  id: number;
+  slug: string;
+  key: string;
+  name: string;
+  color: string;
+  my_role: string;
+  board_slug: string | null;
+  open_tasks: number;
+  assigned_to_me: number;
+  last_seen: string | null;
+  /** Task changes by others since my last visit; null: never visited. */
+  changed: number | null;
+  /** Analytics' numbers, project admins only (TT-036). */
+  kpis: { period: number; throughput: number; overdue: number; wip: number; wip_over_limit: number } | null;
+}
+
+export interface HomeChange {
+  id: number;
+  action: string;
+  actor: "user" | "claude";
+  actor_name: string | null;
+  summary: string;
+  created_at: string;
+  task: HomeTask;
+}
+
+export type HighlightKind = "overdue" | "due_today" | "due_week" | "in_progress" | "blocked" | "blocking";
+
+export interface HomeData {
+  highlights: Record<HighlightKind, HomeTask[]>;
+  projects: HomeProject[];
+  changes: HomeChange[];
+  mentions: AppNotification[];
+}
 export type ApiToken = {
   id: number;
   name: string;

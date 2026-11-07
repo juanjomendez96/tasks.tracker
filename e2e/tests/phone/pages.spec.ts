@@ -44,7 +44,7 @@ const routes = () => {
     ["analytics-blockers", `${p}/analytics?tab=blockers`, "Top blockers"],
     ["roadmap", `${p}/roadmap`, "Unscheduled"],
     ["settings", `${p}/settings`, "Task key"],
-    ["my-work", `/me`, "My work"],
+    ["home", `/`, "To do"],
     ["all-ideas", `/ideas`, "An idea on the phone"],
     ["sessions", `/sessions`, "Claude sessions"],
     ["security", `/settings/security`, "Password and sign-in"],

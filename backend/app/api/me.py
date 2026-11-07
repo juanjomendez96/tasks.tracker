@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.auth import WHO
 from app.db import get_session
-from app.services import my_work, notifications, projects
+from app.services import home, my_work, notifications, projects
 from app.services import preferences as svc
 from app.services.principal import Principal
 
@@ -43,6 +43,12 @@ async def my_tasks(
 ):
     """My work: tasks assigned to me where I can see them, and my personal tasks."""
     return await my_work.list_my_tasks(db, who, status, project, due)
+
+
+@router.get("/home", response_model=schemas.HomeOut)
+async def my_home(tz: str = "UTC", db: AsyncSession = DB, who: Principal = WHO):
+    """Home (TT-064): highlights of my open tasks, my projects, recent changes and mentions."""
+    return await home.home(db, who, tz)
 
 
 @router.get("/notifications", response_model=schemas.NotificationsOut)

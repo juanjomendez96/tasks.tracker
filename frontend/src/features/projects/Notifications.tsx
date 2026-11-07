@@ -20,14 +20,14 @@ const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /** "5 minutes ago", "yesterday"; under a minute, "just now". */
-function ago(iso: string) {
+export function ago(iso: string) {
   const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
   for (const [unit, size] of STEPS)
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
   return "just now";
 }
 
-function sentence(n: AppNotification) {
+export function sentence(n: AppNotification) {
   const who = n.actor === "claude" ? `Claude (${n.actor_username ?? "someone"})` : (n.actor_username ?? "Someone");
   return `${who} mentioned you`;
 }

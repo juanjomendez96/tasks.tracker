@@ -33,6 +33,7 @@ import type {
   Member,
   Candidate,
   NotificationsPage,
+  HomeData,
   MyWork,
   MyWorkStatus,
   MemberRole,
@@ -240,6 +241,8 @@ export const api = {
   /** My personal project, made on first use (TT-041). */
   personalProject: () => request<Project>("/me/personal"),
   myWork: (status: MyWorkStatus) => request<MyWork>(`/me/tasks${qs({ status })}`),
+  /** Home (TT-064); `tz` decides which day is today for the highlights. */
+  home: (tz: string) => request<HomeData>(`/me/home${qs({ tz })}`),
   boardView: (project: string, board: string) =>
     request<BoardView>(`/projects/${project}/boards/${board}`),
   createBoard: (projectId: number, data: { name: string; copy_columns_from?: number }) =>

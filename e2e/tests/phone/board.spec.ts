@@ -175,7 +175,7 @@ test("the board's filters live in a sheet and stay in the URL", async ({ page })
   await expect(page.getByRole("button", { name: "Filters · 1" })).toBeVisible();
   await expect(switcher(page).getByRole("button", { name: "Backlog 1" })).toBeVisible();
 
-  await page.goto("/me");
+  await page.goto("/");
   await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
   await expect(page.getByPlaceholder("Search tasks")).toHaveCount(0);
 });

@@ -110,7 +110,7 @@ test("a task you can no longer see is not named", async ({ page }) => {
   // I leave the project (an application admin may still manage its members)
   await secret.api.delete(`/api/projects/${secret.project.id}/members/${me.id}`);
 
-  await page.goto("/me");
+  await page.goto("/");
   await expect(bell(page)).toHaveAccessibleName("Notifications, 1 unread");
   await bell(page).click();
   const menu = page.getByRole("menu", { name: "Notifications" });

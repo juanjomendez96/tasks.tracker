@@ -32,6 +32,9 @@ export const useAssignees = (boardId: number) =>
 /** My work: tasks assigned to me and my personal tasks (TT-041). */
 export const useMyWork = (status: MyWorkStatus) =>
   useQuery({ queryKey: ["my-work", status], queryFn: () => api.myWork(status) });
+/** Home (TT-064): highlights, my projects, recent changes and mentions, on this browser's day. */
+export const useHome = () =>
+  useQuery({ queryKey: ["home"], queryFn: () => api.home(Intl.DateTimeFormat().resolvedOptions().timeZone) });
 export const useBoardView = (project: string, board: string) =>
   useQuery({
     queryKey: ["board", project, board],

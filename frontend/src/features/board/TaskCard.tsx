@@ -168,7 +168,7 @@ export function CardBody({ task, dragging, footer }: { task: Task; dragging?: bo
 /** Keeps a control inside a card from starting a drag or opening the dialog. */
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-/** A phone's way to move a card without dragging it (TT-052): the board's columns, as in My work. */
+/** A phone's way to move a card without dragging it (TT-052): the board's columns, as in Home's To do. */
 function MovePicker({ task, columns, onMove }: { task: Task; columns: Column[]; onMove: (columnId: number) => void }) {
   return (
     <select

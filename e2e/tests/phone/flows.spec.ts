@@ -35,7 +35,10 @@ test.describe("signed out", () => {
       // The next 30 s step: the one the enrolment used is spent.
       await page.getByLabel("6-digit code").fill(totpCode(person.totpSecret, Date.now(), 1));
       await page.getByRole("button", { name: "Sign in" }).click();
-      await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+      // TEST-TT-064-13 verifies REQ-TT-064-13: Home says there are no projects, without a button.
+      await expect(page.getByText("You are not a member of any project yet.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create a project" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "New personal task" })).toBeVisible();
     } finally {
       await retire(admin, person);
       await admin.dispose();

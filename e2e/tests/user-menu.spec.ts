@@ -104,7 +104,7 @@ test("an admin finds Users and Security events in the account menu, grouped, and
   // TEST-TT-048-03 verifies REQ-TT-048-03; TEST-TT-048-04 verifies REQ-TT-048-04.
   const { context, page } = await open(browser);
   await board(page);
-  await expect(workspace(page).getByRole("link")).toHaveText(["My work", "Personal", "All ideas", "Claude sessions"]);
+  await expect(workspace(page).getByRole("link")).toHaveText(["Home", "Personal", "All ideas", "Claude sessions"]);
 
   await trigger(page).click();
   const m = menu(page);
@@ -134,7 +134,7 @@ test("an auditor gets Security events only, and a plain user no Administration a
   // TEST-TT-048-03 verifies REQ-TT-048-03.
   const a = await open(browser, auditor);
   await board(a.page);
-  await expect(workspace(a.page).getByRole("link")).toHaveText(["My work", "Personal", "All ideas", "Claude sessions"]);
+  await expect(workspace(a.page).getByRole("link")).toHaveText(["Home", "Personal", "All ideas", "Claude sessions"]);
   await trigger(a.page).click();
   await expectGroups(a.page, ["Account", "Administration", "Appearance"]);
   await expect(menu(a.page).getByRole("menuitem")).toHaveText(["Password and sign-in", "Security events", /^Theme: /, "Sign out"]);
@@ -144,7 +144,7 @@ test("an auditor gets Security events only, and a plain user no Administration a
 
   const u = await open(browser, user);
   await board(u.page);
-  await expect(workspace(u.page).getByRole("link")).toHaveText(["My work", "Personal", "All ideas", "Claude sessions"]);
+  await expect(workspace(u.page).getByRole("link")).toHaveText(["Home", "Personal", "All ideas", "Claude sessions"]);
   await trigger(u.page).click();
   await expectGroups(u.page, ["Account", "Appearance"]);
   await expect(menu(u.page)).not.toContainText("Administration");

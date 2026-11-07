@@ -17,9 +17,14 @@ DEFAULTS = {"theme": "studio", "mode": "system"}
 ALLOWED = {"theme": THEMES, "mode": MODES}
 
 
+def _shown(stored: dict) -> dict:
+    """Only the display preferences: other keys (Home's `last_seen`, TT-064) are not shown here."""
+    return {key: stored.get(key, default) for key, default in DEFAULTS.items()}
+
+
 async def get_preferences(db: AsyncSession, principal: Principal) -> dict:
     user = await db.get(User, principal.user_id)
-    return {**DEFAULTS, **user.preferences}
+    return _shown(user.preferences)
 
 
 async def update_preferences(db: AsyncSession, principal: Principal, changes: dict) -> dict:
@@ -30,4 +35,4 @@ async def update_preferences(db: AsyncSession, principal: Principal, changes: di
     user = await db.get(User, principal.user_id)
     user.preferences = {**user.preferences, **changes}
     await db.commit()
-    return {**DEFAULTS, **user.preferences}
+    return _shown(user.preferences)

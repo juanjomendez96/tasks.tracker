@@ -13,7 +13,7 @@ test("creating a project from the modal, then deleting it from settings", async 
   await modal.getByRole("button", { name: /create/i }).click();
   await expect(modal).toBeHidden();
 
-  // "/" redirects to an existing project, so wait for the new one by name rather than by URL.
+  // Wait for the new project by name rather than by URL.
   const created = await expect
     .poll(async () => ((await (await api.get("/api/projects")).json()) as { name: string; slug: string }[]).find((p) => p.name === name))
     .toBeTruthy()

@@ -227,6 +227,10 @@ async def board_view(
     shown = [t for c in board.columns for t in c.tasks]
     await links.annotate(db, shown)
     await column_rules.refusals(db, principal, board, shown)  # for this person (TT-056, D5)
+    from app.services import home  # imported late: home reads analytics, which reads boards
+
+    await home.record_visit(db, principal, project.id)  # Home's "since my last visit" (TT-064)
+    await db.commit()
     return {
         "project": project,
         "boards": boards,

@@ -1,22 +1,24 @@
-import { ListTodo } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { filtersToParams, matches, paramsToFilters } from "@/lib/filters";
 import { useBoardView, useInvalidating, useMyWork } from "@/lib/queries";
 import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
-import type { Filters, MyBoard, MyWorkStatus, Task, TagInfo } from "@/lib/types";
+import type { Filters, HighlightKind, HomeData, MyBoard, MyWorkStatus, Task, TagInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BoardContext } from "../board/context";
 import { FilterBar } from "../board/FilterBar";
 import { InlineAdd } from "../board/Inline";
 import { CardBody } from "../board/TaskCard";
 import { TaskDialog } from "../board/TaskDialog";
+import { Block } from "./Block";
 
 const STATUSES: MyWorkStatus[] = ["open", "done", "all"];
 // Kept when the filters change: they are the page's own parameters, not filters.
 const PAGE_PARAMS = ["status", "group", "task"];
+// What a move changes: the list, the boards, and Home's highlights and cards.
+const AFFECTED = ["my-work", "board", "home"];
 
 const toggle = (on: boolean) =>
   cn(
@@ -33,6 +35,44 @@ function bucketOf(task: Task): (typeof BUCKETS)[number] {
   const due = new Date(`${task.due_date}T00:00:00`).getTime();
   if (due < today.getTime()) return "Overdue";
   return due <= today.getTime() + 7 * 86_400_000 ? "This week" : "Later";
+}
+
+const HIGHLIGHTS: [HighlightKind, string, string][] = [
+  ["overdue", "Overdue", "text-prio-urgent"],
+  ["due_today", "Due today", "text-prio-high"],
+  ["due_week", "Due this week", "text-ink"],
+  ["in_progress", "In progress", "text-ink"],
+  ["blocked", "Blocked", "text-prio-urgent"],
+  ["blocking", "Blocking others", "text-prio-high"],
+];
+
+/** What needs a look first (TT-064, D11): each task links to its own board, dialog open. */
+function Highlights({ highlights }: { highlights: HomeData["highlights"] | undefined }) {
+  if (!highlights) return null;
+  const shown = HIGHLIGHTS.filter(([kind]) => highlights[kind].length > 0);
+  if (!shown.length)
+    return <p className="text-sm text-ink-soft">Nothing overdue, due this week, in progress or blocked.</p>;
+  return (
+    <ul aria-label="Highlights" className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
+      {shown.map(([kind, label, tone]) => (
+        <li key={kind} className="flex min-w-0 flex-col gap-1 rounded-card border border-line bg-surface p-2.5">
+          <span className={cn("flex items-baseline justify-between text-xs font-bold tracking-wide uppercase", tone)}>
+            {label}
+            <span className="tabular-nums">{highlights[kind].length}</span>
+          </span>
+          {highlights[kind].map((t) => (
+            <Link
+              key={t.id}
+              to={`/p/${t.project_slug}/b/${t.board_slug}?task=${t.id}`}
+              className="truncate text-sm text-ink hover:underline"
+            >
+              <span className="font-mono text-xs text-ink-soft">{t.key}</span> {t.title}
+            </Link>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** One task: its card opens the dialog; below it, where it is and (if I may) its column. */
@@ -64,11 +104,15 @@ function MyCard({
             onChange={(e) => onMove(Number(e.target.value))}
             className="max-w-36 cursor-pointer truncate rounded bg-transparent py-0.5 hover:bg-surface-2"
           >
-            {board.columns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {board.columns.map((c) => {
+              // The server's answer for this task (TT-056): picking such a column shows why instead of moving.
+              const refused = task.refused?.[c.id];
+              return (
+                <option key={c.id} value={c.id} title={refused?.join("; ")}>
+                  {refused?.length ? `${c.name} (not allowed)` : c.name}
+                </option>
+              );
+            })}
           </select>
         ) : (
           <span title="Your role on this board does not allow moving cards">{column?.name}</span>
@@ -81,10 +125,10 @@ function MyCard({
 function Group({ title, color, children }: { title: string; color?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-lg font-bold">
+      <h3 className="flex items-center gap-2 text-base font-bold">
         {color && <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />}
         {title}
-      </h2>
+      </h3>
       {children}
     </section>
   );
@@ -92,8 +136,9 @@ function Group({ title, color, children }: { title: string; color?: string; chil
 
 const grid = "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3";
 
-/** /me: everything assigned to me where I can see it, plus my personal tasks (TT-041). */
-export function MyWork() {
+/** Home's To do (TT-064): what My work was (TT-041), everything assigned to me where I can see it
+ * plus my personal tasks, with the highlights above it. */
+export function ToDo({ highlights }: { highlights: HomeData["highlights"] | undefined }) {
   const [params, setParams] = useSearchParams();
   const setParam = useSetSearchParam();
   const wanted = params.get("status") as MyWorkStatus;
@@ -103,11 +148,8 @@ export function MyWork() {
   const me = useMe()?.username;
   const { data, isLoading, error } = useMyWork(status);
   const navigate = useNavigate();
-  const move = useInvalidating((d: { id: number; column_id: number }) => api.moveTask(d.id, { column_id: d.column_id }), [
-    "my-work",
-    "board",
-  ]);
-  const add = useInvalidating((d: { project_id: number; title: string }) => api.createTask(d), ["my-work", "board"]);
+  const move = useInvalidating((d: { id: number; column_id: number }) => api.moveTask(d.id, { column_id: d.column_id }), AFFECTED);
+  const add = useInvalidating((d: { project_id: number; title: string }) => api.createTask(d), AFFECTED);
 
   const boardOf = useMemo(() => {
     const byColumn = new Map<number, MyBoard>();
@@ -177,7 +219,7 @@ export function MyWork() {
       <Group key={p.id} title={p.name} color={p.color}>
         {p.boards.map((b) => (
           <div key={b.id} className="flex flex-col gap-2">
-            <h3 className="text-[13px] font-bold tracking-wide text-ink-soft uppercase">{b.name}</h3>
+            <h4 className="text-[13px] font-bold tracking-wide text-ink-soft uppercase">{b.name}</h4>
             <ul className={grid}>{shown.filter((t) => boardOf.get(t.column_id) === b).map(card)}</ul>
           </div>
         ))}
@@ -185,55 +227,58 @@ export function MyWork() {
     ));
   }
 
+  const controls = (
+    <>
+      <div className="flex items-center gap-1" role="group" aria-label="Group by">
+        <button type="button" aria-pressed={!byDue} className={toggle(!byDue)} onClick={() => setParam("group", "")}>
+          By project
+        </button>
+        <button type="button" aria-pressed={byDue} className={toggle(byDue)} onClick={() => setParam("group", "due")}>
+          By due date
+        </button>
+      </div>
+      <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+        Show
+        <select
+          aria-label="Show"
+          value={status}
+          onChange={(e) => setParam("status", e.target.value === "open" ? "" : e.target.value)}
+          className="cursor-pointer rounded-chip border border-line bg-surface px-2 py-1 text-xs text-ink"
+        >
+          <option value="open">Open tasks</option>
+          <option value="done">Done tasks</option>
+          <option value="all">All tasks</option>
+        </select>
+      </label>
+      {data && (
+        <InlineAdd
+          label="New personal task"
+          placeholder="What do you need to do?"
+          onAdd={(title) => add.mutate({ project_id: data.personal.id, title })}
+        />
+      )}
+    </>
+  );
+
   return (
     <BoardContext.Provider value={{ fields: [], tagColors: {}, projectSlug: "" }}>
-      <div className="relative flex h-full flex-col overflow-y-auto">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 max-md:px-3">
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <ListTodo size={22} /> My work
-          </h1>
-          <div className="flex items-center gap-1" role="group" aria-label="Group by">
-            <button type="button" aria-pressed={!byDue} className={toggle(!byDue)} onClick={() => setParam("group", "")}>
-              By project
-            </button>
-            <button type="button" aria-pressed={byDue} className={toggle(byDue)} onClick={() => setParam("group", "due")}>
-              By due date
-            </button>
-          </div>
-          <label className="flex items-center gap-1.5 text-xs text-ink-soft">
-            Show
-            <select
-              aria-label="Show"
-              value={status}
-              onChange={(e) => setParam("status", e.target.value === "open" ? "" : e.target.value)}
-              className="cursor-pointer rounded-chip border border-line bg-surface px-2 py-1 text-xs text-ink"
-            >
-              <option value="open">Open tasks</option>
-              <option value="done">Done tasks</option>
-              <option value="all">All tasks</option>
-            </select>
-          </label>
-          {data && (
-            <InlineAdd
-              label="New personal task"
-              placeholder="What do you need to do?"
-              onAdd={(title) => add.mutate({ project_id: data.personal.id, title })}
-            />
-          )}
-        </header>
-        <FilterBar filters={filters} onChange={setFilters} tags={tags} fields={[]} />
-        <div className="flex flex-col gap-6 px-6 pb-10 max-md:px-3">
+      <Block id="home-todo" title="To do" actions={controls}>
+        <Highlights highlights={highlights} />
+        <div className="[&>div]:px-0">
+          <FilterBar filters={filters} onChange={setFilters} tags={tags} fields={[]} />
+        </div>
+        <div className="flex flex-col gap-6">
           {isLoading && <p className="text-ink-soft">Loading your work…</p>}
           {error && <p className="text-prio-urgent">Couldn't load your work: {String(error)}</p>}
           {(move.error ?? add.error) && <p className="text-prio-urgent">{(move.error ?? add.error)?.message}</p>}
           {data && shown.length === 0 && (
             <p className="text-ink-soft">
-              Nothing here. Tasks assigned to you, and the tasks of your personal board, show up on this page.
+              Nothing here. Tasks assigned to you, and the tasks of your personal board, show up in this list.
             </p>
           )}
           {body}
         </div>
-      </div>
+      </Block>
       {view && (
         <TaskDialog
           task={dialogTask}
