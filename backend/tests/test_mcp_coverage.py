@@ -133,6 +133,8 @@ EXCLUDED = {
     ("GET", "/api/boards/{board_id}/assignees"): MEMBERS,
     ("GET", "/api/ideas/{idea_id}/inventors"): MEMBERS,
     ("DELETE", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
+    # TT-056 D4: Claude follows the rules like a person; get_board shows them.
+    ("PUT", "/api/boards/{board_id}/rules"): "column rules are set by people in the UI only",
     ("GET", "/api/events"): "the SSE stream for the UI",
     ("POST", "/api/sessions/{ref}/activity"): "the Stop hook's keep-alive, no user meaning (D7)",
     ("DELETE", "/api/projects/{project_id}"): "project deletion stays in the UI (TT-030 D1)",

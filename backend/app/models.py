@@ -171,6 +171,8 @@ class Board(TimestampMixin, Base):
     slug: Mapped[str] = mapped_column(String(80))
     position: Mapped[float] = mapped_column(Float)
     color: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Column rules (TT-056): {rule id: {"columns": [...], "value": ...}}; a rule that is off is absent.
+    rules: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
     project: Mapped[Project] = relationship(back_populates="boards")
     columns: Mapped[list["Column"]] = relationship(
@@ -318,6 +320,8 @@ class Task(TimestampMixin, Base):
     subtasks_done = 0
     parent_key = None
     assignee_access = True  # False when the assignee can no longer see the task (TT-041)
+    # Set by services.column_rules.refusals() for the viewer (TT-056): {column id: [reasons]}.
+    refused: ClassVar[dict] = {}
 
 
 class Comment(Base):

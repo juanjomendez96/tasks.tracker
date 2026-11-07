@@ -114,6 +114,17 @@ class BoardUpdate(BaseModel):
     color: Color | None = None
 
 
+class ColumnRule(BaseModel):
+    """One column rule that is on (TT-056): the columns it applies to and its value, if it has one."""
+
+    columns: list[int]
+    value: Any = None
+
+
+class BoardRulesIn(BaseModel):
+    rules: dict[str, ColumnRule]  # the whole set; a rule left out is off
+
+
 class BoardOut(ORM):
     id: int
     project_id: int
@@ -121,6 +132,7 @@ class BoardOut(ORM):
     slug: str
     position: float
     color: str | None
+    rules: dict[str, ColumnRule] = {}  # column rules (TT-056); empty: every rule is off
 
 
 class OrderIn(BaseModel):
@@ -319,6 +331,8 @@ class TaskOut(ORM):
     assignee_id: int | None = None
     assignee: str | None = None  # the assignee's username (TT-041)
     assignee_access: bool = True  # False once the assignee can no longer see the task
+    # The columns of its board this task may not enter now, for the viewer, and why (TT-056).
+    refused: dict[int, list[str]] = {}
     created_at: datetime
     updated_at: datetime
 

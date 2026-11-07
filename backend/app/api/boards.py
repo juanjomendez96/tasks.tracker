@@ -5,6 +5,7 @@ from app import schemas
 from app.auth import WHO
 from app.db import get_session
 from app.services import boards as svc
+from app.services import column_rules
 from app.services import memberships as member_svc
 from app.services import views as view_svc
 from app.services.principal import Principal
@@ -29,6 +30,14 @@ async def update_board(
     board_id: int, data: schemas.BoardUpdate, db: AsyncSession = DB, who: Principal = WHO
 ):
     return await svc.update_board(db, who, board_id, data)
+
+
+@router.put("/boards/{board_id}/rules", response_model=schemas.BoardOut)
+async def set_rules(
+    board_id: int, data: schemas.BoardRulesIn, db: AsyncSession = DB, who: Principal = WHO
+):
+    """Replace the board's column rules (project admins, TT-056). People only: not in MCP (D4)."""
+    return await column_rules.set_rules(db, who, board_id, data.rules)
 
 
 @router.delete("/boards/{board_id}", status_code=204)
