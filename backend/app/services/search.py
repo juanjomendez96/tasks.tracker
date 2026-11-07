@@ -14,6 +14,7 @@ from app.services.principal import Principal
 from app.services.tasks import MAX_NUMBER, key_condition, search_vector
 
 WORD = re.compile(r"[^\W_]+")
+IDEA_NUMBER = re.compile(r"#\s*(\S+)")
 
 
 def prefix_query(q: str) -> str | None:
@@ -102,12 +103,28 @@ async def _tasks(db, principal, q, words, hint, limit) -> list[schemas.SearchTas
     ]
 
 
+def _idea_id(q: str, hint: int | None):
+    """An idea by its number (TT-063): `#472` anywhere the person can see, a bare `472` only
+    in the hinted project (a bare number is no id without one, as for task numbers)."""
+    hashed = IDEA_NUMBER.fullmatch(q)
+    if hashed and (n := _number(hashed.group(1))) is not None:
+        return Idea.id == n
+    if hint is not None and (n := _number(q)) is not None:
+        return (Idea.id == n) & (Idea.project_id == hint)
+    return None
+
+
 async def _ideas(db, principal, q, words, hint, limit) -> list[schemas.SearchIdea]:
-    matches = [Idea.title.icontains(q, autoescape=True)]
+    matches, order = [Idea.title.icontains(q, autoescape=True)], []
     if words is not None:
         title = func.to_tsvector(literal_column("'simple'"), Idea.title)
         matches.append(title.op("@@")(_query(words)))
-    order = [case((Idea.project_id == hint, 0), else_=1)] if hint is not None else []
+    by_id = _idea_id(q, hint)
+    if by_id is not None:
+        matches.append(by_id)
+        order.append(_first(by_id))
+    if hint is not None:
+        order.append(_first(Idea.project_id == hint))
     stmt = (
         select(Idea, Project)
         .join(Project, Project.id == Idea.project_id)

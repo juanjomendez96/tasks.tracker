@@ -150,6 +150,38 @@ async def test_search_ranks_keys_then_the_current_project(team, client):
     assert await find(team["editor"], "kiwi", project="no-such-project") == plain
 
 
+async def test_search_finds_an_idea_by_its_number(team, client):
+    """TEST-TT-063-03 verifies REQ-TT-063-03: `#<id>` finds that idea first in any visible project;
+    a bare number finds the hinted project's idea with that id, not another project's, and no
+    idea without a hint; an idea the caller cannot see is never found by its number."""
+    pid, slug = team["project"]["id"], team["project"]["slug"]
+    idea = await an_idea(team["editor"], pid, "Numbered idea")
+    n = idea["id"]
+    await an_idea(team["editor"], pid, f"mentions #{n} in the title")
+    for q in (f"#{n}", f"# {n}"):
+        found = await find(team["editor"], q)
+        assert found["ideas"][0]["title"] == "Numbered idea", q
+    hinted = titles(await find(team["editor"], str(n), project=slug), "ideas")
+    assert hinted[0] == "Numbered idea"
+    assert "Numbered idea" not in titles(await find(team["editor"], str(n)), "ideas")
+
+    other = (
+        await client.post("/api/projects", json={"name": "Omega", "first_admin_username": "the.pa"})
+    ).json()
+    await team["pa"].post(
+        f"/api/projects/{other['id']}/members", json={"username": "the.editor", "role": "editor"}
+    )
+    elsewhere = titles(await find(team["editor"], str(n), project=other["slug"]), "ideas")
+    assert "Numbered idea" not in elsewhere
+
+    hidden = await an_idea(team["pa"], other["id"], "Hidden idea")
+    assert titles(await find(team["outsider"], f"#{hidden['id']}"), "ideas") == []
+    assert titles(await find(team["outsider"], f"#{n}"), "ideas") == []
+    assert titles(await find(team["reviewer"], f"#{hidden['id']}"), "ideas") == []
+    assert (await find(team["editor"], f"#{hidden['id']}"))["ideas"][0]["title"] == "Hidden idea"
+    assert (await find(team["editor"], "#99999999999"))["ideas"] == []
+
+
 async def test_search_rows_and_limit(team):
     """TEST-TT-046-05 verifies REQ-TT-046-05: at most `limit` rows (default 5, at most 20), with
     the facts a palette row shows; done and blocked are set."""

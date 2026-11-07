@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
@@ -161,6 +162,17 @@ function IdeaDetails({
     <>
       <SideSection title="Properties">
         <dl className="flex flex-col gap-2">
+          <Fact label="Number">
+            <CopyButton
+              plain
+              value={`#${idea.id}`}
+              ariaLabel={`Idea number #${idea.id}. Click to copy`}
+              iconSize={11}
+              className="inline-flex w-fit items-center gap-1 rounded px-1 py-0.5 font-mono text-xs font-semibold text-ink-soft hover:bg-surface hover:text-ink"
+            >
+              #{idea.id}
+            </CopyButton>
+          </Fact>
           <Fact label="Status">
             <PickBadge
               label="Status"

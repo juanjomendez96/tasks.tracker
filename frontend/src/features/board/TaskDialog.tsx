@@ -522,7 +522,7 @@ function TaskDetails({
           {task.idea_id && (
             <Fact label="From">
               <Link to={`/p/${view.project.slug}/ideas?idea=${task.idea_id}`} className="flex items-center gap-1 underline">
-                <Lightbulb size={13} /> An idea
+                <Lightbulb size={13} /> idea #{task.idea_id}
               </Link>
             </Fact>
           )}

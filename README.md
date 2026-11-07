@@ -320,7 +320,8 @@ Press ⌘K (Ctrl+K), or click **Jump to…** in the sidebar (on a phone, in the 
 - **Tasks** by key (`TT-31`, `tt-031`, `tt031`, or just `31` inside a project), by title, and by words
   in their description or output. The last word may be the start of a word ("webho" finds "webhooks").
   A key match comes first, then the project you are in.
-- **Ideas** by title.
+- **Ideas** by title, or by number (`#472`, or just `472` inside a project). Every idea shows its number
+  (`#472`) on its row, its card and in its dialog, where a click copies it.
 - **Boards and projects**, and **Pages** (Ideas, Canvas, Settings, My work, All ideas, Claude sessions;
   Analytics and Roadmap only for project admins; Users and Security events only for those who may open
   them).
