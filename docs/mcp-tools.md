@@ -57,10 +57,13 @@ Conventions used below:
 - `field` is a custom field's key (for example `skill`) or its id. Comments, ideas, milestones, saved
   views, notes, note groups, report schedules and runs are addressed by their numeric id.
 - An argument that can be cleared (`start_date`, `due_date`, `parent`, `milestone`, `assignee` on
-  `update_task`) takes `""` to clear it; leaving it out keeps the value.
+  `update_task`; `inventor` on `update_idea`) takes `""` to clear it; leaving it out keeps the value.
 - `assignee` is a username or `"me"`. Only someone who may edit on the task's board (editor or admin there,
   the owner on a personal project) can be assigned; anyone else, or an unknown username, gets the same
   refusal.
+- `inventor` (TT-047) is a username or `"me"`: who came up with an idea. Only a member of the idea's project
+  (any role; the owner on a personal project) can be named; anyone else, or an unknown username, gets the
+  same refusal. `add_idea` without it names the caller.
 - A tool that deletes something returns `{"deleted": <id, slug, name or key>}`.
 - `session` is a Claude Code session id (the external id; the SessionStart hook tells Claude which) or the internal id.
 - Tasks changed through these tools are linked to the caller's most recent open session automatically.
@@ -141,8 +144,8 @@ Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplic
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). |
-| `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. |
+| `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str), `inventor` (str, a username or `"me"`, or `""` for nobody; default the caller) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). The idea returned includes `inventor`. |
+| `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below), `inventor` (str, a username or `"me"`, or `""` to clear) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. A change of inventor is an `inventor_changed` activity row. |
 | `get_idea` | `idea_id` (int) | One idea in full, with the tasks it was promoted to (their board and column). |
 | `delete_idea` | `idea_id` (int) | Delete an idea. Tasks promoted from it stay. |
 | `list_ideas` | `project` (str), `status` (str), `tag` (str), `sort` (str, `newest`) | List ideas. `status` is `new`, `exploring`, `promoted`, `discarded` or `open` (new and exploring). `sort` is `newest`, `impact`, `effort` or `quick_wins` (high impact for low effort first). |

@@ -20,7 +20,7 @@ migrations disagree.
 | **Tag** (`tags`) | A colour for a tag name within a project. | belongs to a Project. Tasks keep their tags as plain text, not as foreign keys |
 | **Milestone** (`milestones`) | A named target in a project, such as a release: name (1 to 120 characters), target date and an optional description. | belongs to a Project; has many Tasks through `Task.milestone_id` |
 | **SavedView** (`saved_views`) | A named set of board filters, shown as a tab. | belongs to a Board |
-| **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. | belongs to a Project; a promoted idea's tasks point back with `Task.idea_id` |
+| **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. Its **inventor** (`inventor_id`, TT-047) is who came up with it: the creator by default, any member of the project (on a personal project only its owner); one who later loses access stays, flagged `inventor_access: false`. | belongs to a Project; optional inventor User (`inventor_id`); a promoted idea's tasks point back with `Task.idea_id` |
 | **ClaudeSession** (`claude_sessions`) | A Claude Code session: its Claude Code session id (`external_session_id`), title, summary, notes, working directory, git branch and commit, model, Claude Code version, transcript path (never content), how it started and ended, `last_active_at`, and an optional claude.ai `web_session_id`. Its status (open, ended, not closed after 12 h without activity) is computed. A background agent is a session too (TT-027): its id is the agent's `agent_id`, with `agent_type` and `parent_id`. | optional Project (an agent takes its parent's); owned by a User (`user_id`, null for sessions recorded before TT-025); optional parent ClaudeSession (`parent_id`, `ON DELETE SET NULL`); linked to Tasks through SessionTask |
 | **SessionTask** (`session_tasks`) | How a session relates to a task: `created`, `worked_on` or `completed`. | links one ClaudeSession and one Task; unique per pair and relation |
 | **User** (`users`) | An account: username, display name, password hash, application role, lock and disable state, and display preferences (theme and mode, TT-040). There is no email address. | has TotpCredential, RecoveryCodes, Sessions, PendingLogins, ApiTokens and memberships |
@@ -72,7 +72,7 @@ digraph entities {
   field    [label="FieldDefinition\nkey, type, options"];
   tag      [label="Tag\nname, color"];
   view     [label="SavedView\nfilters"];
-  idea     [label="Idea\nimpact, effort, status"];
+  idea     [label="Idea\nimpact, effort, status,\ninventor_id"];
   session  [label="ClaudeSession\nexternal_session_id"];
   stask    [label="SessionTask\nrelation"];
   activity [label="ActivityLog\nentity_type, entity_id, action\nactor_user_id (append-only)"];
@@ -99,6 +99,7 @@ digraph entities {
   project -> note    [label="0..n, cascade"];
   ngroup  -> note    [label="group_id, set null"];
   user    -> note    [label="author_user_id"];
+  user    -> idea    [label="inventor_id"];
   note    -> comment [label="note_id, cascade"];
   note    -> idea    [label="became_idea_id, set null"];
   note    -> task    [label="became_task_id, set null"];
