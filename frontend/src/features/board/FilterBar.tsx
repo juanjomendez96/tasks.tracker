@@ -49,12 +49,12 @@ type FilterProps = {
   onChange: (next: Filters) => void;
   tags: TagInfo[];
   fields: FieldDef[];
-  /** The board's milestones, by target date; My work has none (milestones are per project). */
+  /** The board's milestones, by target date; Home's To do has none (milestones are per project). */
   milestones?: MilestoneRef[];
 };
 
 /**
- * The board's and My work's filters: in a row on a desktop; on a phone behind one "Filters" button
+ * The board's and Home's To do filters: in a row on a desktop; on a phone behind one "Filters" button
  * that opens a sheet with the same controls (TT-052). Either way the filters live in the URL.
  */
 export function FilterBar(props: FilterProps) {

@@ -159,7 +159,8 @@ The full list of tools, with their arguments, is in [docs/mcp-tools.md](docs/mcp
   across boards), `get_task_history`, `list_task_sessions`, `add_pull_request`, `link_tasks`,
   `unlink_tasks`, `add_comment`, `delete_comment` (`create_task` and `update_task` take `parent` for
   subtasks, and `start_date` and `due_date`; an `@username` in a comment notifies that person)
-- My work: `list_my_tasks`, `list_notifications` (read only: who mentioned me, where and when)
+- Home and my work: `get_home` (what is on my plate), `list_my_tasks`, `list_notifications` (read
+  only: who mentioned me, where and when)
 - Ideas: `add_idea`, `update_idea`, `get_idea`, `delete_idea`, `list_ideas`, `promote_idea` (onto a
   board, one task or several)
 - Sessions: `start_session`, `log_session_note`, `link_task_to_session`, `end_session`,
@@ -281,7 +282,7 @@ shows in the project's activity.
 | Roles | to be moved by one of the listed project roles |
 | Not the assignee | to be moved by someone other than its assignee |
 
-Every way into a column is checked: dragging, the phone and My work pickers, creating a task in the
+Every way into a column is checked: dragging, the phone and Home's To do pickers, creating a task in the
 column, moving it to another board, the REST API and Claude. A refused move names every unmet rule ("Can't
 move TT-031 to Done: add an output; close its 2 open subtasks"). **Nobody can override a rule**, not an
 application admin, a project admin or Claude: to get past one, turn it off. Tasks already in a column
@@ -289,7 +290,7 @@ stay. While you drag a card, every column it may not enter shows **Not allowed**
 refuses the drop; on a phone, the card's column picker marks those columns. Claude sees the rules and the
 refused columns in `get_board` but cannot change them.
 
-### Assignee, Personal board and My work
+### Assignee, Personal board and Home
 
 A task can be assigned to one person: in the task dialog, pick **Assignee** among the board's editors and
 admins (or **Unassigned**). The card shows their initials, and the history says who assigned whom. Someone
@@ -301,11 +302,24 @@ Each person has a **Personal** board (sidebar → **Personal**) for private to-d
 not even application admins or auditors. It has no members and cannot be deleted; you manage its columns,
 fields and tags as its project admin. Claude reaches it with `project: "personal"`.
 
-**My work** (sidebar → **My work**, `/me`) lists every task assigned to you on a board you can see, plus
-your personal tasks, grouped by project and board or by due date (overdue, this week, later, no date).
-Done tasks show when you ask for them. The board's filters work here too and stay in the URL. Click a card
-to open the usual dialog; change its column with the picker under it (only where you may edit); add a
-personal task with **New personal task**. Claude's `list_my_tasks` gives the same list.
+**Home** (`/`, sidebar → **Home**, first in Workspace) shows all of your work at a glance, in three blocks:
+
+- **To do**: every task assigned to you on a board you can see, plus your personal tasks, grouped by
+  project and board or by due date (overdue, this week, later, no date). At the top, the **highlights**:
+  what is overdue, due today, due this week, in progress, blocked, or blocking someone else, each a link to
+  the task on its board. Done tasks show when you ask for them. The board's filters work here too and stay
+  in the URL. Click a card to open the usual dialog; change its column with the picker under it (only where
+  you may edit; columns a rule refuses say **not allowed**); add a personal task with **New personal
+  task**.
+- **My projects**: one card per project you are a member of, with its key, colour, your role, its open
+  tasks, the ones assigned to you, and how many task changes others made since you last opened one of its
+  boards. Project admins also see Analytics' throughput (30 days), overdue and columns over their WIP limit.
+  The card opens the project's board.
+- **Recent activity**: the latest changes others made to tasks assigned to you or created by you, the
+  comments that mention you, and the tasks you opened last in this browser.
+
+Home replaced My work: old `/me` links open Home with the same task and grouping. Claude's `get_home` gives
+the same summary and `list_my_tasks` the To do list.
 
 ### Task keys
 
@@ -322,7 +336,7 @@ Press ⌘K (Ctrl+K), or click **Jump to…** in the sidebar (on a phone, in the 
   A key match comes first, then the project you are in.
 - **Ideas** by title, or by number (`#472`, or just `472` inside a project). Every idea shows its number
   (`#472`) on its row, its card and in its dialog, where a click copies it.
-- **Boards and projects**, and **Pages** (Ideas, Canvas, Settings, My work, All ideas, Claude sessions;
+- **Boards and projects**, and **Pages** (Ideas, Canvas, Settings, Home, All ideas, Claude sessions;
   Analytics and Roadmap only for project admins; Users and Security events only for those who may open
   them).
 
@@ -588,6 +602,9 @@ A sign-in lasts 12 hours. Five minutes before it ends, a notice at the bottom of
 you can save your work. When a session has ended (expired, or signed out elsewhere), the app goes
 straight to the sign-in page and says "Your session ended. Sign in again."
 
+The sidebar lists your projects and, under **Workspace**, **Home**, **Personal**, **All ideas** and
+**Claude sessions**. Opening the app (`/`) always shows Home.
+
 The sidebar collapses to a narrow rail of icons with the button next to the app name, and remembers
 that choice. While collapsed, resting the pointer on the rail opens it over the page until the pointer
 leaves; that does not change the remembered choice.
@@ -604,7 +621,7 @@ Below 768px wide the app has a phone layout; a desktop looks as before.
   each column's number of tasks). A swipe never moves a card: to drag one, hold it for a moment first.
   Or move it with the column picker under each card, or the Status picker in the task.
 - **Filters**: behind the **Filters** button (it shows how many are on); the link keeps them, as on a
-  desktop. My work has the same button.
+  desktop. Home's To do has the same button.
 - **Tasks and ideas** open full screen; the properties come after the comments.
 - **Project header**: the name on one line, then icon tabs (Ideas, Canvas, Roadmap, Analytics).
 - **Roadmap**: a narrower task list, and the timeline pans inside its box. Tables and tab rows scroll

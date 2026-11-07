@@ -184,7 +184,13 @@ The rules that follow from the tables:
   a personal project). An assignee who later loses access stays assigned; task responses then carry
   `assignee_access: false`. Each change is an `assigned` row in the history.
 - **My work** (`GET /api/me/tasks`, `services/my_work.py`, read only) lists the tasks assigned to the caller
-  in projects they can see now (`visible_clause`) plus their personal project's tasks.
+  in projects they can see now (`visible_clause`) plus their personal project's tasks, each with the
+  columns column rules refuse it (`refused`). Home's To do block shows it.
+- **Home** (`GET /api/me/home`, `services/home.py`, TT-064) sums it up: highlights of those open tasks, one
+  card per project the caller is a member of (Analytics numbers for its admins only), the latest changes by
+  others to their tasks, and their mentions. The time of each person's last visit to each project (a board
+  of it loaded in the app) is `users.preferences.last_seen`, `{project id: time}`, written by one SQL merge;
+  the preferences API neither shows nor takes it.
 - **Search** (`GET /api/search`, `services/search.py`, read only, TT-046) returns tasks and ideas of the
   non-archived projects the caller can see (`visible_clause`). Task text search uses the GIN expression
   index `ix_tasks_search` on `to_tsvector('simple', title || ' ' || description || ' ' || output)`.
@@ -195,7 +201,7 @@ The rules that follow from the tables:
 
 | Table | What it holds | Notes |
 |---|---|---|
-| `users` | Username, display name, Argon2id password hash, `app_role`, `must_change_password`, `disabled_at`, `failed_sign_ins`, `locked_until`, `preferences` (JSONB: `theme`, `mode`; empty means Soft studio and System) | Username unique without regard to case; three to forty characters. |
+| `users` | Username, display name, Argon2id password hash, `app_role`, `must_change_password`, `disabled_at`, `failed_sign_ins`, `locked_until`, `preferences` (JSONB: `theme`, `mode`; empty means Soft studio and System; `last_seen`, Home's last visit per project, TT-064) | Username unique without regard to case; three to forty characters. |
 | `totp_credentials` | Encrypted TOTP secret (AES-GCM), `confirmed_at`, `last_used_step` | At most one per user. An unconfirmed row is replaced when the user enrols again. `last_used_step` stops a code being used twice. |
 | `recovery_codes` | `code_hash` (SHA-256), `used_at` | Ten rows for each confirmed enrolment. |
 | `sessions` | `token_hash` (SHA-256), `csrf_hash`, `created_at`, `expires_at` (12 hours) | Deleted on sign-out, disable, authenticator reset and expiry. |
