@@ -1,4 +1,4 @@
-# ADR-0012: Run the test suites in parallel
+# ADR-0013: Run the test suites in parallel
 
 - **Status:** Accepted
 - **Date:** 2026-11-07

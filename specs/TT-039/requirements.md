@@ -32,6 +32,7 @@ _EARS wording. Status: G2 approved by the main session on the maintainer's behal
 - **Source:** scope.md D5 (found while checking the browser tests for shared state)
 - **Acceptance criteria:**
   - Two concurrent `create_project` calls in separate sessions, for "Alpha Beta One" and "Alpha Beta Other", both succeed with keys `ABO` and `ABO2`.
+  - The same for two personal projects made at once (TT-041's `ensure_personal`) for `same.name1` and `same.name2`: keys `SAMENAME` and `SAMENAME2`.
 
 ### REQ-TT-039-05: The documented commands match
 - **Statement:** CLAUDE.md and README shall say that `make test` and `make e2e` run in parallel and how to change the worker count (`PYTEST_ADDOPTS`, `E2E_WORKERS`).

@@ -1,6 +1,6 @@
 # Design: TT-039
 
-_Status: G2+G3 approved by the main session on the maintainer's behalf (2026-11-07). ADR-0012 Accepted._
+_Status: G2+G3 approved by the main session on the maintainer's behalf (2026-11-07). ADR-0013 Accepted._
 
 ## Approach
 
@@ -37,17 +37,20 @@ _Status: G2+G3 approved by the main session on the maintainer's behalf (2026-11-
 - `projects._build`: before reading the taken keys, `SELECT pg_advisory_xact_lock(<constant>)`, so a
   second creation waits until the first commits and then sees its key. The lock ends with the
   transaction (`create_project` commits at its end; `seed_first_project` too).
+- After the rebase onto TT-041: `ensure_personal` makes a personal project the first time it is asked
+  for, with its own read-the-keys-then-insert. It takes the same lock when no personal project exists
+  yet, then looks again (another request of the same person may have made it meanwhile).
 
 ## Decisions
 | Decision | Rationale | Rejected alternatives (one line each) | ADR |
 |---|---|---|---|
-| xdist, a database per worker | The ticket; per-worker isolation keeps the fixtures as they are. | A schema per worker: `search_path` per engine, more code. | ADR-0012 |
-| Worker count in `addopts` | One place for make, check and CI; no workflow edit. | Flags in Makefile and ci.yml: two places to keep in step. | ADR-0012 |
-| Files in parallel, not tests | Most of the gain, no reordering risk inside a file. | `fullyParallel: true`: needs every file order-independent; bounded by the slowest file anyway. | ADR-0012 |
+| xdist, a database per worker | The ticket; per-worker isolation keeps the fixtures as they are. | A schema per worker: `search_path` per engine, more code. | ADR-0013 |
+| Worker count in `addopts` | One place for make, check and CI; no workflow edit. | Flags in Makefile and ci.yml: two places to keep in step. | ADR-0013 |
+| Files in parallel, not tests | Most of the gain, no reordering risk inside a file. | `fullyParallel: true`: needs every file order-independent; bounded by the slowest file anyway. | ADR-0013 |
 | Advisory lock for keys | Two lines, no retry loop, also fixes the race for real users. | Retry on `IntegrityError`: needs a savepoint and a loop. Explicit random keys in the e2e helpers: hides a real race and misses projects made in the UI. | |
 | Random suffix for e2e accounts | Unique across processes. | Worker index in the name: still needs the counter. | |
-| An account per worker | Live events and Claude sessions are per account: workers stop disturbing each other. | Mark the live-update files serial: slower, hides the cause. | ADR-0012 |
-| `@alone` project after the others | Speed budgets measure the app, not the other workers; the API is one process. | Looser budgets: weakens accepted requirements. A cheaper live stream: outside the ticket. | ADR-0012 |
+| An account per worker | Live events and Claude sessions are per account: workers stop disturbing each other. | Mark the live-update files serial: slower, hides the cause. | ADR-0013 |
+| `@alone` project after the others | Speed budgets measure the app, not the other workers; the API is one process. | Looser budgets: weakens accepted requirements. A cheaper live stream: outside the ticket. | ADR-0013 |
 
 ## Software items and interfaces
 | Item | Change | Interface / contract | Requirements |

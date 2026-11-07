@@ -43,7 +43,7 @@ mostly seeding through one API process), which runs after the parallel part on o
 Self-review by the building agent; no independent reviewer ran. Findings:
 - The speedup is about 2x for each suite, not "several times": the backend is bound by per-test setup
   against one Postgres (4 workers is the knee), and e2e by the single API process (D8). Accepted.
-- D7-D9 were decided after G2+G3, inside the ticket ("per-worker accounts if needed"); ADR-0012 was
+- D7-D9 were decided after G2+G3, inside the ticket ("per-worker accounts if needed"); ADR-0013 was
   amended before it was first committed. To be confirmed at G4.
 - The live stream checks permissions once per event per open stream; under bulk writes this stalls the
   API (the root of D8). Not changed here; proposed as an idea.

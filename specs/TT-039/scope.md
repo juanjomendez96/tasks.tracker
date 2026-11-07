@@ -24,7 +24,7 @@ suites on several workers, safely, without making CI slower or more expensive.
 | D7 | Live events between files (found in the first parallel runs, 2026-11-06T23:35Z to 23:45Z) | (a) one run account per worker; (b) mark the files with live-update tests serial | **(a)**, as the ticket suggests. With one shared run account every page of every worker received every other file's events (the account is admin of all their projects) and refetched: canvas and board pages missed their own updates within the 1 s budget and a menu lost focus. `global-setup` makes `config.workers` accounts; each worker picks its own by `TEST_PARALLEL_INDEX`. |
 | D8 | Tests that time the app or seed hundreds of tasks (analytics 1,000 tasks, roadmap 500, canvas 300 notes) | (a) tag them `@alone` and run them after the others on one worker (a second Playwright project with `dependencies` and `workers: 1`); (b) loosen their budgets; (c) make the live stream cheaper | **(a)**. A `/health` probe during the parallel run showed the single API process stalling for 300-1,200 ms while the 1,000-task test seeded (every live event is checked against the database once per open stream); those tests' own one-second budgets failed too. (b) weakens accepted requirements; (c) changes the stream's per-event permission check, outside this ticket (noted as a risk). |
 | D9 | Tests that assumed nothing else runs | fix the assertion | `roadmap.spec.ts` read the milestones right after a click: `expect.poll` (as CLAUDE.md asks). `canvas.spec.ts` asserted that panning sends no request at all: a project deleted by another file is told to every page, which refetches the project list; it now asserts that nothing is saved and the canvas is not reloaded. `board-columns.spec.ts` cleared the WIP limit before the board had refetched the saved 3, so the dialog compared with a stale copy and sent nothing: it now waits until the lane shows "(limit 3)" (the dialog's compare-with-the-board's-copy is an old UI race, noted as an idea, not changed here). `roadmap.spec.ts` dragged a bar's end right after moving its start, before the page showed the new start: it now waits for `data-start`, as it already did for `data-end`. |
-| D6 | ADR | (a) ADR-0012 for the new test dependency (`pytest-xdist`) and parallel runs; (b) none | **(a)**: it adds a third-party component (SOUP) and changes how verification runs. |
+| D6 | ADR | (a) ADR-0013 for the new test dependency (`pytest-xdist`) and parallel runs; (b) none | **(a)**: it adds a third-party component (SOUP) and changes how verification runs. |
 
 ## In scope
 - `pytest-xdist` in the backend dev dependencies; `conftest.py` picks the database from `PYTEST_XDIST_WORKER`.
@@ -55,7 +55,7 @@ suites on several workers, safely, without making CI slower or more expensive.
 | Does it change how personal or health data is collected, stored, shared or deleted? (GDPR) | no | |
 | Does it touch authentication, authorization, secrets, network exposure or logging? (ISO 27001) | no | |
 | Does it create, change or delete a GxP record or its audit trail? (ALCOA+) | no | |
-| Does it add or update third-party software (SOUP)? (IEC 62304) | yes | `pytest-xdist` (test-only dev dependency, ADR-0012). |
+| Does it add or update third-party software (SOUP)? (IEC 62304) | yes | `pytest-xdist` (test-only dev dependency, ADR-0013). |
 | Does it change user-facing behavior, labeling or instructions for use? | no | Developer workflow only; docs updated. |
 
 ## Safety impact
