@@ -182,7 +182,7 @@ async def update_idea(
             user = None if wanted is None else await _inventor(db, idea.project_id, wanted)
             idea.inventor_user = user
             _record_inventor(db, principal, idea)
-    if changes:
+    if changes or "inventor_id" not in data.model_fields_set:  # as before TT-047
         apply_changes(idea, changes)
         events.record(db, "idea", idea.id, "updated", principal)
     await db.commit()
