@@ -419,6 +419,18 @@ class Idea(TimestampMixin, Base):
     links: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     status: Mapped[str] = mapped_column(String(12), default=IdeaStatus.new.value)
+    # Who came up with it (TT-047): the creator by default, any member of the project.
+    inventor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    # Loaded with the idea so responses can name the inventor; set through services.ideas.
+    inventor_user: Mapped["User | None"] = relationship(lazy="joined")
+
+    @property
+    def inventor(self) -> str | None:
+        return self.inventor_user.username if self.inventor_user else None
+
+    inventor_access = True  # False when the inventor can no longer see the project (TT-047)
 
 
 class ClaudeSession(TimestampMixin, Base):
