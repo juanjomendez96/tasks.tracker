@@ -1,7 +1,8 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   pointerWithin,
   useSensor,
@@ -11,15 +12,17 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Bookmark, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { usePhone } from "@/lib/hooks";
 import { filterKey, filtersToParams, isEmpty, matches, paramsToFilters } from "@/lib/filters";
 import { useBoardView, useInvalidating, useMoveTask, useProjects } from "@/lib/queries";
 import type { Filters, Task, TaskRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ColumnSwitcher } from "./ColumnSwitcher";
 import { BoardContext } from "./context";
 import { FilterBar } from "./FilterBar";
 import { Lane } from "./Lane";
@@ -53,8 +56,14 @@ export function Board() {
   const [open, setOpen] = useState<Task | null>(null);
   const navigate = useNavigate();
   const wantedTask = Number(params.get("task")) || null;
-  // A small drag distance keeps clicks (open dialog) distinct from drags.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  // A small drag distance keeps clicks (open dialog) distinct from drags. On a touch screen a card
+  // must be held first, so a swipe that starts on a card scrolls instead of dragging it (TT-052).
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
+  const phone = usePhone();
+  const lanes = useRef<HTMLDivElement>(null);
   const collapsed = useCollapsedColumns(view?.board.id ?? 0);
   const { data: projects } = useProjects();
   const canEdit = projects?.find((p) => p.slug === slug)?.my_role === "admin";
@@ -123,7 +132,7 @@ export function Board() {
   return (
     <BoardContext.Provider value={{ fields: view.fields, tagColors, projectSlug: view.project.slug }}>
       <div className="flex h-full flex-col">
-        <div className="flex flex-wrap items-center gap-1 px-6 pb-2">
+        <div className="flex flex-wrap items-center gap-1 px-6 pb-2 max-md:px-3">
           <button className={viewTab(isEmpty(filters))} onClick={() => setFilters({})}>
             All tasks
           </button>
@@ -167,9 +176,14 @@ export function Board() {
           )}
         </div>
         <FilterBar filters={filters} onChange={setFilters} tags={view.tags} fields={view.fields} />
+        {phone && <ColumnSwitcher columns={visible} lanes={lanes} />}
 
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-          <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-6 pb-6">
+          {/* On a phone: one lane across the width, snapping (TT-052). */}
+          <div
+            ref={lanes}
+            className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-6 pb-6 max-md:snap-x max-md:snap-mandatory max-md:scroll-px-3 max-md:px-3"
+          >
             {visible.map((column, i) => (
               <Lane
                 key={column.id}
@@ -180,6 +194,7 @@ export function Board() {
                 collapsed={collapsed.isCollapsed(column.id)}
                 onToggle={() => collapsed.toggle(column.id)}
                 onOpen={setOpen}
+                onMove={phone ? (task, column_id) => move.mutate({ id: task.id, column_id }) : undefined}
                 onAdd={(column_id, title) =>
                   create.mutate({ project_id: view.project.id, board_id: view.board.id, column_id, title })
                 }
@@ -211,7 +226,7 @@ function AddColumn({ boardId }: { boardId: number }) {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className="flex w-[var(--lane-width)] shrink-0 items-center gap-2 rounded-card border border-dashed border-line px-3 py-2.5 text-sm text-ink-soft hover:border-accent hover:text-ink"
+        className="flex w-[var(--lane-width)] shrink-0 items-center gap-2 rounded-card border border-dashed max-md:snap-start border-line px-3 py-2.5 text-sm text-ink-soft hover:border-accent hover:text-ink"
       >
         <Plus size={15} /> Add column
       </button>

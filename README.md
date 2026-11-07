@@ -525,6 +525,22 @@ that choice. While collapsed, resting the pointer on the rail opens it over the 
 leaves; that does not change the remembered choice. On a phone it starts collapsed, opens over the page
 and closes again after you pick a page.
 
+### On a phone
+
+Below 768px wide the app has a phone layout; a desktop looks as before.
+
+- **Board**: one column at a time. Swipe sideways or tap a column in the row above the lanes (it shows
+  each column's number of tasks). A swipe never moves a card: to drag one, hold it for a moment first.
+  Or move it with the column picker under each card, or the Status picker in the task.
+- **Filters**: behind the **Filters** button (it shows how many are on); the link keeps them, as on a
+  desktop. My work has the same button.
+- **Tasks and ideas** open full screen; the properties come after the comments.
+- **Project header**: the name on one line, then icon tabs (Ideas, Canvas, Roadmap, Analytics).
+- **Roadmap**: a narrower task list, and the timeline pans inside its box. Tables and tab rows scroll
+  inside their own box, never the page.
+- Fields use 16px text, so the phone does not zoom in when you type, and the app keeps clear of the notch
+  and the home indicator.
+
 Everything visual is a CSS variable in [`frontend/src/theme.css`](frontend/src/theme.css) (colours, radius,
 fonts, card density, lane width). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)
 are plain code you own.
@@ -613,6 +629,10 @@ The spec files run on 4 workers at once (`E2E_WORKERS=2 make e2e`, or `E2E_WORKE
 the tests of one file run in order on one worker. Tests that measure speed or seed hundreds of tasks are
 tagged `@alone` and run after the others, one at a time. A new spec file must not depend on another
 file, and makes its own projects and accounts (`seedProject`, `createPerson`).
+
+The files in `e2e/tests/phone/` run once, on a `phone` project (the iPhone 13's screen with touch, in
+Chromium), and only there: the core flows on a phone (sign in, board, moving a card without dragging,
+the task dialog, comments, a new task and a new idea) and a check that no page scrolls sideways.
 
 ## CI and releases
 

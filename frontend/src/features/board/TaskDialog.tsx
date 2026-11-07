@@ -565,7 +565,7 @@ function TaskDetails({
           </Button>
         }
       />
-      <div className="p-6">
+      <div className="p-6 max-md:p-4">
         <TaskColumns main={main} side={side} />
       </div>
       <ConfirmDialog

@@ -2,11 +2,13 @@ import { Flag } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chart, type ChartInstance } from "@/features/analytics/Chart";
 import type { Roadmap, RoadmapBar, Zoom } from "@/lib/types";
+import { usePhone } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { optionFor, planFor, type Ghost, type Plan } from "./chartOption";
 import {
   EDGE,
   RAIL,
+  RAIL_PHONE,
   ROW,
   chipRows,
   dayAt,
@@ -91,17 +93,18 @@ export function Timeline({
   onDropTask: (taskId: number, dueDate: string) => Promise<unknown>;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const rail = usePhone() ? RAIL_PHONE : RAIL;
   // The width beside the rail: a short window stretches its scale to fill it (TT-037).
   const [available, setAvailable] = useState(0);
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    const measure = () => setAvailable(Math.max(0, Math.floor(box.clientWidth - RAIL)));
+    const measure = () => setAvailable(Math.max(0, Math.floor(box.clientWidth - rail)));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, []);
+  }, [rail]);
   const plan = useMemo(() => planFor(roadmap, zoom, available), [roadmap, zoom, available]);
   const { layout, rows } = plan;
   const today = dayOf(roadmap.today);
@@ -245,11 +248,11 @@ export function Timeline({
         className="relative max-h-[min(68vh,60rem)] overflow-auto rounded-card border border-line bg-surface"
         aria-label="Scrollable roadmap"
       >
-        <div style={{ width: RAIL + layout.width }}>
+        <div style={{ width: rail + layout.width }}>
           <div className="sticky top-0 z-30 flex border-b border-line bg-surface" style={{ height: headerH }}>
             <div
               className="sticky left-0 z-40 shrink-0 border-r border-line bg-surface px-3 pt-1.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase"
-              style={{ width: RAIL }}
+              style={{ width: rail }}
             >
               Boards and tasks
             </div>
@@ -303,7 +306,7 @@ export function Timeline({
             <ol
               aria-label="Tasks on the roadmap"
               className="sticky left-0 z-20 shrink-0 border-r border-line bg-surface"
-              style={{ width: RAIL, height }}
+              style={{ width: rail, height }}
             >
               {rows.map((r, i) =>
                 r.kind === "lane" ? (

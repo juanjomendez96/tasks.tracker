@@ -97,34 +97,36 @@ export default function BlockersTab({ kpis, onPick, drill }: TabProps) {
         {b.top.length === 0 ? (
           <p className="text-ink-soft">Nothing is blocked right now.</p>
         ) : (
-          <table aria-label="Top blockers" className="w-full text-left text-sm">
-            <thead className="text-xs text-ink-soft uppercase">
-              <tr>
-                <th className="py-1.5 pr-3">Task</th>
-                <th className="py-1.5 pr-3">Board</th>
-                <th className="py-1.5 pr-3">Blocks</th>
-                <th className="py-1.5">Longest block</th>
-              </tr>
-            </thead>
-            <tbody>
-              {b.top.map((t) => (
-                <tr key={t.task_id} className="border-t border-line/60">
-                  <td className="py-1.5 pr-3">
-                    <span className="mr-2 font-mono text-xs text-ink-soft">{t.key}</span>
-                    <button
-                      onClick={() => setOpen(t)}
-                      className="font-medium hover:underline focus-visible:underline"
-                    >
-                      {t.title}
-                    </button>
-                  </td>
-                  <td className="py-1.5 pr-3 text-ink-soft">{t.board_name}</td>
-                  <td className="py-1.5 pr-3">{t.blocks}</td>
-                  <td className="py-1.5 text-ink-soft">{days(t.longest_days)}</td>
+          <div className="overflow-x-auto">
+            <table aria-label="Top blockers" className="w-full text-left text-sm">
+              <thead className="text-xs text-ink-soft uppercase">
+                <tr>
+                  <th className="py-1.5 pr-3">Task</th>
+                  <th className="py-1.5 pr-3">Board</th>
+                  <th className="py-1.5 pr-3">Blocks</th>
+                  <th className="py-1.5">Longest block</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {b.top.map((t) => (
+                  <tr key={t.task_id} className="border-t border-line/60">
+                    <td className="py-1.5 pr-3">
+                      <span className="mr-2 font-mono text-xs text-ink-soft">{t.key}</span>
+                      <button
+                        onClick={() => setOpen(t)}
+                        className="font-medium hover:underline focus-visible:underline"
+                      >
+                        {t.title}
+                      </button>
+                    </td>
+                    <td className="py-1.5 pr-3 text-ink-soft">{t.board_name}</td>
+                    <td className="py-1.5 pr-3">{t.blocks}</td>
+                    <td className="py-1.5 text-ink-soft">{days(t.longest_days)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {b.top_total > b.top.length && (
           <p className="mt-2 text-xs text-ink-soft">

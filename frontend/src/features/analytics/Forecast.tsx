@@ -33,9 +33,9 @@ export function Forecast({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) =>
         <h3 id="forecast-title" className="mr-auto text-base font-semibold">
           Forecast
         </h3>
-        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+        <label className="flex max-w-full items-center gap-1.5 text-xs text-ink-soft">
           Forecast for
-          <select value={target ?? ""} onChange={(e) => setParam("forecast", e.target.value)} className={field}>
+          <select value={target ?? ""} onChange={(e) => setParam("forecast", e.target.value)} className={`${field} min-w-0`}>
             <option value="">Open tasks (board and tag filters)</option>
             {kpis.milestones.map((m) => (
               <option key={m.milestone_id} value={`milestone:${m.milestone_id}`}>
@@ -90,7 +90,7 @@ export function Forecast({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) =>
           )}
           {f.remaining > 0 && f.enough_history && (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+              <label className="flex max-w-full items-center gap-1.5 text-xs text-ink-soft">
                 How many by
                 <input type="date" value={by ?? ""} onChange={(e) => setParam("by", e.target.value)} className={field} />
               </label>

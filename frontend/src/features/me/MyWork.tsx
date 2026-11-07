@@ -183,7 +183,7 @@ export function MyWork() {
   return (
     <BoardContext.Provider value={{ fields: [], tagColors: {}, projectSlug: "" }}>
       <div className="relative flex h-full flex-col overflow-y-auto">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-5 pb-2 max-md:px-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <ListTodo size={22} /> My work
           </h1>
@@ -217,7 +217,7 @@ export function MyWork() {
           )}
         </header>
         <FilterBar filters={filters} onChange={setFilters} tags={tags} fields={[]} />
-        <div className="flex flex-col gap-6 px-6 pb-10">
+        <div className="flex flex-col gap-6 px-6 pb-10 max-md:px-3">
           {isLoading && <p className="text-ink-soft">Loading your work…</p>}
           {error && <p className="text-prio-urgent">Couldn't load your work: {String(error)}</p>}
           {(move.error ?? add.error) && <p className="text-prio-urgent">{(move.error ?? add.error)?.message}</p>}

@@ -1,7 +1,9 @@
-import { Search, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { PRIORITIES, countActive } from "@/lib/filters";
+import { usePhone } from "@/lib/hooks";
 import type { FieldDef, Filters, Priority, TagInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -39,24 +41,49 @@ const toggle = <T,>(list: T[] | undefined, item: T): T[] => {
   return current.includes(item) ? current.filter((x) => x !== item) : [...current, item];
 };
 
-export function FilterBar({
-  filters,
-  onChange,
-  tags,
-  fields,
-}: {
+type FilterProps = {
   filters: Filters;
   onChange: (next: Filters) => void;
   tags: TagInfo[];
   fields: FieldDef[];
-}) {
+};
+
+/**
+ * The board's and My work's filters: in a row on a desktop; on a phone behind one "Filters" button
+ * that opens a sheet with the same controls (TT-052). Either way the filters live in the URL.
+ */
+export function FilterBar(props: FilterProps) {
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
+  if (!phone)
+    return (
+      <div className="flex flex-wrap items-center gap-2 px-6 pb-3 text-sm">
+        <FilterControls {...props} />
+      </div>
+    );
+  const active = countActive(props.filters);
+  return (
+    <div className="px-3 pb-2">
+      <Button variant={active ? "primary" : "outline"} size="sm" onClick={() => setOpen(true)}>
+        <SlidersHorizontal size={13} /> {active ? `Filters · ${active}` : "Filters"}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Filters">
+        <div className="flex flex-wrap items-center gap-2 pt-6 text-sm">
+          <FilterControls {...props} />
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+function FilterControls({ filters, onChange, tags, fields }: FilterProps) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const setField = (key: string, value: string) =>
     set({ fields: { ...filters.fields, [key]: toggle(filters.fields?.[key], value) } });
   const active = countActive(filters);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-6 pb-3 text-sm">
+    <>
       <label className="relative">
         <Search size={13} className="absolute top-1/2 left-2 -translate-y-1/2 text-ink-soft" />
         <span className="sr-only">Search tasks</span>
@@ -144,6 +171,6 @@ export function FilterBar({
           <X size={13} /> Clear {active} filter{active > 1 ? "s" : ""}
         </Button>
       )}
-    </div>
+    </>
   );
 }

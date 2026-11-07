@@ -99,54 +99,56 @@ function ColumnTable({ flow, last, onPick }: { flow: Flow; last: string; onPick:
   const widest = Math.max(1, ...flow.columns.map((c) => c.p85_days ?? 0));
   return (
     <Card title="Time in each column" hint={`Days the tasks finished in the ${last} spent in each column (median, 85th percentile), and who waits there now.`}>
-      <table aria-label="Time in each column" className="w-full text-left text-sm">
-        <thead className="text-xs text-ink-soft">
-          <tr>
-            <th className="py-1 font-medium">Column</th>
-            <th className="py-1 font-medium">Median</th>
-            <th className="py-1 font-medium">85%</th>
-            <th className="w-1/3 py-1 font-medium" aria-hidden />
-            <th className="py-1 font-medium">Finished</th>
-            <th className="py-1 font-medium">Now</th>
-          </tr>
-        </thead>
-        <tbody>
-          {flow.columns.map((c) => (
-            <tr key={c.column_id} className="border-t border-line/60">
-              <th scope="row" className="py-1.5 font-medium">
-                {c.name}
-                {c.is_done && <span className="ml-1 text-xs text-ink-soft">(done)</span>}
-              </th>
-              <td>{days(c.median_days)}</td>
-              <td>{days(c.p85_days)}</td>
-              <td aria-hidden>
-                <div className="relative h-2 rounded-full bg-surface-2">
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-accent/40" style={{ width: `${(100 * (c.p85_days ?? 0)) / widest}%` }} />
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${(100 * (c.median_days ?? 0)) / widest}%` }} />
-                </div>
-              </td>
-              <td>
-                <button
-                  disabled={!c.count}
-                  onClick={() => onPick({ kpi: "time_in_column", column: c.column_id, label: `Time in ${c.name}, ${last}` })}
-                  className="rounded-chip px-1.5 py-0.5 hover:bg-surface-2 disabled:text-ink-soft"
-                >
-                  {c.count} tasks
-                </button>
-              </td>
-              <td>
-                <button
-                  disabled={!c.waiting}
-                  onClick={() => onPick({ kpi: "waiting_now", column: c.column_id, label: `Waiting in ${c.name} now` })}
-                  className="rounded-chip px-1.5 py-0.5 hover:bg-surface-2 disabled:text-ink-soft"
-                >
-                  {c.waiting} waiting
-                </button>
-              </td>
+      <div className="overflow-x-auto">
+        <table aria-label="Time in each column" className="w-full text-left text-sm">
+          <thead className="text-xs text-ink-soft">
+            <tr>
+              <th className="py-1 font-medium">Column</th>
+              <th className="py-1 font-medium">Median</th>
+              <th className="py-1 font-medium">85%</th>
+              <th className="w-1/3 py-1 font-medium" aria-hidden />
+              <th className="py-1 font-medium">Finished</th>
+              <th className="py-1 font-medium">Now</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {flow.columns.map((c) => (
+              <tr key={c.column_id} className="border-t border-line/60">
+                <th scope="row" className="py-1.5 font-medium">
+                  {c.name}
+                  {c.is_done && <span className="ml-1 text-xs text-ink-soft">(done)</span>}
+                </th>
+                <td>{days(c.median_days)}</td>
+                <td>{days(c.p85_days)}</td>
+                <td aria-hidden>
+                  <div className="relative h-2 rounded-full bg-surface-2">
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-accent/40" style={{ width: `${(100 * (c.p85_days ?? 0)) / widest}%` }} />
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${(100 * (c.median_days ?? 0)) / widest}%` }} />
+                  </div>
+                </td>
+                <td>
+                  <button
+                    disabled={!c.count}
+                    onClick={() => onPick({ kpi: "time_in_column", column: c.column_id, label: `Time in ${c.name}, ${last}` })}
+                    className="rounded-chip px-1.5 py-0.5 hover:bg-surface-2 disabled:text-ink-soft"
+                  >
+                    {c.count} tasks
+                  </button>
+                </td>
+                <td>
+                  <button
+                    disabled={!c.waiting}
+                    onClick={() => onPick({ kpi: "waiting_now", column: c.column_id, label: `Waiting in ${c.name} now` })}
+                    className="rounded-chip px-1.5 py-0.5 hover:bg-surface-2 disabled:text-ink-soft"
+                  >
+                    {c.waiting} waiting
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

@@ -79,62 +79,64 @@ export function DatesTab({ kpis, onPick }: { kpis: Kpis; onPick: (pick: Pick) =>
         {kpis.milestones.length === 0 ? (
           <p className="text-ink-soft">This project has no milestones.</p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-ink-soft uppercase">
-              <tr>
-                <th className="py-1.5 pr-3">Milestone</th>
-                <th className="py-1.5 pr-3">Target</th>
-                <th className="py-1.5 pr-3">Progress</th>
-                <th className="py-1.5 pr-3">Likely by (85 %)</th>
-                <th className="py-1.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {kpis.milestones.map((m) => {
-                const share = m.total ? Math.round((100 * m.done) / m.total) : 0;
-                const f = forecasts.find((x) => x.milestone_id === m.milestone_id);
-                return (
-                  <tr key={m.milestone_id} className="border-t border-line/60">
-                    <td className="py-1.5 pr-3">
-                      <button
-                        aria-label={`Tasks of ${m.name}`}
-                        onClick={() => onPick({ kpi: "milestone", milestone: m.milestone_id, label: `Tasks of ${m.name}` })}
-                        className="font-medium hover:underline focus-visible:underline"
-                      >
-                        {m.name}
-                      </button>
-                    </td>
-                    <td className="py-1.5 pr-3 text-ink-soft">{date(m.target_date)}</td>
-                    <td className="py-1.5 pr-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-                          <div className="h-full bg-ok" style={{ width: `${share}%` }} />
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-ink-soft uppercase">
+                <tr>
+                  <th className="py-1.5 pr-3">Milestone</th>
+                  <th className="py-1.5 pr-3">Target</th>
+                  <th className="py-1.5 pr-3">Progress</th>
+                  <th className="py-1.5 pr-3">Likely by (85 %)</th>
+                  <th className="py-1.5">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kpis.milestones.map((m) => {
+                  const share = m.total ? Math.round((100 * m.done) / m.total) : 0;
+                  const f = forecasts.find((x) => x.milestone_id === m.milestone_id);
+                  return (
+                    <tr key={m.milestone_id} className="border-t border-line/60">
+                      <td className="py-1.5 pr-3">
+                        <button
+                          aria-label={`Tasks of ${m.name}`}
+                          onClick={() => onPick({ kpi: "milestone", milestone: m.milestone_id, label: `Tasks of ${m.name}` })}
+                          className="font-medium hover:underline focus-visible:underline"
+                        >
+                          {m.name}
+                        </button>
+                      </td>
+                      <td className="py-1.5 pr-3 text-ink-soft">{date(m.target_date)}</td>
+                      <td className="py-1.5 pr-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
+                            <div className="h-full bg-ok" style={{ width: `${share}%` }} />
+                          </div>
+                          <span className="text-xs text-ink-soft">
+                            {m.done} / {m.total}
+                          </span>
                         </div>
-                        <span className="text-xs text-ink-soft">
-                          {m.done} / {m.total}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      {!f ? (
-                        <span className="text-xs text-ink-soft">…</span>
-                      ) : f.remaining === 0 ? (
-                        <span className="text-xs text-ink-soft">Nothing left</span>
-                      ) : !f.enough_history ? (
-                        <span className="text-xs text-ink-soft">Too little history</span>
-                      ) : (
-                        <span className="flex items-center gap-2">
-                          {f.p85 ? forecastDate(f.p85) : "not within two years"}
-                          {f.late && <Badge tone="danger">Late</Badge>}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-1.5">{m.at_risk ? <Badge tone="danger">At risk</Badge> : <span className="text-xs text-ink-soft">On track</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        {!f ? (
+                          <span className="text-xs text-ink-soft">…</span>
+                        ) : f.remaining === 0 ? (
+                          <span className="text-xs text-ink-soft">Nothing left</span>
+                        ) : !f.enough_history ? (
+                          <span className="text-xs text-ink-soft">Too little history</span>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            {f.p85 ? forecastDate(f.p85) : "not within two years"}
+                            {f.late && <Badge tone="danger">Late</Badge>}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1.5">{m.at_risk ? <Badge tone="danger">At risk</Badge> : <span className="text-xs text-ink-soft">On track</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

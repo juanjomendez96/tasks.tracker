@@ -3,6 +3,8 @@ import type { Roadmap, RoadmapBar, RoadmapLane, Zoom } from "@/lib/types";
 /** Geometry shared by the DOM rail, the sticky header and the canvas: one row, one scale. */
 export const ROW = 28;
 export const RAIL = 232;
+/** The rail on a phone, so the timeline keeps most of the width (TT-052). */
+export const RAIL_PHONE = 128;
 export const BAR_H = 16;
 export const EDGE = 6;
 

@@ -75,7 +75,7 @@ export function RoadmapPage() {
   };
 
   return (
-    <div className="relative h-full overflow-y-auto px-6 pb-10">
+    <div className="relative h-full overflow-y-auto px-6 pb-10 max-md:px-3">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-xl font-bold">Roadmap</h2>
         <div role="group" aria-label="Zoom" className="flex rounded-chip border border-line bg-surface p-0.5">

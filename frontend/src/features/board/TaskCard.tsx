@@ -1,7 +1,8 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Ban, CalendarDays, Check, CornerLeftUp, FileText, GitPullRequest, Link2, ListChecks, Sparkles } from "lucide-react";
-import type { FieldDef, FieldValue, Task } from "@/lib/types";
+import type { ReactNode, SyntheticEvent } from "react";
+import type { Column, FieldDef, FieldValue, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useBoardContext } from "./context";
 
@@ -69,7 +70,7 @@ export function AssigneeBadge({ task }: { task: Task }) {
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-export function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
+export function CardBody({ task, dragging, footer }: { task: Task; dragging?: boolean; footer?: ReactNode }) {
   const { fields, tagColors } = useBoardContext();
   const shown = fields.filter((f) => f.show_on_card && task.fields[f.key] !== undefined);
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
@@ -159,11 +160,47 @@ export function CardBody({ task, dragging }: { task: Task; dragging?: boolean })
           )}
         </div>
       )}
+      {footer}
     </div>
   );
 }
 
-export function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
+/** Keeps a control inside a card from starting a drag or opening the dialog. */
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+
+/** A phone's way to move a card without dragging it (TT-052): the board's columns, as in My work. */
+function MovePicker({ task, columns, onMove }: { task: Task; columns: Column[]; onMove: (columnId: number) => void }) {
+  return (
+    <select
+      aria-label={`Move “${task.title}” to column`}
+      value={task.column_id}
+      onChange={(e) => onMove(Number(e.target.value))}
+      onClick={stop}
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onTouchStart={stop}
+      onKeyDown={stop}
+      className="mt-1.5 ml-4 max-w-[calc(100%-1rem)] rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-ink-soft"
+    >
+      {columns.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function TaskCard({
+  task,
+  onOpen,
+  move,
+}: {
+  task: Task;
+  onOpen: (task: Task) => void;
+  /** Phones only: the column picker under the card. */
+  move?: { columns: Column[]; onMove: (columnId: number) => void };
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `task-${task.id}`,
     data: { type: "task", task },
@@ -172,12 +209,13 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) =>
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-30")}
+      // No touch-none: a swipe over a card scrolls; touch drags start after a hold (TT-052).
+      className={cn("cursor-grab active:cursor-grabbing", isDragging && "opacity-30")}
       onClick={() => onOpen(task)}
       {...attributes}
       {...listeners}
     >
-      <CardBody task={task} />
+      <CardBody task={task} footer={move && <MovePicker task={task} {...move} />} />
     </div>
   );
 }
