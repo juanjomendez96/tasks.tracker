@@ -1,5 +1,5 @@
 import { Ban, CalendarDays, Check, ClipboardCheck, CornerLeftUp, FileText, Flag, Lightbulb, Link2, ListChecks, MessageSquare, Sparkles, Trash2, User, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/auth";
 import { PRIORITIES } from "@/lib/filters";
+import { rememberTask } from "@/lib/recent";
 import { sentenceCase } from "@/lib/links";
 import { useAssignees, useInvalidating, useMilestones, useTaskActivity, useTaskParent, useTaskSessions } from "@/lib/queries";
 import type { Activity, BoardView, FieldDef, FieldValue, Priority, Task, TaskRef } from "@/lib/types";
@@ -307,7 +309,18 @@ function TaskDetails({
   const tagColors = Object.fromEntries(view.tags.map((t) => [t.name, t.color]));
   const overdue = task.due_date !== null && new Date(`${task.due_date}T23:59:59`) < new Date();
   const error = patch.error ?? moveColumn.error ?? moveBoard.error;
-
+  const username = useMe()?.username;
+  // Recent in the ⌘K palette (TT-046): the dialogs this account opened in this browser.
+  useEffect(() => {
+    if (username)
+      rememberTask(username, {
+        id: task.id,
+        key: task.key,
+        title: task.title,
+        project_slug: view.project.slug,
+        board_slug: view.board.slug,
+      });
+  }, [username, task.id, task.key, task.title, view.project.slug, view.board.slug]);
 
   const main = (
     <>

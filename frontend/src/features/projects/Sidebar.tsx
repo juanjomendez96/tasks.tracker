@@ -1,4 +1,3 @@
-import { Command } from "cmdk";
 import {
   ChevronRight,
   Lightbulb,
@@ -13,12 +12,12 @@ import {
   SquareKanban,
   Users,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
-import { Dialog } from "@/components/ui/dialog";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NavLink, useLocation, useMatch } from "react-router-dom";
 import { useMe } from "@/lib/auth";
 import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { CommandPalette } from "./CommandPalette";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { UserMenu } from "./UserMenu";
 
@@ -113,7 +112,6 @@ export function Sidebar() {
   const { data: all = [] } = useProjects();
   const projects = all.filter((p) => !p.personal); // "Personal" is its own entry (TT-041)
   const { data: boards = [] } = useAllBoards();
-  const navigate = useNavigate();
   const me = useMe();
   const [palette, setPalette] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -131,12 +129,7 @@ export function Sidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const go = (path: string) => {
-    setPalette(false);
-    navigate(path);
-  };
-  const item =
-    "cursor-pointer rounded-chip px-3 py-2 data-[selected=true]:bg-surface-2";
+  const openNewProject = useCallback(() => setCreating(true), []);
 
   return (
     // On a phone the collapsed rail keeps its place and the open sidebar floats over the page.
@@ -325,69 +318,14 @@ export function Sidebar() {
 
         {me && <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />}
 
-        <Dialog open={palette} onOpenChange={setPalette} title="Jump to">
-          <Command label="Jump to" className="flex flex-col gap-2">
-            <Command.Input
-              autoFocus
-              placeholder="Project, board or page"
-              className="mr-8 rounded-chip border border-line bg-bg/40 px-3 py-2 outline-none"
-            />
-            <Command.List className="max-h-72 overflow-y-auto">
-              <Command.Empty className="p-3 text-ink-soft">
-                No match.
-              </Command.Empty>
-              {projects.map((p) => (
-                <Command.Group key={p.id} heading={p.name}>
-                  {boards
-                    .filter((b) => b.project_id === p.id)
-                    .map((b) => (
-                      <Command.Item
-                        key={b.id}
-                        value={`${p.name} ${b.name}`}
-                        onSelect={() => go(`/p/${p.slug}/b/${b.slug}`)}
-                        className={item}
-                      >
-                        {b.name}
-                      </Command.Item>
-                    ))}
-                  <Command.Item
-                    value={`${p.name} ideas`}
-                    onSelect={() => go(`/p/${p.slug}/ideas`)}
-                    className={item}
-                  >
-                    Ideas
-                  </Command.Item>
-                  <Command.Item
-                    value={`${p.name} settings`}
-                    onSelect={() => go(`/p/${p.slug}/settings`)}
-                    className={item}
-                  >
-                    Settings
-                  </Command.Item>
-                </Command.Group>
-              ))}
-              <Command.Group heading="Everything">
-                {me?.app_role === "admin" && (
-                  <Command.Item
-                    onSelect={() => {
-                      setPalette(false);
-                      setCreating(true);
-                    }}
-                    className={item}
-                  >
-                    New project…
-                  </Command.Item>
-                )}
-                <Command.Item onSelect={() => go("/ideas")} className={item}>
-                  All ideas
-                </Command.Item>
-                <Command.Item onSelect={() => go("/sessions")} className={item}>
-                  Claude sessions
-                </Command.Item>
-              </Command.Group>
-            </Command.List>
-          </Command>
-        </Dialog>
+        <CommandPalette
+          open={palette}
+          onOpenChange={setPalette}
+          projects={all}
+          boards={boards}
+          me={me}
+          onNewProject={openNewProject}
+        />
         <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
       </aside>
     </div>
