@@ -6,6 +6,10 @@ import { runFiles } from "./auth";
 // Spec files run on 4 workers at once (TT-039); E2E_WORKERS=2 or E2E_WORKERS=50% changes that.
 const workers = process.env.E2E_WORKERS;
 const browser = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
+// A phone (TT-052): the iPhone 13's viewport, touch and mobile layout, in the Chromium we install.
+const phone = { ...devices["iPhone 13"], browserName: "chromium" as const, defaultBrowserType: "chromium" as const };
+// The phone flows live in tests/phone and run only on the phone project, once.
+const phoneDir = "**/phone/**";
 
 export default defineConfig({
   testDir: "./tests",
@@ -27,9 +31,10 @@ export default defineConfig({
     colorScheme: "light",
   },
   projects: [
-    { name: "chromium", grepInvert: /@alone/, use: browser },
+    { name: "chromium", grepInvert: /@alone/, testIgnore: phoneDir, use: browser },
+    { name: "phone", testMatch: phoneDir, use: phone },
     // Tests tagged @alone measure speed or load the API with hundreds of tasks: they run after the
     // others, one at a time, so neither slows the other down (TT-039).
-    { name: "alone", grep: /@alone/, dependencies: ["chromium"], workers: 1, use: browser },
+    { name: "alone", grep: /@alone/, dependencies: ["chromium"], workers: 1, testIgnore: phoneDir, use: browser },
   ],
 });
