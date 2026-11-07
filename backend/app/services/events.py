@@ -19,12 +19,17 @@ def publish(event: str, data: dict, project_id: int | None = None) -> None:
         queue.put_nowait({"event": event, "data": data, "project_id": project_id})
 
 
-async def subscribe() -> AsyncIterator[dict]:
+async def subscribe() -> AsyncIterator[list[dict]]:
+    """Batches of events in publish order: it waits for one, then takes whatever else is queued,
+    so a burst is handled (and its access checked) once per batch (TT-045)."""
     queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=100)
     _subscribers.add(queue)
     try:
         while True:
-            yield await queue.get()
+            batch = [await queue.get()]
+            while not queue.empty():
+                batch.append(queue.get_nowait())
+            yield batch
     finally:
         _subscribers.discard(queue)
 

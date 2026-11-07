@@ -14,13 +14,16 @@ router = APIRouter(tags=["events"])
 
 async def _stream(principal: Principal) -> AsyncIterator[str]:
     yield ": connected\n\n"
-    async for item in events.subscribe():
-        project_id = item["project_id"]
-        if project_id is not None:  # the person must see that project at this very moment
+    async for batch in events.subscribe():
+        # The person must see each project at this very moment: checked once per batch (TT-045).
+        projects = {item["project_id"] for item in batch} - {None}
+        visible = set()
+        if projects:
             async with SessionLocal() as db:
-                if not await permissions.can_see(db, principal, project_id):
-                    continue
-        yield f"event: {item['event']}\ndata: {json.dumps(item['data'])}\n\n"
+                visible = await permissions.visible_projects(db, principal, projects)
+        for item in batch:
+            if item["project_id"] is None or item["project_id"] in visible:
+                yield f"event: {item['event']}\ndata: {json.dumps(item['data'])}\n\n"
 
 
 @router.get("/events")

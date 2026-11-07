@@ -2,6 +2,7 @@
 
 import asyncio
 import inspect
+import json
 
 import pytest
 from sqlalchemy import func, select
@@ -304,6 +305,87 @@ async def test_live_events_reach_only_people_who_see_the_project(team):
     await asyncio.gather(pending, return_exceptions=True)
     await member.aclose()
     await outsider.aclose()
+
+
+def _as_principal(user):
+    from app.services.principal import Principal
+
+    return Principal(user.id, user.username, user.app_role, "ui")
+
+
+async def _subscribed(user):
+    """A live stream for `user`, connected and waiting for its first event."""
+    from app.api.events import _stream
+
+    stream = _stream(_as_principal(user))
+    assert await anext(stream) == ": connected\n\n"
+    first = asyncio.create_task(anext(stream))
+    await asyncio.sleep(0.05)  # let it subscribe
+    return stream, first
+
+
+async def _take(stream, first, n):
+    """The next `n` frames of a stream, the first from its pending task."""
+    got = [await asyncio.wait_for(first, 5)]
+    while len(got) < n:
+        got.append(await asyncio.wait_for(anext(stream), 5))
+    return got
+
+
+async def test_a_burst_of_live_events_checks_the_project_once(team):
+    """TEST-TT-045-01 verifies REQ-TT-045-01: 50 queued events, one check of their project."""
+    from sqlalchemy import event as sa_event
+
+    from app.db import engine
+    from app.services import events
+
+    pid = team["project"]["id"]
+    stream, first = await _subscribed(team["editor_user"])
+    statements = []
+
+    def count(conn, cursor, statement, *rest):
+        statements.append(statement)
+
+    sa_event.listen(engine.sync_engine, "before_cursor_execute", count)
+    try:
+        for i in range(50):
+            events.publish("task.created", {"id": i}, pid)
+        frames = await _take(stream, first, 50)
+    finally:
+        sa_event.remove(engine.sync_engine, "before_cursor_execute", count)
+    await stream.aclose()
+    assert [json.loads(f.split("data: ")[1])["id"] for f in frames] == list(range(50))
+    assert len(statements) <= 3, statements
+
+
+async def test_a_batch_sends_only_what_the_person_sees_at_that_moment(team, client):
+    """TEST-TT-045-02 verifies REQ-TT-045-02: in order, the visible project and no-project events;
+    after the membership is removed, only the no-project ones."""
+    from app.services import events
+
+    pid = team["project"]["id"]
+    other = (await client.post("/api/projects", json={"name": "Beta"})).json()["id"]
+
+    def burst(n):
+        events.publish("task.created", {"id": n}, pid)
+        events.publish("task.created", {"id": n + 1}, other)
+        events.publish("project.deleted", {"id": n + 2})
+        events.publish("task.updated", {"id": n + 3}, pid)
+
+    def ids(frames):
+        return [json.loads(f.split("data: ")[1])["id"] for f in frames]
+
+    stream, first = await _subscribed(team["editor_user"])
+    burst(0)
+    assert ids(await _take(stream, first, 3)) == [0, 2, 3]
+    r = await team["pa"].delete(f"/api/projects/{pid}/members/{team['editor_user'].id}")
+    assert r.status_code == 204, r.text
+    first = asyncio.create_task(anext(stream))
+    await asyncio.sleep(0.05)
+    burst(10)
+    events.publish("session.updated", {"id": 14})
+    assert ids(await _take(stream, first, 2)) == [12, 14]
+    await stream.aclose()
 
 
 def test_every_service_that_touches_project_data_takes_a_principal():

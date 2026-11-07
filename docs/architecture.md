@@ -57,9 +57,11 @@ Every write goes through the same path, whether it comes from the UI or from Cla
 4. After the commit, the service calls `events.publish(event, data, project_id)` with an event name such
    as `task.updated`.
 5. `app/services/events.py` puts the event on the queue of every connected subscriber.
-6. The `/api/events` endpoint streams the queue to the browser as SSE. Before it sends an event, it checks
-   that the subscriber may still see the project (`permissions.can_see`), so a personal project's events
-   reach its owner only (TT-041).
+6. The `/api/events` endpoint streams the queue to the browser as SSE. It takes whatever is queued as one
+   batch and, before sending it, checks once which of the batch's projects the subscriber may still see
+   (`permissions.visible_projects`, a fixed number of queries per batch, TT-045), so a personal project's
+   events reach its owner only (TT-041) and a burst of writes costs one check, not one per event. Events
+   without a project (such as `project.deleted`) go to every subscriber.
 7. [`frontend/src/lib/sse.ts`](../frontend/src/lib/sse.ts) listens for the named events. It maps the
    prefix of each event (`task` in `task.updated`) to TanStack Query keys, and invalidates them.
 8. TanStack Query refetches those queries, and the UI redraws.

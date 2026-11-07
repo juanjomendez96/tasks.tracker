@@ -129,12 +129,17 @@ async def authorize(
 
 
 async def can_see(db: AsyncSession, principal: Principal, project_id: int) -> bool:
-    """Whether the person may see the project right now (used per live event)."""
-    user = await db.get(User, principal.user_id)
-    if user is None or user.disabled_at is not None:
-        return False
-    await db.refresh(user)
-    return await project_role(db, principal, project_id) is not None
+    """Whether the person may see the project right now."""
+    return project_id in await visible_projects(db, principal, {project_id})
+
+
+async def visible_projects(
+    db: AsyncSession, principal: Principal, project_ids: set[int]
+) -> set[int]:
+    """Of these projects, those the person can see right now, in a fixed number of queries
+    (a live stream checks each batch of events with it, TT-045)."""
+    pairs = {(p, principal.user_id) for p in project_ids}
+    return {p for p, _ in await who_can_see(db, pairs)}
 
 
 async def writers(db: AsyncSession, project_id: int, board_id: int) -> set[int]:
@@ -164,7 +169,8 @@ async def who_can_see(db: AsyncSession, pairs: set[tuple[int, int]]) -> set[tupl
         return set()
     project_ids = {p for p, _ in pairs}
     user_ids = {u for _, u in pairs}
-    people = {u.id: u for u in await db.scalars(select(User).where(User.id.in_(user_ids)))}
+    fresh = select(User).where(User.id.in_(user_ids)).execution_options(populate_existing=True)
+    people = {u.id: u for u in await db.scalars(fresh)}  # "right now": not a cached copy
     owners = dict(
         (
             await db.execute(
