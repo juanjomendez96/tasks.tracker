@@ -4,7 +4,7 @@ _Ordered; one red-green-refactor cycle each. Status: G3 approved by the main ses
 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
-| 1 | unittests for `evidence_names`, `changed_specs`, `screenshots` (filters and `--dir`'s no-filter case); seen failing (missing functions). Then the functions and `main`; CLAUDE.md, README | REQ-TT-051-01, REQ-TT-051-02 | TEST-TT-051-01, TEST-TT-051-02 | todo |
+| 1 | unittests for `evidence_names`, `changed_specs`, `screenshots` (filters and `--dir`'s no-filter case); seen failing (missing functions). Then the functions and `main`; CLAUDE.md, README | REQ-TT-051-01, REQ-TT-051-02 | TEST-TT-051-01, TEST-TT-051-02 | done |
 
 ## Test plan
 | Test | Where | Verifies |
