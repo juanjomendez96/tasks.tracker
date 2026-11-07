@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.42](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.41...v0.0.42) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- grouped account menu with Users and Security events, and no more re-login across stacks (TT-048) ([`72857e1`](https://github.com/juanjomendez96/tasks.tracker/commit/72857e197f8fb2bc032c367797fe801ff6177660)) ([#43](https://github.com/juanjomendez96/tasks.tracker/pull/43)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.41](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.40...v0.0.41) - 2026-11-07
 
 1 commit: 1 fix.
