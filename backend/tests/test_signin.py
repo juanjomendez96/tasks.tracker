@@ -304,3 +304,15 @@ async def test_cookie_writes_need_the_csrf_header(make_user, give_totp, frozen_c
         assert ok.status_code == 201, (ok.text, body)
     finally:
         await c.aclose()
+
+
+async def test_me_tells_when_the_session_ends(make_user, give_totp, frozen_clock):
+    """TEST-TT-053-03 verifies REQ-TT-053-03: the stored expiry, 12 hours after signing in."""
+    c, _ = await signed_in(make_user, give_totp, frozen_clock)
+    try:
+        expected = (frozen_clock.value + auth.SESSION_FOR).isoformat().replace("+00:00", "Z")
+        frozen_clock.advance(hours=1)  # the expiry is fixed at sign-in, not moved by later calls
+        me = (await c.get("/api/auth/me")).json()
+        assert me["session_expires_at"] == expected
+    finally:
+        await c.aclose()

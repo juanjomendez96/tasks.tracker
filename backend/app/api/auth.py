@@ -1,5 +1,7 @@
 """Sign-in, enrolment and sign-out. Thin: the steps live in services/auth.py."""
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +24,7 @@ DB = Depends(get_session)
 SESSION = Depends(session_principal)
 
 
-def _me(user, csrf: str) -> dict:
+def _me(user, csrf: str, expires_at: datetime) -> dict:
     return {
         "id": user.id,
         "username": user.username,
@@ -30,6 +32,7 @@ def _me(user, csrf: str) -> dict:
         "app_role": user.app_role,
         "must_change_password": user.must_change_password,
         "csrf_token": csrf,
+        "session_expires_at": expires_at,
     }
 
 
@@ -63,7 +66,7 @@ async def enrol_confirm(
         raise Unauthenticated("That code is not valid.")
     new, codes = await svc.confirm_enrolment(db, request.cookies.get(PENDING_COOKIE), data.code)
     _open_session(response, request, new)
-    return {**_me(new.user, new.csrf_token), "recovery_codes": codes}
+    return {**_me(new.user, new.csrf_token, new.expires_at), "recovery_codes": codes}
 
 
 @public_router.post("/totp", response_model=schemas.MeOut)
@@ -74,7 +77,7 @@ async def totp_step(
         db, request.cookies.get(PENDING_COOKIE), data.code, data.recovery_code
     )
     _open_session(response, request, new)
-    return _me(new.user, new.csrf_token)
+    return _me(new.user, new.csrf_token, new.expires_at)
 
 
 @public_router.get("/me", response_model=schemas.MeOut)
@@ -82,7 +85,7 @@ async def me(request: Request, principal: Principal = SESSION, db: AsyncSession 
     found = await svc.resolve_session(db, request.cookies.get(SESSION_COOKIE, ""))
     assert found is not None
     session, user = found
-    return _me(user, session.csrf_token)
+    return _me(user, session.csrf_token, session.expires_at)
 
 
 @public_router.post("/sign-out", status_code=204)
