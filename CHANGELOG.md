@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.47](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.46...v0.0.47) - 2026-11-07
+
+2 commits: 2 fixes.
+
+### Bug fixes
+
+- @mentions in task comments with in-app notifications, and folded agents on the Sessions page (TT-059, TT-061) ([`4dcad7b`](https://github.com/juanjomendez96/tasks.tracker/commit/4dcad7b7e4f53794da7f2af703ab1c82eb3cea23)) ([#49](https://github.com/juanjomendez96/tasks.tracker/pull/49)) - Juan José Méndez Torrero, 2026-11-07
+- ideas show their status at a glance with tabs, a board and task progress; roadmap rows by start date; an app logo (TT-058, TT-060, TT-062) ([`6075fb7`](https://github.com/juanjomendez96/tasks.tracker/commit/6075fb7847348b4d9eb6a184ee436b187bfe686e)) ([#48](https://github.com/juanjomendez96/tasks.tracker/pull/48)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.46](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.45...v0.0.46) - 2026-11-07
 
 1 commit: 1 fix.
