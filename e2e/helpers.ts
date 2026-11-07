@@ -44,7 +44,8 @@ export type Seed = {
 /** A throwaway project with one board, so tests never touch (or depend on) real data. */
 export async function seedProject(label: string): Promise<Seed> {
   const api = await apiContext();
-  const name = `E2E ${label} ${Date.now().toString(36)}`;
+  // Random, not time-based alone: two workers can seed the same label at once (TT-039).
+  const name = `E2E ${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const created = await api.post("/api/projects", { data: { name, color: "#4f7cff", first_admin_username: runAccount().username } });
   expect(created.ok()).toBeTruthy();
   const project = await created.json();
