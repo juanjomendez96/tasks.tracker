@@ -61,8 +61,11 @@ lint:
 	docker compose exec -T api ruff check app tests alembic
 	docker compose exec -T api ruff format --check app tests alembic
 
+# The frontend in its container, then the browser tests' TypeScript on the host (TT-049; needs
+# make e2e-install, like make e2e).
 typecheck:
 	docker compose exec -T web npm run typecheck
+	cd e2e && npm run typecheck
 
 unit:
 	python3 -m unittest discover -s tests
@@ -101,7 +104,8 @@ e2e:
 e2e-changed:
 	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test --only-changed=origin/main
 
-# Attaches the screenshots taken since HEAD was committed (the pre-push hook has just run the suite) to
-# the current branch's pull request, without rerunning e2e (TT-043). `make e2e evidence` runs both.
+# Attaches the branch's own screenshots (taken since HEAD was committed by the e2e specs changed since
+# origin/main, TT-051) to the current branch's pull request, without rerunning e2e (TT-043). `make e2e
+# evidence` runs both.
 evidence:
 	python3 scripts/publish_evidence.py

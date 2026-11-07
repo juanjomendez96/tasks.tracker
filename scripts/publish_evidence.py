@@ -6,12 +6,18 @@ comment (found again by a hidden marker, so reruns update it) shows them. GitHub
 uploading comment images, and in a private repository a `blob/<sha>/...?raw=true` link renders for
 anyone who can read the repo. Stdlib only; needs `git` and an authenticated `gh`.
 
-    python3 scripts/publish_evidence.py [--pr N] [--sha SHA] [--dir e2e/evidence]
+By default it posts the PNGs in e2e/evidence that were written since the commit AND are named by an
+`evidence(page, "...")` call in an e2e spec file the branch changed (`git diff origin/main...<sha>`),
+because the pre-push hook reruns the whole suite after the commit (TT-051). `--dir` posts every PNG in
+the folder given, as the person picked them.
+
+    python3 scripts/publish_evidence.py [--pr N] [--sha SHA] [--dir FOLDER]
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import shutil
@@ -22,6 +28,10 @@ from pathlib import Path
 
 BRANCH = "pr-evidence"
 MARKER = "<!-- pr-evidence -->"
+BASE = "origin/main"
+DEFAULT_DIR = "e2e/evidence"
+# evidence(<page>, "<name>") with ", ' or a backtick; not page.evidence(...) or evidenceOf(...).
+EVIDENCE_CALL = re.compile(r"(?<![\w.])evidence\(\s*[\w.]+\s*,\s*([\"'`])(.*?)\1")
 
 
 def run(*cmd: str, cwd: Path | None = None, check: bool = True) -> str:
@@ -41,10 +51,38 @@ def image_url(repo: str, ref: str, path: str) -> str:
     return f"https://github.com/{repo}/blob/{ref}/{path}?raw=true"
 
 
-def fresh(source: Path, since: float) -> list[str]:
-    """The PNGs written at or after `since` (the commit time): a screenshot left by an older run, or
-    by a test that no longer exists, is not posted as this commit's evidence (TT-043)."""
-    return sorted(p.name for p in source.glob("*.png") if p.stat().st_mtime >= since)
+def evidence_names(text: str) -> list[str]:
+    """The screenshot names a spec file passes to `evidence()`, as `fnmatch` patterns: each `${...}`
+    of a template name matches any text (TT-051)."""
+    return [re.sub(r"\$\{[^}]*\}", "*", m.group(2)) for m in EVIDENCE_CALL.finditer(text)]
+
+
+def changed_specs(paths: list[str]) -> list[str]:
+    """The e2e spec files among a diff's paths."""
+    return [p for p in paths if p.startswith("e2e/") and p.endswith(".spec.ts")]
+
+
+def screenshots(source: Path, since: float | None = None, names: list[str] | None = None) -> list[str]:
+    """The PNGs to post, sorted. `since` (the commit time) keeps those written at or after it, so a
+    leftover of an older run is not posted as this commit's evidence (TT-043); `names` keeps those a
+    changed spec makes, so the rest of the suite's screenshots are not posted (TT-051)."""
+    found = sorted(p for p in source.glob("*.png"))
+    if since is not None:
+        found = [p for p in found if p.stat().st_mtime >= since]
+    if names is not None:
+        found = [p for p in found if any(fnmatch.fnmatchcase(p.stem, n) for n in names)]
+    return [p.name for p in found]
+
+
+def branch_names(root: Path, sha: str) -> tuple[list[str], list[str]]:
+    """The spec files changed since `BASE` and the screenshot names they make, read at `sha`."""
+    specs = changed_specs(run("git", "diff", "--name-only", f"{BASE}...{sha}", cwd=root).splitlines())
+    names = []
+    for spec in specs:
+        shown = subprocess.run(["git", "show", f"{sha}:{spec}"], cwd=root, capture_output=True, text=True)
+        if shown.returncode == 0:  # a spec deleted on the branch makes no screenshots
+            names += evidence_names(shown.stdout)
+    return specs, names
 
 
 def build_comment(repo: str, ref: str, folder: str, files: list[str], sha: str, tests: str) -> str:
@@ -101,17 +139,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pr", type=int, help="pull request number (default: the current branch's PR)")
     parser.add_argument("--sha", help="commit the evidence belongs to (default: HEAD)")
-    parser.add_argument("--dir", default="e2e/evidence", help="folder with the PNG screenshots")
+    parser.add_argument("--dir", help=f"post every PNG in this folder (default: the branch's own in {DEFAULT_DIR})")
     parser.add_argument("--tests", default="", help="short test summary to show, e.g. '6 passed'")
     args = parser.parse_args()
 
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    source = (root / args.dir) if not Path(args.dir).is_absolute() else Path(args.dir)
     sha = args.sha or run("git", "rev-parse", "HEAD", cwd=root)
-    # The pre-push hook has just run the suite on this commit: post its screenshots, not older ones.
-    files = fresh(source, since=float(run("git", "log", "-1", "--format=%ct", sha, cwd=root)))
-    if not files:
-        sys.exit(f"No screenshots in {source} taken since {sha[:7]} was committed. Run `make e2e evidence`.")
+    if args.dir:
+        source = (root / args.dir) if not Path(args.dir).is_absolute() else Path(args.dir)
+        files = screenshots(source)
+        if not files:
+            sys.exit(f"No screenshots in {source}.")
+    else:
+        source = root / DEFAULT_DIR
+        specs, names = branch_names(root, sha)
+        since = float(run("git", "log", "-1", "--format=%ct", sha, cwd=root))
+        files = screenshots(source, since=since, names=names)
+        if not files:
+            sys.exit(
+                f"No screenshots in {source} taken since {sha[:7]} was committed by the e2e specs changed "
+                f"since {BASE} ({', '.join(specs) or 'none'}). Run `make e2e evidence`, or pass --dir."
+            )
 
     repo = run("gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner", cwd=root)
     pr = args.pr or int(run("gh", "pr", "view", "--json", "number", "-q", ".number", cwd=root))

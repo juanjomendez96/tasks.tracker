@@ -36,20 +36,78 @@ class CommentTests(unittest.TestCase):
         self.assertIn("Playwright run against `9f8e7d6`.", self.build(["a.png"]))
 
 
-class FreshTests(unittest.TestCase):
-    """TEST-TT-043-02 verifies REQ-TT-043-02: only screenshots taken since the commit are posted."""
+def folder_of(tmp, files):
+    """PNGs (and other files) with the given modification times."""
+    import os
 
+    folder = Path(tmp)
+    for name, when in files:
+        (folder / name).write_text("x")
+        os.utime(folder / name, (when, when))
+    return folder
+
+
+class ScreenshotsTests(unittest.TestCase):
     def test_keeps_the_pngs_written_after_the_commit(self):
-        import os
+        """TEST-TT-043-02 verifies REQ-TT-043-02: only screenshots taken since the commit are posted."""
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            for name, when in (("old.png", 100), ("new.png", 300), ("notes.txt", 300)):
-                (folder / name).write_text("x")
-                os.utime(folder / name, (when, when))
-            self.assertEqual(pe.fresh(folder, since=200), ["new.png"])
-            self.assertEqual(pe.fresh(folder, since=400), [])
+            folder = folder_of(tmp, (("old.png", 100), ("new.png", 300), ("notes.txt", 300)))
+            self.assertEqual(pe.screenshots(folder, since=200), ["new.png"])
+            self.assertEqual(pe.screenshots(folder, since=400), [])
+
+    def test_keeps_only_the_names_of_the_changed_specs(self):
+        """TEST-TT-051-01 verifies REQ-TT-051-01: fresh AND named by a changed spec."""
+        import tempfile
+
+        files = (("mine.png", 300), ("board-7-dark.png", 300), ("theirs.png", 300), ("mine-old.png", 300),
+                 ("stale.png", 100), ("mine.txt", 300))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = folder_of(tmp, files)
+            got = pe.screenshots(folder, since=200, names=["mine", "board-*-*", "stale"])
+            self.assertEqual(got, ["board-7-dark.png", "mine.png"])
+            self.assertEqual(pe.screenshots(folder, since=200, names=[]), [])
+
+    def test_an_explicit_folder_is_posted_as_it_is(self):
+        """TEST-TT-051-02 verifies REQ-TT-051-02: no filter for a folder passed with --dir."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = folder_of(tmp, (("old.png", 100), ("picked.png", 300), ("notes.txt", 300)))
+            self.assertEqual(pe.screenshots(folder), ["old.png", "picked.png"])
+
+
+class EvidenceNamesTests(unittest.TestCase):
+    """TEST-TT-051-01 verifies REQ-TT-051-01: the names a spec file passes to evidence()."""
+
+    def test_finds_every_quote_style_and_page_variable(self):
+        text = """
+          await evidence(page, "task-dialog");
+          await evidence(second.page, 'board-forest-dark');
+          await evidence(
+            them,
+            "enrol-qr",
+          );
+          await evidence(page, `plain-template`);
+          // not a call: evidenceOf(page, "nope"), page.evidence
+        """
+        self.assertEqual(
+            pe.evidence_names(text),
+            ["task-dialog", "board-forest-dark", "enrol-qr", "plain-template"],
+        )
+
+    def test_a_template_part_matches_anything(self):
+        self.assertEqual(pe.evidence_names("evidence(second.page, `board-${id}-${mode}`)"), ["board-*-*"])
+
+
+class ChangedSpecsTests(unittest.TestCase):
+    """TEST-TT-051-01 verifies REQ-TT-051-01: only e2e spec files count."""
+
+    def test_keeps_the_e2e_spec_files(self):
+        paths = ["e2e/tests/board.spec.ts", "e2e/helpers.ts", "frontend/src/a.spec.ts",
+                 "e2e/tests/sub/x.spec.ts", "README.md"]
+        self.assertEqual(pe.changed_specs(paths), ["e2e/tests/board.spec.ts", "e2e/tests/sub/x.spec.ts"])
 
 
 @unittest.skipUnless(shutil.which("make"), "make is not installed")

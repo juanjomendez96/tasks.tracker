@@ -95,7 +95,7 @@ test("each tab's Export menu lists that tab's lists, with their parameters", asy
   const menu = page.getByRole("menu", { name: "Export" });
   const soon = menu.getByRole("menuitem", { name: /Download CSV: Due in the next 7 days/ });
   await expect(soon).toBeVisible();
-  expect(new URL(await soon.getAttribute("href")!, page.url()).searchParams.get("days")).toBe("7");
+  expect(new URL((await soon.getAttribute("href"))!, page.url()).searchParams.get("days")).toBe("7");
   await expect(menu.getByRole("menuitem", { name: /Download CSV: Finished late/ })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Download CSV: Open tasks$/ })).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent("download"), soon.click()]);
