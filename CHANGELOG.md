@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.43](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.42...v0.0.43) - 2026-11-07
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- make the web app usable on a phone (TT-052) ([`fdc8752`](https://github.com/juanjomendez96/tasks.tracker/commit/fdc87522b5feb519f6d01d3584a896545d6b7a2a)) ([#44](https://github.com/juanjomendez96/tasks.tracker/pull/44)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.42](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.41...v0.0.42) - 2026-11-07
 
 1 commit: 1 fix.
