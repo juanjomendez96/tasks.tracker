@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from datetime import date
 
 from sqlalchemy import func, literal_column, or_, select, update
@@ -475,7 +476,11 @@ async def list_activity(
             .limit(limit)
         )
     ).all()
+    return await activity_out(db, rows)
 
+
+async def activity_out(db: AsyncSession, rows: Sequence[ActivityLog]) -> list[schemas.ActivityOut]:
+    """Task history rows as sentences, in the order given (also Home's recent changes, TT-064)."""
     column_ids = {
         p[k] for r in rows if r.action == "moved" for p in [r.payload] for k in ("from", "to")
     }

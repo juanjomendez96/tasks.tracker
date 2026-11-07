@@ -6,10 +6,11 @@ from typing import Literal
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app import schemas
 from app.models import Board, Column, Project, Task
-from app.services import clock, links, permissions, projects
+from app.services import clock, column_rules, links, permissions, projects
 from app.services.principal import Principal
 
 Status = Literal["open", "done", "all"]
@@ -78,6 +79,12 @@ async def list_my_tasks(
     found = [task for task, _ in rows]
     await links.annotate(db, found)
     boards = {board.id: board for _, board in rows}
+    for board in boards.values():  # the column picker marks refused columns (TT-064, D16)
+        if board.rules:
+            loaded = await db.scalar(
+                select(Board).where(Board.id == board.id).options(selectinload(Board.columns))
+            )
+            await column_rules.refusals(db, principal, loaded, [t for t, b in rows if b is board])
     await projects.annotate_roles(db, principal, [personal])
     return schemas.MyWorkOut(
         personal=schemas.ProjectOut.model_validate(personal),

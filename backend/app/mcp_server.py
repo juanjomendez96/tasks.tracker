@@ -23,6 +23,7 @@ from app.services import (
     export,
     fields,
     forecast,
+    home,
     ideas,
     links,
     milestones,
@@ -1468,6 +1469,21 @@ async def list_my_tasks(
             }
             for t in work.tasks
         ]
+
+
+@tool
+async def get_home(tz: str = "UTC") -> dict:
+    """Home: what is on my plate, across every project I can see.
+
+    `highlights`: my open tasks that are overdue, due today, due in the next 7 days (on the `tz`
+    day), in progress, blocked or blocking. `projects`: one card per project I am a member of, with
+    my role, open tasks, tasks assigned to me, changes since my last visit in the app, and for
+    projects I administer Analytics' throughput, overdue and WIP. `changes`: the latest changes by
+    others to my tasks. `mentions`: my latest mentions. Reading it records no visit.
+    """
+    principal = _principal()
+    async with SessionLocal() as db:
+        return (await home.home(db, principal, tz)).model_dump(mode="json")
 
 
 @tool

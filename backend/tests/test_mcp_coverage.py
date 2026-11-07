@@ -22,6 +22,7 @@ COVERED = {
     ("GET", "/api/me/personal"): "get_board",  # get_board(project="personal") (TT-041)
     ("GET", "/api/me/tasks"): "list_my_tasks",
     ("GET", "/api/me/notifications"): "list_notifications",
+    ("GET", "/api/me/home"): "get_home",
     ("POST", "/api/ideas"): "add_idea",
     ("GET", "/api/ideas/{idea_id}"): "get_idea",
     ("PATCH", "/api/ideas/{idea_id}"): "update_idea",

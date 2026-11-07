@@ -697,6 +697,71 @@ class NotificationsOut(BaseModel):
     unread: int  # all of the person's unread notifications, not only this page's
 
 
+# --- Home (TT-064) ------------------------------------------------------------------------
+class HomeTask(BaseModel):
+    """A task as Home links to it: on its own board, with `?task=`."""
+
+    id: int
+    key: str
+    title: str
+    due_date: date | None
+    project_slug: str
+    board_slug: str
+
+
+class HomeHighlights(BaseModel):
+    """My open tasks that need a look, on the caller's local day (D11)."""
+
+    overdue: list[HomeTask]
+    due_today: list[HomeTask]
+    due_week: list[HomeTask]  # after today, up to 7 days ahead
+    in_progress: list[HomeTask]  # outside the board's first column
+    blocked: list[HomeTask]  # an open task blocks it
+    blocking: list[HomeTask]  # it blocks an open task
+
+
+class HomeKpis(BaseModel):
+    """Analytics' own numbers with its default filters; project admins only (TT-036)."""
+
+    period: int
+    throughput: int
+    overdue: int
+    wip: int
+    wip_over_limit: int  # columns over their WIP limit
+
+
+class HomeProject(BaseModel):
+    id: int
+    slug: str
+    key: str
+    name: str
+    color: str
+    my_role: str
+    board_slug: str | None  # its first board
+    open_tasks: int
+    assigned_to_me: int  # open ones
+    last_seen: datetime | None  # my last visit (a board of it opened in the app)
+    changed: int | None  # task changes by others since then; None: never visited
+    kpis: HomeKpis | None
+
+
+class HomeChange(BaseModel):
+    id: int
+    action: str
+    actor: str
+    actor_name: str | None
+    summary: str
+    created_at: datetime
+    task: HomeTask
+
+
+class HomeOut(BaseModel):
+    highlights: HomeHighlights
+    projects: list[HomeProject]
+    changes: list[HomeChange]
+    mentions: list[NotificationOut]
+
+
 class NotificationsRead(BaseModel):
     """Mark some (`ids`) or all of the caller's notifications read."""
 
