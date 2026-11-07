@@ -224,7 +224,9 @@ async def board_view(
         .where(Board.id == chosen.id)
         .options(selectinload(Board.columns).selectinload(Column.tasks), selectinload(Board.views))
     )
-    await links.annotate(db, [t for c in board.columns for t in c.tasks])
+    shown = [t for c in board.columns for t in c.tasks]
+    await links.annotate(db, shown)
+    await column_rules.refusals(db, principal, board, shown)  # for this person (TT-056, D5)
     return {
         "project": project,
         "boards": boards,

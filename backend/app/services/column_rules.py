@@ -93,7 +93,9 @@ def _priority(m: Move) -> str | None:
 
 def _tag(m: Move) -> str | None:
     if m.value:
-        return None if set(m.value) & set(m.task.tags) else f"add one of the tags {', '.join(m.value)}"
+        return (
+            None if set(m.value) & set(m.task.tags) else f"add one of the tags {', '.join(m.value)}"
+        )
     return None if m.task.tags else "add a tag"
 
 
@@ -239,7 +241,9 @@ def _roles_value(value: Any, _: Scope) -> list[str]:
 class Rule:
     check: Callable[[Move], str | None]
     value: Callable[[Any, Scope], Any] = _no_value
-    leaving: bool = False  # its columns are the ones a task may not leave (read on the source board)
+    leaving: bool = (
+        False  # its columns are the ones a task may not leave (read on the source board)
+    )
 
 
 # In the ticket's order, which is also the order of the reasons in a refusal.

@@ -137,6 +137,10 @@ async def get_board(project: str, board: str | None = None) -> dict:
 
     `project` and `board` are slug or id; board defaults to the project's first board.
     Task `fields` hold custom field values keyed by field key.
+
+    `board.rules` are the board's column rules (TT-056), keyed by rule, each with the column ids it
+    applies to and its value. Nobody can override them, Claude included; only people turn them off.
+    Each task's `refused` maps the column ids it may not enter now (for you) to the reasons.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -1417,6 +1421,7 @@ async def move_task(
     """Move a task to a column (by name or id), optionally on another board of its project.
 
     `board` defaults to the task's current board. `position` is 'top' or 'bottom'.
+    A move that breaks one of the board's column rules (see get_board) is refused with every reason.
     """
     if position not in ("top", "bottom"):
         raise ValueError("position must be 'top' or 'bottom'")

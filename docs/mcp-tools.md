@@ -77,7 +77,7 @@ Conventions used below:
 | Tool | Arguments | What it does |
 |---|---|---|
 | `list_projects` | `archived` (bool, `false`) | List active projects (id, slug, name, description); `archived=true` adds the archived ones. |
-| `get_board` | `project` (str), `board` (str, default first board) | A board with its columns and tasks, the project's boards and its custom field definitions. |
+| `get_board` | `project` (str), `board` (str, default first board) | A board with its columns and tasks, the project's boards and its custom field definitions. `board.rules` holds the board's column rules (TT-056: rule id → columns and value); each task's `refused` maps the column ids it may not enter now, for you, to the reasons. |
 | `create_project` | `name` (str), `description` (str, `""`), `first_admin` (str, username, optional) | Create a project with one board ("Board") and the default columns. Application admins only. `first_admin` becomes the project's first project admin; without it the project has no members until an application admin adds them from the Users page. |
 | `update_project` | `project` (str), `name` (str), `description` (str), `color` (str, `#rrggbb`), `priority_colors` (map of priority to colour), `key` (str, e.g. `TT`), `icon` (str), `archived` (bool), `people_metrics` (bool) | Change a project's name, description, accent colour, priority colours, task key prefix (renames every task key), icon, archived state or whether the People tab is on. All but `project` are optional; settings left out keep their values. |
 | `get_project_activity` | `project` (str), `limit` (int, `100`) | The project's latest activity, newest first, as readable sentences with who did it. |
@@ -123,7 +123,7 @@ Conventions used below:
 | `delete_task` | `task_id` (key or id) | Delete a task. Its subtasks stay, as normal tasks. There is no undo. |
 | `get_task_history` | `task_id` (key or id) | The task's history, newest first, as the task dialog shows it. |
 | `list_task_sessions` | `task_id` (key or id) | The Claude sessions that created, worked on or completed the task. |
-| `move_task` | `task_id` (key or id), `column` (str), `board` (str, defaults to the task's board), `position` (`top` or `bottom`, `bottom`) | Move a task to a column (by name or id), optionally on another board of its project. |
+| `move_task` | `task_id` (key or id), `column` (str), `board` (str, defaults to the task's board), `position` (`top` or `bottom`, `bottom`) | Move a task to a column (by name or id), optionally on another board of its project. A move that breaks a column rule is refused with every reason (TT-056); `create_task` into a ruled column too. |
 | `add_pull_request` | `task_id` (key or id), `url` (str) | Attach a pull request link to a task without touching the ones already there. |
 | `list_my_tasks` | `status` (`open`, `done` or `all`, `open`), `project` (str, or `"personal"`), `due` (`overdue`, `week`, `later` or `none`) | My work: every task assigned to the caller on a project they can see now, plus the tasks of their personal project. Each task adds its `project` (slug), `board` and `column`. `week` is today to 7 days ahead. |
 
@@ -263,6 +263,8 @@ deletes (`delete_task`, `delete_comment`, `delete_idea`, `delete_note`, `delete_
 - Security and users: sign-in, passwords, MFA, personal tokens, users, security events.
 - Project and board members and access (they count as security).
 - The live event stream, and the Stop hook's keep-alive (`POST /sessions/{ref}/activity`).
+- Changing column rules (`PUT /boards/{id}/rules`): people set them in the UI; Claude reads them in
+  `get_board` and follows them like a person, with no override (TT-056, D4).
 
 `backend/tests/test_mcp_coverage.py` maps every other REST route to its tool, and fails when a new route
 has neither a tool nor a reason here.

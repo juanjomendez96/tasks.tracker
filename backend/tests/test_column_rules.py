@@ -60,10 +60,14 @@ async def patch(team, task, who="editor", **data):
 
 
 async def other_board(team):
-    r = await team["pa"].post(f"/api/projects/{team['project']['id']}/boards", json={"name": "Bugs"})
+    r = await team["pa"].post(
+        f"/api/projects/{team['project']['id']}/boards", json={"name": "Bugs"}
+    )
     assert r.status_code == 201, r.text
     board = r.json()
-    view = (await team["pa"].get(f"/api/projects/{team['project']['id']}/boards/{board['slug']}")).json()
+    view = (
+        await team["pa"].get(f"/api/projects/{team['project']['id']}/boards/{board['slug']}")
+    ).json()
     return board, {c["name"]: c["id"] for c in view["columns"]}
 
 
@@ -72,7 +76,9 @@ async def test_project_admins_set_rules_and_bad_rules_are_refused(team):
     """TEST-TT-056-01 verifies REQ-TT-056-01: stored per board, returned with it, validated; admins only."""
     done, review = col(team, "Done"), col(team, "Review")
     pid = team["project"]["id"]
-    assert (await team["pa"].get(f"/api/projects/{pid}/boards/board")).json()["board"]["rules"] == {}
+    assert (await team["pa"].get(f"/api/projects/{pid}/boards/board")).json()["board"][
+        "rules"
+    ] == {}
 
     wanted = {
         "output": {"columns": [done]},
@@ -186,7 +192,11 @@ async def test_every_way_into_a_column_is_checked(team):
     await allowed(team, task, cols["Todo"])
 
     # Creating straight into a column, and promoting an idea into it.
-    before = len((await team["editor"].get("/api/tasks", params={"project_id": team["project"]["id"]})).json())
+    before = len(
+        (
+            await team["editor"].get("/api/tasks", params={"project_id": team["project"]["id"]})
+        ).json()
+    )
     r = await team["editor"].post(
         "/api/tasks",
         json={"project_id": team["project"]["id"], "title": "straight in", "column_id": done},
@@ -194,13 +204,19 @@ async def test_every_way_into_a_column_is_checked(team):
     assert r.status_code == 422 and "add an output" in r.json()["detail"], r.text
     assert "Can't create" in r.json()["detail"]
     idea = (
-        await team["editor"].post("/api/ideas", json={"project_id": team["project"]["id"], "title": "Idea"})
+        await team["editor"].post(
+            "/api/ideas", json={"project_id": team["project"]["id"], "title": "Idea"}
+        )
     ).json()
     r = await team["editor"].post(
         f"/api/ideas/{idea['id']}/promote", json={"board_id": team["board_id"], "column_id": done}
     )
     assert r.status_code == 422 and "add an output" in r.json()["detail"], r.text
-    after = len((await team["editor"].get("/api/tasks", params={"project_id": team["project"]["id"]})).json())
+    after = len(
+        (
+            await team["editor"].get("/api/tasks", params={"project_id": team["project"]["id"]})
+        ).json()
+    )
     assert after == before
     await allowed(team, (await new_task(team, "fine")), todo)
 
@@ -219,9 +235,8 @@ async def test_nobody_can_override_a_rule(team, client):
     team["app_admin"] = client
     for who in ("editor", "pa", "app_admin"):
         await refused(team, task, done, "add an output", who=who)
-    with acting_as(team["pa_user"]):
-        with pytest.raises(ToolError, match="add an output"):
-            await call("move_task", task_id=task["key"], column="Done")
+    with acting_as(team["pa_user"]), pytest.raises(ToolError, match="add an output"):
+        await call("move_task", task_id=task["key"], column="Done")
 
 
 # --- The 19 rules ----------------------------------------------------------------------------
@@ -344,7 +359,9 @@ async def test_rule_08_custom_fields(team):
     review = col(team, "Review")
     pid = team["project"]["id"]
     field = (
-        await team["pa"].post(f"/api/projects/{pid}/fields", json={"label": "Skill", "type": "text"})
+        await team["pa"].post(
+            f"/api/projects/{pid}/fields", json={"label": "Skill", "type": "text"}
+        )
     ).json()
     await turn_on(team, {"fields": {"columns": [review], "value": [field["key"]]}})
     task = await new_task(team)
@@ -497,9 +514,11 @@ async def test_rule_18_roles(team):
     await turn_on(team, {"roles": {"columns": [done], "value": ["admin"]}})
     task = await new_task(team)
     await refused(team, task, done, "only admins can move tasks into Done")
-    with acting_as(team["editor_user"]):
-        with pytest.raises(ToolError, match="only admins can move tasks into Done"):
-            await call("move_task", task_id=task["key"], column="Done")
+    with (
+        acting_as(team["editor_user"]),
+        pytest.raises(ToolError, match="only admins can move tasks into Done"),
+    ):
+        await call("move_task", task_id=task["key"], column="Done")
     await allowed(team, task, done, who="pa")
     await turn_on(team, {"roles": {"columns": [done], "value": ["admin", "reviewer"]}})
     other = await new_task(team)
@@ -514,9 +533,11 @@ async def test_rule_19_not_the_assignee(team):
     await turn_on(team, {"not_assignee": {"columns": [review]}})
     task = await new_task(team, assignee_id=team["editor_user"].id)
     await refused(team, task, review, "someone other than its assignee must move it")
-    with acting_as(team["editor_user"]):
-        with pytest.raises(ToolError, match="someone other than its assignee"):
-            await call("move_task", task_id=task["key"], column="Review")
+    with (
+        acting_as(team["editor_user"]),
+        pytest.raises(ToolError, match="someone other than its assignee"),
+    ):
+        await call("move_task", task_id=task["key"], column="Review")
     await allowed(team, task, review, who="pa")
     await turn_on(team, {})
     await allowed(team, task, col(team, "Done"))
@@ -535,9 +556,7 @@ async def test_the_board_says_which_columns_a_task_may_not_enter(team):
     view = (await team["editor"].get(f"/api/projects/{pid}/boards/board")).json()
     assert _task_in(view, task["id"])["refused"] == {}
 
-    await turn_on(
-        team, {"output": {"columns": [done]}, "not_assignee": {"columns": [review]}}
-    )
+    await turn_on(team, {"output": {"columns": [done]}, "not_assignee": {"columns": [review]}})
     view = (await team["editor"].get(f"/api/projects/{pid}/boards/board")).json()
     assert _task_in(view, task["id"])["refused"] == {
         str(review): ["someone other than its assignee must move it"],
@@ -561,9 +580,10 @@ async def test_claude_reads_the_rules_and_cannot_change_them(team):
         with pytest.raises(ToolError, match=f"Can't move {task['key']} to Done: add an output"):
             await call("move_task", task_id=task["key"], column="Done")
         with pytest.raises(ToolError, match="add an output"):
-            await call(
-                "create_task", project=team["project"]["slug"], title="x", column="Done"
-            )
-    for tool in await mcp.list_tools():
+            await call("create_task", project=team["project"]["slug"], title="x", column="Done")
+    tools = await mcp.list_tools()
+    move_args = next(t for t in tools if t.name == "move_task").input_schema["properties"]
+    assert "task_id" in move_args  # the schemas are read for real
+    for tool in tools:
         assert "rule" not in tool.name
-        assert "rules" not in (tool.inputSchema or {}).get("properties", {}), tool.name
+        assert "rules" not in (tool.input_schema or {}).get("properties", {}), tool.name
