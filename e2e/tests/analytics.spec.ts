@@ -60,9 +60,9 @@ test("the tiles show what the API says and the filters live in the URL", async (
   const web = await apiKpis(page, "period=30&tag=web");
   await expect(tile(page, "Work in progress").locator("strong")).toHaveText(String(web.wip.total));
   expect(web.wip.total).toBeLessThan(kpis.wip.total);
-  await page.getByRole("button", { name: "7 days" }).click();
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
   await expect(page).toHaveURL(/period=7/);
-  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page).toHaveURL(/tag=web/);
   await expect(page.getByRole("combobox", { name: "Tag" })).toHaveValue("web");
