@@ -9,9 +9,9 @@ import {
   Plus,
   Search,
   Sparkles,
-  SquareKanban,
   X,
 } from "lucide-react";
+import { AppLogo } from "@/components/ui/app-logo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useMatch } from "react-router-dom";
 import { useMe } from "@/lib/auth";
@@ -176,9 +176,7 @@ export function Sidebar() {
             collapsed ? "flex-col" : "px-1.5",
           )}
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-chip bg-accent text-accent-ink shadow-sm">
-            <SquareKanban size={17} />
-          </span>
+          <AppLogo size={32} className="shrink-0 drop-shadow-sm" />
           {!collapsed && (
             <p className="min-w-0 flex-1 truncate font-[family-name:var(--font-display)] text-[17px] leading-none font-bold">
               Tasks Tracker

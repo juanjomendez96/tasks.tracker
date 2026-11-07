@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyRound, ShieldCheck, SquareKanban } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
+import { AppLogo } from "@/components/ui/app-logo";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -70,9 +71,7 @@ export function SignIn() {
     <div className="grid min-h-full place-items-center bg-bg px-4 py-10">
       <div className="animate-pop-in w-[min(26rem,100%)] rounded-card border border-line bg-surface p-6 shadow-2xl">
         <div className="mb-5 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-chip bg-accent text-accent-ink shadow-sm">
-            <SquareKanban size={19} />
-          </span>
+          <AppLogo size={36} className="shrink-0 drop-shadow-sm" />
           <p className="font-[family-name:var(--font-display)] text-lg leading-none font-bold">
             Tasks Tracker
           </p>

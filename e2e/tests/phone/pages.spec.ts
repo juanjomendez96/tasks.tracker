@@ -36,6 +36,7 @@ const routes = () => {
   return [
     ["board", `${p}/b/${seed.boardSlug}`, "Backlog"],
     ["ideas", `${p}/ideas`, "An idea on the phone"],
+    ["ideas-board", `${p}/ideas?view=board`, "An idea on the phone"], // TT-058
     ["canvas", `${p}/canvas`, "New note"],
     ["analytics", `${p}/analytics`, "Throughput"],
     ["analytics-dates", `${p}/analytics?tab=dates`, "Overdue"],

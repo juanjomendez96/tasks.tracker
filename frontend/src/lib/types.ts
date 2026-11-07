@@ -246,18 +246,31 @@ export interface Idea {
   inventor_id: number | null; // TT-047
   inventor: string | null; // the inventor's username
   inventor_access: boolean; // false once the inventor can no longer see the project
+  tasks: IdeaTaskRef[]; // the tasks it was turned into (TT-058)
+  tasks_done: number; // how many of them are in a done column
 }
 
 export interface IdeaTaskRef {
   id: number;
+  key: string;
   title: string;
   board_slug: string;
   board_name: string;
   column_name: string;
+  done: boolean;
 }
 
-export interface IdeaDetail extends Idea {
-  tasks: IdeaTaskRef[];
+export type IdeaDetail = Idea;
+
+/** Ideas per status within access, with the list's filters (TT-058). */
+export interface IdeaCounts {
+  new: number;
+  exploring: number;
+  promoted: number;
+  discarded: number;
+  open: number;
+  all: number;
+  done: number;
 }
 
 export type IdeaSort = "newest" | "impact" | "effort" | "quick_wins";

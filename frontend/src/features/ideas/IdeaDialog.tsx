@@ -6,13 +6,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
-import { sentenceCase } from "@/lib/links";
 import { useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
 import type { Idea, IdeaStatus, Project } from "@/lib/types";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "../board/Inline";
 import { SideSection, TaskBar, TaskColumns } from "../board/TaskLayout";
+import { ORDER, STATUSES, displayStatus } from "./status";
 
-const STATUSES: IdeaStatus[] = ["new", "exploring", "promoted", "discarded"];
 const SCORES = [
   { value: "", label: "Not set" },
   ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} of 5` })),
@@ -166,10 +165,11 @@ function IdeaDetails({
             <PickBadge
               label="Status"
               value={idea.status}
-              options={STATUSES.map((s) => ({ value: s, label: sentenceCase(s) }))}
+              options={ORDER.map((s) => ({ value: s, label: STATUSES[s].label }))}
               onChange={(status) => patch.mutate({ status: status as IdeaStatus })}
+              color={`var(${STATUSES[displayStatus(idea)].token})`}
             >
-              {sentenceCase(idea.status)}
+              <span data-status={displayStatus(idea)}>{STATUSES[displayStatus(idea)].label}</span>
             </PickBadge>
           </Fact>
           <Fact label="Inventor">

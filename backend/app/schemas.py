@@ -488,6 +488,16 @@ class IdeaUpdate(BaseModel):
     inventor_id: int | None = None  # null clears; only a member of the project (TT-047)
 
 
+class IdeaTaskRef(BaseModel):
+    id: int
+    key: str
+    title: str
+    board_slug: str
+    board_name: str
+    column_name: str
+    done: bool  # in a done column
+
+
 class IdeaOut(ORM):
     id: int
     project_id: int
@@ -505,18 +515,26 @@ class IdeaOut(ORM):
     inventor_id: int | None = None
     inventor: str | None = None  # the inventor's username (TT-047)
     inventor_access: bool = True  # False once the inventor can no longer see the project
-
-
-class IdeaTaskRef(BaseModel):
-    id: int
-    title: str
-    board_slug: str
-    board_name: str
-    column_name: str
+    # The tasks it was turned into, and how many sit in a done column (TT-058).
+    tasks: list[IdeaTaskRef] = []
+    tasks_done: int = 0
 
 
 class IdeaDetail(IdeaOut):
-    tasks: list[IdeaTaskRef] = []
+    pass
+
+
+class IdeaCountsOut(BaseModel):
+    """Ideas per status within the caller's access (TT-058); `done` counts promoted ideas whose
+    tasks are all in done columns."""
+
+    new: int = 0
+    exploring: int = 0
+    promoted: int = 0
+    discarded: int = 0
+    open: int = 0
+    all: int = 0
+    done: int = 0
 
 
 class IdeaPromote(BaseModel):

@@ -10,6 +10,7 @@ import type {
   FieldValue,
   Filters,
   Idea,
+  IdeaCounts,
   IdeaDetail,
   IdeaSort,
   IdeaStatus,
@@ -337,14 +338,16 @@ export const api = {
     request<TaskRef[]>(`/projects/${projectId}/task-refs${qs({ q, exclude })}`),
 
   // ideas
-  ideas: (p: { project?: number; status?: string; tag?: string; sort?: IdeaSort } = {}) =>
-    request<Idea[]>(`/ideas${qs(p)}`),
+  ideas: (p: IdeaQuery = {}) => request<Idea[]>(`/ideas${qs(p)}`),
+  ideaCounts: (p: Omit<IdeaQuery, "status" | "sort"> = {}) => request<IdeaCounts>(`/ideas/counts${qs(p)}`),
   idea: (id: number) => request<IdeaDetail>(`/ideas/${id}`),
   createIdea: (data: Partial<Idea> & { project_id: number; title: string }) =>
     request<Idea>("/ideas", send("POST", data)),
   updateIdea: (
     id: number,
-    data: Partial<Omit<Idea, "id" | "project_id" | "created_at" | "task_count" | "inventor" | "inventor_access">>,
+    data: Partial<
+      Omit<Idea, "id" | "project_id" | "created_at" | "task_count" | "inventor" | "inventor_access" | "tasks" | "tasks_done">
+    >,
   ) => request<Idea>(`/ideas/${id}`, send("PATCH", data)),
   ideaInventors: (id: number) => request<Candidate[]>(`/ideas/${id}/inventors`),
   deleteIdea: (id: number) => request<void>(`/ideas/${id}`, send("DELETE")),
@@ -361,3 +364,4 @@ export const api = {
 };
 
 export type IdeaStatusFilter = IdeaStatus | "open";
+export type IdeaQuery = { project?: number; status?: string; tag?: string; inventor?: string; sort?: IdeaSort };

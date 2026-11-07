@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tasks Tracker (TT-062): a column of task cards and a tick. Source of favicon.ico and
+       apple-touch-icon.png (scripts/make_favicon.py); AppLogo.tsx draws the same shapes in theme colours. -->
+  <rect width="32" height="32" rx="8" fill="#e5533f"/>
+  <rect x="6" y="7" width="9" height="5" rx="1.5" fill="#ffffff"/>
+  <rect x="6" y="13.5" width="9" height="5" rx="1.5" fill="#ffffff" opacity="0.75"/>
+  <rect x="6" y="20" width="9" height="5" rx="1.5" fill="#ffffff" opacity="0.5"/>
+  <path d="M17.5 16.5 L21 20 L27 12" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

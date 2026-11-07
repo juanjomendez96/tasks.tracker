@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -80,15 +80,61 @@ async def get_idea(
     return idea
 
 
-async def _task_counts(db: AsyncSession, idea_ids: list[int]) -> dict[int, int]:
+async def _progress(db: AsyncSession, idea_ids: list[int]) -> dict[int, list[schemas.IdeaTaskRef]]:
+    """The tasks each idea was turned into, with board, column and whether it is done, for every
+    idea in one query (TT-058). They are in the idea's project, so whoever sees the idea sees them."""
     if not idea_ids:
         return {}
     rows = await db.execute(
-        select(Task.idea_id, func.count(Task.id))
+        select(Task, Board.slug, Board.name, Column.name, Column.is_done)
+        .join(Column, Column.id == Task.column_id)
+        .join(Board, Board.id == Column.board_id)
         .where(Task.idea_id.in_(idea_ids))
-        .group_by(Task.idea_id)
+        .order_by(Task.id)
     )
-    return dict(rows.all())
+    found: dict[int, list[schemas.IdeaTaskRef]] = {}
+    for task, slug, board_name, column_name, done in rows:
+        found.setdefault(task.idea_id, []).append(
+            schemas.IdeaTaskRef(
+                id=task.id,
+                key=task.key,
+                title=task.title,
+                board_slug=slug,
+                board_name=board_name,
+                column_name=column_name,
+                done=done,
+            )
+        )
+    return found
+
+
+def _out(idea: Idea, refs: list[schemas.IdeaTaskRef], model=schemas.IdeaOut):
+    return model.model_validate(idea).model_copy(
+        update={"tasks": refs, "task_count": len(refs), "tasks_done": sum(r.done for r in refs)}
+    )
+
+
+async def _scoped(
+    db: AsyncSession,
+    principal: Principal,
+    stmt: Select,
+    project_id: int | None,
+    tag: str | None,
+    inventor: str | None,
+) -> Select:
+    """The ideas this person can see (one project or all of them), narrowed by tag and inventor (a
+    username, TT-058). The list and the counts share it, so a tab's count matches its rows."""
+    if project_id is not None:
+        await projects.get_project(db, principal, project_id)  # not found when not visible
+        stmt = stmt.where(Idea.project_id == project_id)
+    else:
+        stmt = stmt.where(permissions.visible_clause(principal, Idea.project_id))
+    if tag:
+        stmt = stmt.where(Idea.tags.contains([tag]))
+    if inventor:
+        named = select(User.id).where(User.username == inventor.strip().lower())
+        stmt = stmt.where(Idea.inventor_id == named.scalar_subquery())
+    return stmt
 
 
 async def list_ideas(
@@ -98,22 +144,16 @@ async def list_ideas(
     status: str | None = None,
     tag: str | None = None,
     sort: str = "newest",
+    inventor: str | None = None,
 ) -> list[schemas.IdeaOut]:
     """`status` may be a real status or "open" (new + exploring)."""
     if sort not in SORTS:
         raise Invalid(f"sort must be one of {list(SORTS)}")
-    stmt = select(Idea)
-    if project_id is not None:
-        await projects.get_project(db, principal, project_id)  # not found when not visible
-        stmt = stmt.where(Idea.project_id == project_id)
-    else:
-        stmt = stmt.where(permissions.visible_clause(principal, Idea.project_id))
+    stmt = await _scoped(db, principal, select(Idea), project_id, tag, inventor)
     if status == "open":
         stmt = stmt.where(Idea.status.in_(OPEN))
     elif status:
         stmt = stmt.where(Idea.status == status)
-    if tag:
-        stmt = stmt.where(Idea.tags.contains([tag]))
     order = {
         "newest": [Idea.created_at.desc()],
         "impact": [Idea.impact.desc().nulls_last(), Idea.created_at.desc()],
@@ -123,31 +163,44 @@ async def list_ideas(
     }[sort]
     ideas = list((await db.scalars(stmt.order_by(*order))).all())
     await annotate(db, ideas)
-    counts = await _task_counts(db, [i.id for i in ideas])
-    return [
-        schemas.IdeaOut.model_validate(i).model_copy(update={"task_count": counts.get(i.id, 0)})
-        for i in ideas
-    ]
+    progress = await _progress(db, [i.id for i in ideas])
+    return [_out(i, progress.get(i.id, [])) for i in ideas]
+
+
+async def counts(
+    db: AsyncSession,
+    principal: Principal,
+    project_id: int | None = None,
+    tag: str | None = None,
+    inventor: str | None = None,
+) -> schemas.IdeaCountsOut:
+    """How many ideas per status (plus open, all and done) the person can see (TT-058)."""
+    grouped = await _scoped(
+        db, principal, select(Idea.status, func.count()), project_id, tag, inventor
+    )
+    per_status = dict((await db.execute(grouped.group_by(Idea.status))).all())
+    # Done: promoted, with tasks, none of them outside a done column.
+    finished = (
+        select(Task.idea_id)
+        .join(Column, Column.id == Task.column_id)
+        .group_by(Task.idea_id)
+        .having(func.bool_and(Column.is_done))
+    )
+    done = await _scoped(
+        db, principal, select(func.count()).select_from(Idea), project_id, tag, inventor
+    )
+    done = done.where(Idea.status == IdeaStatus.promoted.value, Idea.id.in_(finished))
+    out = schemas.IdeaCountsOut(**per_status, done=await db.scalar(done) or 0)
+    out.open = out.new + out.exploring
+    out.all = sum(per_status.values())
+    return out
 
 
 async def idea_detail(db: AsyncSession, principal: Principal, idea_id: int) -> schemas.IdeaDetail:
     idea = await get_idea(db, principal, idea_id)
     await annotate(db, [idea])
-    rows = await db.execute(
-        select(Task.id, Task.title, Board.slug, Board.name, Column.name)
-        .join(Column, Column.id == Task.column_id)
-        .join(Board, Board.id == Column.board_id)
-        .where(Task.idea_id == idea.id)
-        .order_by(Task.id)
-    )
-    refs = [
-        schemas.IdeaTaskRef(
-            id=i, title=title, board_slug=slug, board_name=board_name, column_name=column_name
-        )
-        for i, title, slug, board_name, column_name in rows
-    ]
-    base = schemas.IdeaOut.model_validate(idea).model_copy(update={"task_count": len(refs)})
-    return schemas.IdeaDetail(**base.model_dump(), tasks=refs)
+    progress = await _progress(db, [idea.id])
+    return _out(idea, progress.get(idea.id, []), schemas.IdeaDetail)
 
 
 async def create_idea(db: AsyncSession, principal: Principal, data: schemas.IdeaCreate) -> Idea:

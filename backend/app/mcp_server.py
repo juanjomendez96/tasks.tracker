@@ -1574,15 +1574,18 @@ async def list_ideas(
     status: str | None = None,
     tag: str | None = None,
     sort: str = "newest",
+    inventor: str | None = None,
 ) -> list[dict]:
     """List ideas. status: new | exploring | promoted | discarded | open (new + exploring).
 
     sort: newest | impact | effort | quick_wins (high impact for low effort first).
+    inventor: a username. Each idea carries its tasks (key, board, column, done) and
+    `tasks_done`: a promoted idea whose tasks are all done is finished.
     """
     principal = _principal()
     async with SessionLocal() as db:
         project_id = await _project_id(db, principal, project)
-        rows = await ideas.list_ideas(db, principal, project_id, status, tag, sort)
+        rows = await ideas.list_ideas(db, principal, project_id, status, tag, sort, inventor)
         return [i.model_dump(mode="json") for i in rows]
 
 

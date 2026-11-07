@@ -379,8 +379,17 @@ Ideas belong to a project and capture the problem, expected outcome, impact and 
 A new idea only asks for a title and a project. It then opens in the same large dialog as a task, where
 you click any part (title, problem, outcome, notes, status, scores, tags, links) to change it in place.
 
+- **Status at a glance**: every idea has a coloured badge (New, Exploring, Turned into tasks, Discarded).
+  The badge is a menu: pick another status without opening the idea. Picking **Turned into tasks** opens
+  Make tasks, and moving an idea out of it asks first (its tasks stay).
+- **Tabs with counts**: Open (new and exploring, the default), New, Exploring, Turned into tasks,
+  Discarded and All, each with how many ideas it holds.
+- **Board**: switch from List to Board for one column per status, and drag an idea to change its status.
+  On a phone it shows one status at a time, with a picker on each card.
+- **Progress**: an idea turned into tasks shows "3 tasks · 2 done" with a link to each task, and its badge
+  reads **Done** once all of them are in a done column (its status stays Turned into tasks).
 - **Make tasks** puts an idea on a board of its project as one task, or splits it into several.
-- **Quick wins first** sorts high impact / low effort to the top.
+- **Quick wins first** sorts high impact / low effort to the top. Filter by tag or by inventor.
 
 ### Views and filters
 
@@ -499,7 +508,8 @@ Each project has a **Roadmap** tab. Only project admins see it, and the API refu
 shows the planned work on a timeline:
 
 - **Lanes**: one lane per board. A task with a due date is a bar from its start date (or the day it was
-  created, when it has none) to its due date. Done tasks are faded.
+  created, when it has none) to its due date. Done tasks are faded. Inside a lane the rows go by start,
+  earliest at the top (then due date, then board order); a subtask stays right under its parent.
 - **Status colours**: a bar has its column's colour, never its priority's. A column without its own
   colour gets one by its place on the board: grey for the first column, green for a done column, and a
   distinct colour for each column between. The legend above the timeline lists the statuses drawn.
@@ -602,7 +612,9 @@ Below 768px wide the app has a phone layout; a desktop looks as before.
   and the home indicator.
 
 Everything visual is a CSS variable in [`frontend/src/theme.css`](frontend/src/theme.css) (colours, radius,
-fonts, card density, lane width). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)
+fonts, card density, lane width). The logo is [`frontend/public/favicon.svg`](frontend/public/favicon.svg) (the
+browser tab icon; `python3 scripts/make_favicon.py` remakes `favicon.ico` and `apple-touch-icon.png` from it
+with `rsvg-convert`), drawn in the theme's accent inside the app (`AppLogo`). The UI components in [`frontend/src/components/ui`](frontend/src/components/ui)
 are plain code you own.
 
 ## Recovering access
