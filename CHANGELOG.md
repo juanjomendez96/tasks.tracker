@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.51](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.50...v0.0.51) - 2026-11-07
+
+2 commits: 2 fixes.
+
+### Bug fixes
+
+- column rules are saved with an explicit Save and a summary of the changes (TT-067) ([`8f68a8b`](https://github.com/juanjomendez96/tasks.tracker/commit/8f68a8bb9692a9410b3bf2d73fcce11b2b063cc9)) ([#54](https://github.com/juanjomendez96/tasks.tracker/pull/54)) - Juan José Méndez Torrero, 2026-11-07
+- Home cards under My tasks and a collapsible My tasks list (TT-068) ([`e951c9f`](https://github.com/juanjomendez96/tasks.tracker/commit/e951c9f7817438773ea002899fa5e2065bd71d93)) ([#53](https://github.com/juanjomendez96/tasks.tracker/pull/53)) - Juan José Méndez Torrero, 2026-11-07
+
 ## [0.0.50](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.49...v0.0.50) - 2026-11-07
 
 1 commit: 1 fix.
