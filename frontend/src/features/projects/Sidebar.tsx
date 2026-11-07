@@ -1,7 +1,7 @@
 import {
   ChevronRight,
+  House,
   Lightbulb,
-  ListTodo,
   Lock,
   Menu,
   PanelLeftClose,
@@ -306,7 +306,7 @@ export function Sidebar() {
         <nav className="flex flex-col gap-0.5" aria-label="Sections">
           {!collapsed && <Label>Workspace</Label>}
           {[
-            { to: "/me", icon: <ListTodo size={15} />, label: "My work" },
+            { to: "/", icon: <House size={15} />, label: "Home" }, // Home replaced My work (TT-064)
             { to: "/me/personal", icon: <Lock size={15} />, label: "Personal" },
             { to: "/ideas", icon: <Lightbulb size={15} />, label: "All ideas" },
             {
@@ -319,6 +319,7 @@ export function Sidebar() {
             <NavLink
               key={l.to}
               to={l.to}
+              end // Home is "/": active only there
               aria-label={l.label}
               title={l.label}
               className={(s) =>

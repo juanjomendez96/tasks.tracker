@@ -108,8 +108,8 @@ test("someone without access to the project finds nothing from it", async ({ bro
   await expect(palette.getByRole("option", { name: "Users" })).toHaveCount(0);
   await palette.getByRole("combobox").fill("security");
   await expect(palette.getByRole("option", { name: "Security events" })).toHaveCount(0);
-  await palette.getByRole("combobox").fill("my work");
-  await expect(palette.getByRole("option", { name: "My work" })).toBeVisible();
+  await palette.getByRole("combobox").fill("home");
+  await expect(palette.getByRole("option", { name: "Home", exact: true })).toBeVisible();
   await context.close();
 });
 
@@ -170,8 +170,8 @@ test("pages are listed only where the person may open them", async ({ page }) =>
   await expect(palette.getByRole("option", { name: `${other.name} › Analytics` })).toHaveCount(0);
   await palette.getByRole("combobox").fill(`${seed.project.name} analytics`);
   await expect(palette.getByRole("option", { name: `${seed.project.name} › Analytics` })).toBeVisible();
-  await palette.getByRole("combobox").fill("my work");
-  await expect(palette.getByRole("option", { name: "My work" })).toBeVisible();
+  await palette.getByRole("combobox").fill("home");
+  await expect(palette.getByRole("option", { name: "Home", exact: true })).toBeVisible();
   await palette.getByRole("combobox").fill("security events");
   await expect(palette.getByRole("option", { name: "Security events" })).toBeVisible(); // the run account is an application admin
 });

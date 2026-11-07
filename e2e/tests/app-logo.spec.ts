@@ -40,7 +40,7 @@ test("the favicon reads at 16, 32 and 180 px on light and dark tabs", async ({ p
 
 test("the sidebar shows the logo, open and as a rail, in the theme's accent", async ({ page }) => {
   // TEST-TT-062-03 verifies REQ-TT-062-03.
-  await page.goto("/me");
+  await page.goto("/");
   const logo = page.getByRole("complementary").getByTestId("app-logo");
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute("aria-label", "Tasks Tracker logo");

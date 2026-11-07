@@ -55,7 +55,7 @@ test.describe("task dialogs", () => {
 
   test("Back closes a dialog opened on the page, and Close leaves no extra history entry", async ({ page }) => {
     // TEST-TT-057-07 verifies REQ-TT-057-07.
-    await page.goto("/me");
+    await page.goto("/");
     await page.goto(boardUrl());
     await page.getByText("Release the importer", { exact: true }).click();
     await expect(dialogTitled(page, /Release the importer/)).toBeVisible();
@@ -72,13 +72,13 @@ test.describe("task dialogs", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(query(page).get("task")).toBeNull();
     await page.goBack();
-    await expect(page).toHaveURL(/\/me$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
-  test("My work and the roadmap keep their task dialog", async ({ page }) => {
-    // TEST-TT-057-01 verifies REQ-TT-057-01 (My work, roadmap).
+  test("Home and the roadmap keep their task dialog", async ({ page }) => {
+    // TEST-TT-057-01 verifies REQ-TT-057-01 (Home, which took over My work; roadmap).
     await seed.api.patch(`/api/tasks/${parent}`, { data: { assignee_id: runAccount().id } });
-    await page.goto("/me");
+    await page.goto("/");
     await page.getByRole("button", { name: /Release the importer/ }).first().click();
     await expect(dialogTitled(page, /Release the importer/)).toBeVisible();
     await page.reload();

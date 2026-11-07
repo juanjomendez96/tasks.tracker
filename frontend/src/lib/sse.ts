@@ -3,22 +3,22 @@ import { useEffect } from "react";
 
 // Server event family → query keys to refetch.
 const AFFECTS: Record<string, string[]> = {
-  task: ["board", "idea", "ideas", "sessions", "session", "task-sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags", "my-work"],
-  link: ["board", "links", "activity", "roadmap", "my-work"],
+  task: ["board", "idea", "ideas", "sessions", "session", "task-sessions", "links", "taskrefs", "activity", "subtasks", "parent", "roadmap", "tags", "my-work", "home"],
+  link: ["board", "links", "activity", "roadmap", "my-work", "home"],
   milestone: ["milestones", "board", "activity", "roadmap"],
   // "board": a comment can lift a column rule's refusal (TT-056).
-  comment: ["comments", "note-comments", "canvas", "activity", "board"],
+  comment: ["comments", "note-comments", "canvas", "activity", "board", "home"],
   note: ["canvas", "activity"],
   note_group: ["canvas", "activity"],
   column: ["board", "roadmap", "my-work", "ideas"],
-  board: ["board", "boards", "idea", "activity", "roadmap", "my-work"],
+  board: ["board", "boards", "idea", "activity", "roadmap", "my-work", "home"],
   field: ["board"],
   tag: ["board", "tags"],
   view: ["board"],
-  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity", "my-work"],
-  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "inventors", "my-work", "mentionable", "notifications"],
+  project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity", "my-work", "home"],
+  member: ["members", "projects", "boards", "board", "ideas", "idea", "activity", "users", "candidates", "assignees", "inventors", "my-work", "home", "mentionable", "notifications"],
   // My own events only (TT-059): the server sends them to nobody else.
-  notification: ["notifications"],
+  notification: ["notifications", "home"],
   idea: ["ideas", "idea", "activity", "roadmap"],
   session: ["sessions", "session", "task-sessions"],
 };
