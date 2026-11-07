@@ -60,6 +60,7 @@ import type {
   NoteGroupPatch,
   NotePatch,
   ProjectAccess,
+  Preferences,
 } from "./types";
 
 let csrfToken = "";
@@ -175,6 +176,8 @@ export const api = {
   signOut: () => request<void>("/auth/sign-out", send("POST", {})),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/password", send("POST", { current_password, new_password })),
+  preferences: () => request<Preferences>("/me/preferences"),
+  setPreferences: (change: Partial<Preferences>) => request<Preferences>("/me/preferences", send("PATCH", change)),
 
   // the audit trail
   projectActivity: (projectId: number) => request<ProjectActivity[]>(`/projects/${projectId}/activity`),

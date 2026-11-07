@@ -70,7 +70,7 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
   await form.getByLabel("New password (12 characters or more)").fill("my own long passphrase");
   await form.getByLabel("New password again").fill("my own long passphrase");
   await form.getByRole("button", { name: "Change password" }).click();
-  await expect(them.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(them.getByRole("button", { name: `Account and theme: ${username}` })).toBeVisible();
 
   // A plain user does not see the user screen, and cannot open it.
   await expect(them.getByRole("link", { name: "Users" })).toHaveCount(0);

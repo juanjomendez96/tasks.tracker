@@ -36,9 +36,12 @@ test("signing in asks for a password and then for an authenticator code", async 
   // The next 30 s step is accepted (one step of drift) and is later than any a setup used.
   await page.getByLabel("6-digit code").fill(totpCode(admin.totpSecret, Date.now(), 1));
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const account = page.getByRole("button", { name: `Account and theme: ${admin.username}` });
+  await expect(account).toBeVisible();
   await evidence(page, "signed-in");
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  // Sign out lives in the user menu (TT-040).
+  await account.click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

@@ -23,7 +23,7 @@ migrations disagree.
 | **Idea** (`ideas`) | An idea with a problem, an outcome, impact and effort scores (1-5), links, tags and a status. | belongs to a Project; a promoted idea's tasks point back with `Task.idea_id` |
 | **ClaudeSession** (`claude_sessions`) | A Claude Code session: its Claude Code session id (`external_session_id`), title, summary, notes, working directory, git branch and commit, model, Claude Code version, transcript path (never content), how it started and ended, `last_active_at`, and an optional claude.ai `web_session_id`. Its status (open, ended, not closed after 12 h without activity) is computed. A background agent is a session too (TT-027): its id is the agent's `agent_id`, with `agent_type` and `parent_id`. | optional Project (an agent takes its parent's); owned by a User (`user_id`, null for sessions recorded before TT-025); optional parent ClaudeSession (`parent_id`, `ON DELETE SET NULL`); linked to Tasks through SessionTask |
 | **SessionTask** (`session_tasks`) | How a session relates to a task: `created`, `worked_on` or `completed`. | links one ClaudeSession and one Task; unique per pair and relation |
-| **User** (`users`) | An account: username, display name, password hash, application role, lock and disable state. There is no email address. | has TotpCredential, RecoveryCodes, Sessions, PendingLogins, ApiTokens and memberships |
+| **User** (`users`) | An account: username, display name, password hash, application role, lock and disable state, and display preferences (theme and mode, TT-040). There is no email address. | has TotpCredential, RecoveryCodes, Sessions, PendingLogins, ApiTokens and memberships |
 | **TotpCredential** (`totp_credentials`) | The authenticator secret of a user, encrypted, and whether enrolment is confirmed. | at most one per User |
 | **RecoveryCode** (`recovery_codes`) | One of the ten single-use codes given at enrolment, stored as a hash. | belongs to a User |
 | **Session** (`sessions`) | A signed-in browser session, stored as a hash, with its CSRF value and expiry. | belongs to a User |
@@ -172,7 +172,7 @@ The rules that follow from the tables:
 
 | Table | What it holds | Notes |
 |---|---|---|
-| `users` | Username, display name, Argon2id password hash, `app_role`, `must_change_password`, `disabled_at`, `failed_sign_ins`, `locked_until` | Username unique without regard to case; three to forty characters. |
+| `users` | Username, display name, Argon2id password hash, `app_role`, `must_change_password`, `disabled_at`, `failed_sign_ins`, `locked_until`, `preferences` (JSONB: `theme`, `mode`; empty means Soft studio and System) | Username unique without regard to case; three to forty characters. |
 | `totp_credentials` | Encrypted TOTP secret (AES-GCM), `confirmed_at`, `last_used_step` | At most one per user. An unconfirmed row is replaced when the user enrols again. `last_used_step` stops a code being used twice. |
 | `recovery_codes` | `code_hash` (SHA-256), `used_at` | Ten rows for each confirmed enrolment. |
 | `sessions` | `token_hash` (SHA-256), `csrf_hash`, `created_at`, `expires_at` (12 hours) | Deleted on sign-out, disable, authenticator reset and expiry. |

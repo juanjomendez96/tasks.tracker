@@ -2,27 +2,23 @@ import { Command } from "cmdk";
 import {
   ChevronRight,
   Lightbulb,
-  LogOut,
-  Moon,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   ScrollText,
   Search,
-  ShieldCheck,
   Sparkles,
   SquareKanban,
-  Sun,
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { Dialog } from "@/components/ui/dialog";
-import { useMe, useSignOut } from "@/lib/auth";
+import { useMe } from "@/lib/auth";
 import { useAllBoards, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { NewProjectDialog } from "./NewProjectDialog";
+import { UserMenu } from "./UserMenu";
 
 const row =
   "group relative flex items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-ink-soft transition-colors hover:bg-surface hover:text-ink";
@@ -42,17 +38,11 @@ const Label = ({ children }: { children: string }) => (
   </p>
 );
 
-export const PRESETS = [
-  { id: "studio", label: "Soft studio" },
-  { id: "night", label: "Night shift" },
-  { id: "drafting", label: "Drafting table" },
-] as const;
-
 function stored(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null; // storage can be blocked; theme just won't persist
+    return null; // storage can be blocked; the sidebar state just won't persist
   }
 }
 function store(key: string, value: string) {
@@ -61,20 +51,6 @@ function store(key: string, value: string) {
   } catch {
     /* ignore */
   }
-}
-
-function useTheme() {
-  const [dark, setDark] = useState(() => stored("theme") === "dark");
-  const [preset, setPreset] = useState(() => stored("preset") ?? "studio");
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    store("theme", dark ? "dark" : "light");
-  }, [dark]);
-  useEffect(() => {
-    document.documentElement.dataset.preset = preset;
-    store("preset", preset);
-  }, [preset]);
-  return { dark, toggleDark: () => setDark((d) => !d), preset, setPreset };
 }
 
 const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
@@ -101,10 +77,15 @@ function useCollapsed() {
  * While collapsed on a pointer that can hover, resting on the rail for a moment opens it over the
  * page until the pointer leaves. Nothing is stored: the remembered choice stays collapsed.
  */
-function usePeek(collapsed: boolean) {
+function usePeek(collapsed: boolean, paused: boolean) {
   const [peek, setPeek] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // The user menu is rendered in a portal but is the aside's child for React's mouse events, so
+  // hovering it would start a peek and move the menu: an open menu keeps the layout as it is.
+  useEffect(() => {
+    if (paused) window.clearTimeout(timer.current);
+  }, [paused]);
   const stop = () => {
     window.clearTimeout(timer.current);
     setPeek(false);
@@ -113,7 +94,7 @@ function usePeek(collapsed: boolean) {
     peek: collapsed && peek,
     stop,
     onMouseEnter: () => {
-      if (!collapsed || !canHover() || isPhone()) return;
+      if (!collapsed || paused || !canHover() || isPhone()) return;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setPeek(true), 150);
     },
@@ -123,15 +104,14 @@ function usePeek(collapsed: boolean) {
 
 export function Sidebar() {
   const { collapsed: folded, toggle, close } = useCollapsed();
-  const { peek, stop, onMouseEnter, onMouseLeave } = usePeek(folded);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { peek, stop, onMouseEnter, onMouseLeave } = usePeek(folded, menuOpen);
   // while peeking the open layout floats over the page; the rail keeps its place
   const collapsed = folded && !peek;
   const { data: projects = [] } = useProjects();
   const { data: boards = [] } = useAllBoards();
   const navigate = useNavigate();
-  const { dark, toggleDark, preset, setPreset } = useTheme();
   const me = useMe();
-  const signOut = useSignOut();
   const [palette, setPalette] = useState(false);
   const [creating, setCreating] = useState(false);
   const currentSlug = useMatch("/p/:slug/*")?.params.slug;
@@ -312,7 +292,6 @@ export function Sidebar() {
               icon: <Sparkles size={15} />,
               label: "Claude sessions",
             },
-            { to: "/settings/security", icon: <ShieldCheck size={15} />, label: "Security" },
             ...(me?.app_role === "admin"
               ? [{ to: "/admin/users", icon: <Users size={15} />, label: "Users" }]
               : []),
@@ -335,56 +314,7 @@ export function Sidebar() {
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center gap-1 rounded-chip border border-line bg-surface p-1">
-          {!collapsed && (
-            <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-chip px-2 text-ink-soft hover:text-ink">
-              <Palette size={14} className="shrink-0" />
-              <span className="sr-only">Colour theme</span>
-              <select
-                value={preset}
-                onChange={(e) => setPreset(e.target.value)}
-                className="w-full min-w-0 cursor-pointer bg-transparent py-1.5 text-[13px] outline-none"
-              >
-                {PRESETS.map((pr) => (
-                  <option key={pr.id} value={pr.id}>
-                    {pr.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button
-            onClick={toggleDark}
-            aria-label={dark ? "Light mode" : "Dark mode"}
-            title={dark ? "Light mode" : "Dark mode"}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface-2 hover:text-ink"
-          >
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-        </div>
-
-        {me && (
-          <div
-            className={cn(
-              "flex items-center gap-1 rounded-chip border border-line bg-surface p-1",
-              collapsed && "flex-col",
-            )}
-          >
-            {!collapsed && (
-              <p className="min-w-0 flex-1 truncate px-2 text-[13px]" title={`Signed in as ${me.username}`}>
-                {me.username}
-              </p>
-            )}
-            <button
-              onClick={() => signOut()}
-              aria-label="Sign out"
-              title="Sign out"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-chip text-ink-soft hover:bg-surface-2 hover:text-ink"
-            >
-              <LogOut size={15} />
-            </button>
-          </div>
-        )}
+        {me && <UserMenu me={me} collapsed={collapsed} onOpenChange={setMenuOpen} />}
 
         <Dialog open={palette} onOpenChange={setPalette} title="Jump to">
           <Command label="Jump to" className="flex flex-col gap-2">
