@@ -7,7 +7,7 @@ from sqlalchemy import Text, cast, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
-from app.models import FieldDefinition, FieldType, Task
+from app.models import FieldApplies, FieldDefinition, FieldType, Idea, Task
 from app.services import events, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
@@ -18,15 +18,21 @@ async def list_fields(
     db: AsyncSession, principal: Principal, project_id: int
 ) -> list[FieldDefinition]:
     await projects.get_project(db, principal, project_id)
-    return await list_defs(db, project_id)
+    return await list_defs(db, project_id, None)
 
 
-async def list_defs(db: AsyncSession, project_id: int) -> list[FieldDefinition]:
+async def list_defs(
+    db: AsyncSession, project_id: int, kind: str | None = FieldApplies.tasks.value
+) -> list[FieldDefinition]:
+    """The project's definitions that apply to `kind` ("tasks" by default, "ideas"; None for all,
+    TT-070). "both" applies to either."""
     stmt = (
         select(FieldDefinition)
         .where(FieldDefinition.project_id == project_id)
         .order_by(FieldDefinition.position, FieldDefinition.id)
     )
+    if kind is not None:
+        stmt = stmt.where(FieldDefinition.applies_to.in_([kind, FieldApplies.both.value]))
     return list((await db.scalars(stmt)).all())
 
 
@@ -49,7 +55,7 @@ async def create_field(
 ) -> FieldDefinition:
     project = await projects.get_project(db, principal, project_id, "administer")
     key = data.key or _key(data.label)
-    existing = await list_defs(db, project.id)
+    existing = await list_defs(db, project.id, None)
     if any(f.key == key for f in existing):
         raise Invalid(f"field {key!r} already exists in this project")
     if data.type == FieldType.select and not data.options:
@@ -64,6 +70,7 @@ async def create_field(
         options=[o.model_dump() for o in data.options],
         position=(max((f.position for f in existing), default=0)) + projects.STEP,
         show_on_card=data.show_on_card,
+        applies_to=data.applies_to.value,
     )
     db.add(field)
     await db.flush()
@@ -94,6 +101,10 @@ async def update_field(
             raise Invalid("only select fields take options")
         if not changes["options"]:
             raise Invalid("select fields need at least one option")
+    if changes.get("applies_to") is None:
+        changes.pop("applies_to", None)
+    else:
+        await _strip_uncovered(db, field, changes["applies_to"].value)
     apply_changes(field, changes)
     events.record(db, "field", field.id, "updated", principal)
     await db.commit()
@@ -103,14 +114,30 @@ async def update_field(
     return field
 
 
-async def delete_field(db: AsyncSession, principal: Principal, field_id: int) -> None:
-    """Delete a field definition and strip its values from the project's tasks."""
-    field = await _get_field(db, principal, field_id, "administer")
+def _covers(applies_to: str, kind: str) -> bool:
+    return applies_to in (kind, FieldApplies.both.value)
+
+
+async def _strip(db: AsyncSession, model: type[Task] | type[Idea], field: FieldDefinition) -> None:
     await db.execute(
-        update(Task)
-        .where(Task.project_id == field.project_id)
-        .values(fields=Task.fields.op("-")(cast(field.key, Text)))
+        update(model)
+        .where(model.project_id == field.project_id)
+        .values(fields=model.fields.op("-")(cast(field.key, Text)))
     )
+
+
+async def _strip_uncovered(db: AsyncSession, field: FieldDefinition, new: str) -> None:
+    """Remove the field's values from tasks or ideas it covered and no longer does (TT-070)."""
+    for kind, model in ((FieldApplies.tasks.value, Task), (FieldApplies.ideas.value, Idea)):
+        if _covers(field.applies_to, kind) and not _covers(new, kind):
+            await _strip(db, model, field)
+
+
+async def delete_field(db: AsyncSession, principal: Principal, field_id: int) -> None:
+    """Delete a field definition and strip its values from the project's tasks and ideas."""
+    field = await _get_field(db, principal, field_id, "administer")
+    await _strip(db, Task, field)
+    await _strip(db, Idea, field)
     project_id = field.project_id
     await db.delete(field)
     events.record(db, "field", field_id, "deleted", principal, {"project_id": project_id})
@@ -172,3 +199,17 @@ def merge_values(
         merged.pop(key, None)
     merged.update(validate_values(definitions, {k: v for k, v in changes.items() if v is not None}))
     return merged
+
+
+def copyable(definitions: list[FieldDefinition], values: dict[str, Any]) -> dict[str, Any]:
+    """An idea's values that a task made from it takes along (TT-070): the definitions that apply
+    to both, and only values that still pass (a select option may have been removed since)."""
+    kept: dict[str, Any] = {}
+    for definition in definitions:
+        if definition.applies_to != FieldApplies.both.value or definition.key not in values:
+            continue
+        try:
+            kept[definition.key] = _check(definition, values[definition.key])
+        except Invalid:
+            continue
+    return kept

@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Board, Column, Idea, IdeaStatus, Source, Task, User
-from app.services import boards, events, permissions, projects, tasks
+from app.services import boards, events, fields, permissions, projects, tasks
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -205,7 +205,10 @@ async def idea_detail(db: AsyncSession, principal: Principal, idea_id: int) -> s
 
 async def create_idea(db: AsyncSession, principal: Principal, data: schemas.IdeaCreate) -> Idea:
     project = await projects.get_project(db, principal, data.project_id, "write")
-    values = data.model_dump(exclude={"inventor_id"})
+    values = data.model_dump(exclude={"inventor_id", "fields"})
+    values["fields"] = fields.validate_values(
+        await fields.list_defs(db, project.id, "ideas"), data.fields
+    )
     if "inventor_id" not in data.model_fields_set:  # the creator came up with it (TT-047)
         inventor = await db.get(User, principal.user_id)
     elif data.inventor_id is not None:
@@ -229,15 +232,33 @@ async def update_idea(
 ) -> Idea:
     idea = await get_idea(db, principal, idea_id, "write")
     changes = data.model_dump(exclude_unset=True)
+    changed_fields: list[str] = []
+    if "fields" in changes:  # null for the whole dict means no change; a null value clears a key
+        patch = changes.pop("fields") or {}
+        merged = fields.merge_values(
+            await fields.list_defs(db, idea.project_id, "ideas"), idea.fields, patch
+        )
+        changed_fields = sorted(
+            k for k in {*merged, *idea.fields} if merged.get(k) != idea.fields.get(k)
+        )
+        if changed_fields:
+            idea.fields = merged
     if "inventor_id" in changes:
         wanted = changes.pop("inventor_id")
         if wanted != idea.inventor_id:  # the same person again is no change
             user = None if wanted is None else await _inventor(db, idea.project_id, wanted)
             idea.inventor_user = user
             _record_inventor(db, principal, idea)
-    if changes or "inventor_id" not in data.model_fields_set:  # as before TT-047
+    if changes or changed_fields or not data.model_fields_set & {"inventor_id", "fields"}:
         apply_changes(idea, changes)
-        events.record(db, "idea", idea.id, "updated", principal)
+        events.record(
+            db,
+            "idea",
+            idea.id,
+            "updated",
+            principal,
+            {"fields": changed_fields} if changed_fields else {},
+        )
     await db.commit()
     await annotate(db, [idea])
     events.publish("idea.updated", {"id": idea.id, "project_id": idea.project_id}, idea.project_id)
@@ -277,6 +298,7 @@ async def promote_idea(
     titles = [t.strip() for t in data.titles or [] if t.strip()]
     split = len(titles) > 0
     source = Source.mcp if principal.actor == "claude" else Source.ui
+    shared = fields.copyable(await fields.list_defs(db, idea.project_id), idea.fields)
     created: list[Task] = []
     for title in titles or [idea.title]:
         created.append(
@@ -294,6 +316,7 @@ async def promote_idea(
                     tags=idea.tags,
                     source=source,
                     idea_id=idea.id,
+                    fields=shared,
                 ),
             )
         )
