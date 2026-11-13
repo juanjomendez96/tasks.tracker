@@ -141,6 +141,10 @@ EXCLUDED = {
     ("GET", "/api/tasks/{task_id}/mentionable"): MEMBERS,
     # TT-059 D5: list_notifications is read only; people mark them read in the app.
     ("POST", "/api/me/notifications/read"): "marking notifications read stays in the UI (D5)",
+    # TT-071 D3 (REQ-TT-071-10): MCP reads images only; get_task and get_idea list their URLs.
+    ("POST", "/api/tasks/{task_id}/images"): "uploading images stays in the UI (TT-071 D3)",
+    ("POST", "/api/ideas/{idea_id}/images"): "uploading images stays in the UI (TT-071 D3)",
+    ("GET", "/api/images/{image_id}"): "a binary file; get_task and get_idea give its URL",
     ("DELETE", "/api/boards/{board_id}/members/{user_id}"): MEMBERS,
     # TT-056 D4: Claude follows the rules like a person; get_board shows them.
     ("PUT", "/api/boards/{board_id}/rules"): "column rules are set by people in the UI only",

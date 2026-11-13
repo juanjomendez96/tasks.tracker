@@ -10,6 +10,7 @@ from app.api import (
     customise,
     events,
     ideas,
+    images,
     links,
     me,
     milestones,
@@ -48,6 +49,7 @@ for module in (
     roadmap,
     canvas,
     search,
+    images,
 ):
     protected.include_router(module.router)
 router.include_router(protected)

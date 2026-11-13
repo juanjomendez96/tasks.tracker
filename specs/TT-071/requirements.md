@@ -7,7 +7,7 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
 - **Type:** functional
 - **Source:** ticket "Adding images"; scope D1, D6, D8
 - **Acceptance criteria:**
-  - A reviewer's upload succeeds; the history reads "added an image".
+  - A reviewer's upload succeeds; the history reads "Added an image".
   - Neither the client's file name nor its `Content-Type` header is stored or used for the file's name or type.
 
 ### REQ-TT-071-02: Upload an image to an idea
@@ -41,7 +41,8 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
 - **Type:** security (access control)
 - **Source:** ticket "Viewing"; scope D1
 - **Acceptance criteria:**
-  - Members of every role read it; an outsider, a person whose board role hides the task, another person on a personal project's image and an application admin without membership get 404; no credentials is 401.
+  - Members of every role and application auditors read it; an outsider, a person removed from the project, anyone but the owner on a personal project's image and an application admin without membership get 404; no credentials is 401; a personal token works as a bearer.
+  - (Board roles cannot hide a board, they only change the role on it, so the read check is the task's own `get_task`.)
 
 ### REQ-TT-071-07: Images are served safely
 - **Statement:** WHEN the system returns an image, it shall send the stored content type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, and `Cache-Control: private`.
@@ -100,5 +101,5 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
 - **Type:** functional (data)
 - **Source:** maintainer at G2+G3 (scope D11)
 - **Acceptance criteria:**
-  - Promote, then delete the idea: the task's image still loads; a person who can read the task but not the idea's project, or a hidden board's outsider, gets what the task allows.
-  - Two tasks from one promotion get two different copies.
+  - Promote, then delete the idea: the task's image still loads for the project's members and not for outsiders; deleting the task then removes the copy.
+  - Only single-task promotion copies the idea's text (a split promotion writes "From idea: …"), so only it has images to copy.

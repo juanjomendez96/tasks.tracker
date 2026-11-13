@@ -54,7 +54,8 @@ the api, in `docker-compose.yml` and again in `docker-compose.prod.yml` (which r
 - `copy_for_task(db, idea, task, text) -> str`: for each `/api/images/<hex>` in `text` whose row belongs
   to `idea`, a new row for `task` and a copy of the file (`shutil.copyfile`, the bytes are already clean),
   and the URL replaced in the returned text; other URLs are left alone. Called by `ideas.promote_idea` for
-  each new task before its commit; files written for a failed commit are removed.
+  the single task it creates before the promotion's commit (a split promotion copies no text). A failed
+  commit leaves unreferenced files, as a crashed upload does (ADR-0018).
 - `tasks._summary`: `image_added` → "added an image".
 
 ## REST (`api/images.py`)
