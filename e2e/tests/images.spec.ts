@@ -52,6 +52,10 @@ test("an image pasted into a description shows after a reload and opens in a lig
   await expect(box).toHaveValue(IMAGE_MD);
   await expect(box).toHaveValue(/^Seen on the sign-in page\.\n!\[image\]/);
   await dialog.getByRole("button", { name: "Save description" }).click();
+  // The save is in the background: reload only once the server has it.
+  await expect
+    .poll(async () => (await (await seed.api.get(`/api/tasks/${id}`)).json()).description)
+    .toMatch(IMAGE_MD);
 
   await page.reload();
   const img = dialog.getByRole("button", { name: "Open image" }).getByRole("img");
