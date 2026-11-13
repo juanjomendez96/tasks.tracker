@@ -244,7 +244,7 @@ export function CommentThread({
                 size="sm"
                 variant="ghost"
                 className={DRAFT_QUIET}
-                aria-label="Discard comment draft"
+                aria-label="Discard draft"
                 onClick={discard}
               >
                 Discard draft

@@ -1,5 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { type Seed, evidence, runAccount, seedProject } from "../helpers";
+import { stripes } from "../png";
 
 // TT-072: text typed into a task's or idea's fields is kept as a draft (this browser, this person) until it
 // is saved or discarded, looks different from saved text, and is never overwritten by a change from elsewhere.
@@ -316,4 +317,22 @@ test("TEST-TT-072-03 a title typed back to the saved text, with spaces, leaves n
   await expect(dialog.getByRole("group", { name: "Title draft" })).toHaveCount(0);
   await expect(dialog.getByText(/^\d+ drafts?$/)).toHaveCount(0);
   expect(await storedDrafts(page)).toEqual({});
+});
+
+test("TEST-TT-072-03 an image dropped into a description, which arrives after the upload, is part of the draft", async ({ page }) => {
+  // TEST-TT-072-03 verifies REQ-TT-072-03 together with TT-071's image insert.
+  await page.goto(taskUrl());
+  const dialog = page.getByRole("dialog");
+  await typeDescription(page, "Look at this:");
+  await dialog.getByRole("textbox", { name: "Description" }).evaluate(
+    (el, data) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(data)], "board.png", { type: "image/png" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }));
+    },
+    [...stripes(120, 80)],
+  );
+  await expect(dialog.getByRole("textbox", { name: "Description" })).toHaveValue(/!\[image\]\(\/api\/images\/[0-9a-f]{32}\)/);
+  const kept = (await storedDrafts(page))[`task:${taskId}:description`].text as string;
+  expect(kept).toMatch(/^Look at this:[\s\S]*!\[image\]\(\/api\/images\/[0-9a-f]{32}\)/);
 });
