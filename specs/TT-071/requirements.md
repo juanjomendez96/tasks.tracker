@@ -23,7 +23,7 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
   - SVG, HTML sent as `image/png`, plain text, BMP, TIFF, an empty body and a truncated PNG are each refused.
 
 ### REQ-TT-071-04: Size limits
-- **Statement:** IF an upload's body is larger than 10 MB (10,485,760 bytes), THEN the system shall refuse it with 413 after reading at most one byte past the limit; and IF an image has more than 40,000,000 pixels per frame, or more than 200,000,000 pixels over all its frames, THEN the system shall refuse it with 422 before decoding the pixels.
+- **Statement:** IF an upload's body is larger than 10 MB (10,485,760 bytes), THEN the system shall refuse it with 413 after reading at most one byte past the limit; and IF an image has more than 40,000,000 pixels per frame, or more than 100,000,000 pixels over all its frames, THEN the system shall refuse it with 422 before decoding the pixels.
 - **Type:** security (availability)
 - **Source:** scope D2
 - **Acceptance criteria:**

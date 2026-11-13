@@ -25,7 +25,7 @@ from app.services.principal import Principal
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # per frame
-MAX_TOTAL_PIXELS = 200_000_000  # over every frame of an animation
+MAX_TOTAL_PIXELS = 100_000_000  # over every frame: all are held decoded (up to 4 bytes each)
 FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp"}
 ONLY = "Only PNG, JPEG, GIF or WebP images can be added"
 TOO_MANY_PIXELS = "This image has too many pixels"

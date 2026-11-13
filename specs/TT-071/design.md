@@ -29,7 +29,7 @@ directory (autouse fixture in `conftest.py`). Compose: a named volume `images` m
 the api, in `docker-compose.yml` and again in `docker-compose.prod.yml` (which resets the api's volumes).
 
 ## Service (`services/images.py`)
-- `MAX_BYTES = 10 * 1024 * 1024`, `MAX_PIXELS = 40_000_000`, `MAX_TOTAL_PIXELS = 200_000_000`,
+- `MAX_BYTES = 10 * 1024 * 1024`, `MAX_PIXELS = 40_000_000`, `MAX_TOTAL_PIXELS = 100_000_000`,
   `FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp"}`.
 - `clean(data) -> (bytes, content_type, width, height)`, synchronous, run with `asyncio.to_thread`:
   `Image.open(BytesIO(data), formats=list(FORMATS))` (only these decoders are tried; anything else, or a

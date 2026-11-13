@@ -144,7 +144,7 @@ async def test_size_and_pixel_limits(team, images_dir):
     assert bomb.status_code == 422
     assert bomb.json()["detail"] == "This image has too many pixels"
 
-    frames = [Image.new("P", (2000, 2000), i) for i in range(51)]  # 4 MP x 51 > 200 MP
+    frames = [Image.new("P", (2000, 2000), i) for i in range(26)]  # 4 MP x 26 > 100 MP
     gif = encode(frames[0], "GIF", save_all=True, append_images=frames[1:])
     long = await upload(team["editor"], where, gif)
     assert long.status_code == 422
