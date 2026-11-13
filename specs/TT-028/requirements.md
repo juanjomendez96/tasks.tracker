@@ -24,3 +24,4 @@ _EARS wording. Status: draft for gate G2. Total: 3 requirements._
 - **Source:** RISK-TT-028-01 control
 - **Acceptance criteria:**
   - A unit-level check: at Days over 24 months with pixel ratio 2, the chosen ratio is 1; at Months over 6 months it stays at the screen's ratio.
+- **Superseded (2026-11-13):** by REQ-TT-073-05, approved by the maintainer at TT-073 G2+G3: the canvas is the size of the view, so it is always drawn, at the screen's pixel ratio. Its test is now TEST-TT-073-07, which checks the new rule.

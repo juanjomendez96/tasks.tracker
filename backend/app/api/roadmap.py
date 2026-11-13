@@ -15,14 +15,12 @@ DB = Depends(get_session)
 async def roadmap(
     ref: str,
     board: str | None = None,
-    months: int = svc.DEFAULT_MONTHS,
     tag: str | None = None,
     milestone: str | None = None,
     db: AsyncSession = DB,
     who: Principal = WHO,
 ):
-    """The plan of a project; project admins only. months: how long the window is (1 to 24);
-    milestone: a milestone id, or "none" for tasks without one."""
-    return await svc.build_roadmap(
-        db, who, ref, board=board, months=months, tag=tag, milestone=milestone
-    )
+    """The plan of a project; project admins only. The window runs from the earliest to the latest
+    of today, the bars and the milestones; milestone: a milestone id, or "none" for tasks without one.
+    `months` was removed (TT-073) and is ignored, like any unknown query parameter."""
+    return await svc.build_roadmap(db, who, ref, board=board, tag=tag, milestone=milestone)

@@ -7,7 +7,7 @@ in Python, so 10 tasks and 500 tasks cost the same number of round trips.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, date, timedelta
+from datetime import UTC, date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,8 +18,6 @@ from app.services import boards, clock, milestones
 from app.services.errors import Invalid
 from app.services.principal import Principal
 
-DEFAULT_MONTHS = 6
-MAX_MONTHS = 24
 PRIORITY_ORDER = {"urgent": 0, "high": 1, "medium": 2, "low": 3}
 OPEN_IDEAS = (IdeaStatus.new.value, IdeaStatus.exploring.value)
 
@@ -37,17 +35,13 @@ class Row:
         return self.column.is_done
 
 
-def _add_months(day: date, months: int) -> date:
-    index = day.year * 12 + day.month - 1 + months
-    year, month = divmod(index, 12)
-    return date(year, month + 1, 1)
-
-
-def window_for(today: date, months: int) -> schemas.RoadmapWindow:
-    """From the first day of last month, `months` months long."""
-    start = _add_months(today.replace(day=1), -1)
-    end = _add_months(start, months) - timedelta(days=1)
-    return schemas.RoadmapWindow(start=start, end=end)
+def window_for(
+    today: date, bars: list[schemas.RoadmapBar], targets: list[date]
+) -> schemas.RoadmapWindow:
+    """The range of the data (TT-073): from the earliest to the latest of today, every bar and every
+    milestone, so every task on the roadmap can be reached. The page adds its own margin."""
+    days = [today, *targets, *(bar.start for bar in bars), *(bar.end for bar in bars)]
+    return schemas.RoadmapWindow(start=min(days), end=max(days))
 
 
 def _created_day(task: Task) -> date:
@@ -118,19 +112,15 @@ async def build_roadmap(
     principal: Principal,
     project_ref: int | str,
     board: int | str | None = None,
-    months: int = DEFAULT_MONTHS,
     tag: str | None = None,
     milestone: str | None = None,
 ) -> schemas.RoadmapOut:
     project = await milestones.project_for_admin(db, principal, project_ref)
-    if not 1 <= months <= MAX_MONTHS:
-        raise Invalid(f"months must be from 1 to {MAX_MONTHS}, not {months}")
     in_milestone = _milestone_test(milestone)
     only_board = (
         (await boards.get_board_row(db, project.id, board)).id if board is not None else None
     )
     today = clock.now().astimezone(UTC).date()
-    window = window_for(today, months)
 
     lanes = list(
         (
@@ -194,8 +184,6 @@ async def build_roadmap(
     on_roadmap: dict[int, schemas.RoadmapBar] = {}
     for r in sorted((r for r in shown if r.task.due_date is not None), key=_by_start):
         start, end = _bar_dates(r.task)
-        if end < window.start or start > window.end:
-            continue
         bar = schemas.RoadmapBar(
             task=_ref(r, keys[r.task.id]),
             priority=r.task.priority,
@@ -264,7 +252,7 @@ async def build_roadmap(
 
     return schemas.RoadmapOut(
         today=today,
-        window=window,
+        window=window_for(today, list(on_roadmap.values()), [m.target_date for m in progress]),
         lanes=[
             schemas.RoadmapLane(
                 board=schemas.RoadmapLaneBoard(slug=b.slug, name=b.name, color=b.color),

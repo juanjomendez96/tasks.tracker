@@ -9,6 +9,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
@@ -887,25 +888,29 @@ async def get_report_file(project: str, run: int, name: str) -> dict:
 async def get_roadmap(
     project: str,
     board: str | None = None,
-    months: int = 6,
     tag: str | None = None,
     milestone: str | None = None,
+    # Removed in TT-073 and left out of the schema; the SDK drops unknown arguments silently, so it
+    # is still read, to tell a caller that remembers it why there is no window any more.
+    months: SkipJsonSchema[int | None] = None,
 ) -> dict:
     """The project's plan, the same data as its Roadmap page (project admins only).
 
-    `lanes` has one lane per board with a bar for each task that has a due date and falls in
-    the window (start, end, done, overdue, conflict, parent_id, milestone_id); `dependencies`
+    `lanes` has one lane per board with a bar for each task that has a due date, however old or
+    far ahead (start, end, done, overdue, conflict, parent_id, milestone_id); `dependencies`
     are the blocking links between those tasks (`conflict` when the blocker is due after the
     blocked task starts); `unscheduled` are open tasks without a due date, urgent first;
     `later` are open ideas, best impact for least effort first; `milestones` carry done and
-    total task counts and `late`. `months` (1 to 24) is the window length, starting at the
-    first day of last month; `board` (slug or id), `tag` and `milestone` (a milestone id, or
+    total task counts and `late`. `window` runs from the earliest to the latest of today, the
+    bars and the milestones. `board` (slug or id), `tag` and `milestone` (a milestone id, or
     "none" for tasks without one) narrow the tasks.
     """
+    if months is not None:
+        raise ToolError("months was removed: the roadmap returns every dated task")
     principal = _principal()
     async with SessionLocal() as db:
         result = await roadmap.build_roadmap(
-            db, principal, project, board=board, months=months, tag=tag, milestone=milestone
+            db, principal, project, board=board, tag=tag, milestone=milestone
         )
         return result.model_dump(mode="json")
 

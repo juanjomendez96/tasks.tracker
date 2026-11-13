@@ -53,7 +53,6 @@ export function Chart({
   onInit,
   height = 240,
   width,
-  lowRes = false,
 }: {
   label: string;
   build: (palette: Palette) => ChartOption;
@@ -63,8 +62,6 @@ export function Chart({
   height?: number;
   /** Fixed width in px; omitted, the chart fills its container. */
   width?: number;
-  /** Draw at one canvas pixel per CSS pixel: very tall charts would otherwise need a huge canvas. */
-  lowRes?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartInstance | null>(null);
@@ -79,10 +76,7 @@ export function Chart({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const instance = echarts.init(el, undefined, {
-      renderer: "canvas",
-      ...(lowRes ? { devicePixelRatio: 1 } : {}),
-    });
+    const instance = echarts.init(el, undefined, { renderer: "canvas" });
     chart.current = instance;
     init.current?.(instance);
     instance.on("click", (p) => click.current?.(p as unknown as PointClick));
@@ -106,7 +100,7 @@ export function Chart({
       instance.dispose();
       chart.current = null;
     };
-  }, [lowRes]);
+  }, []);
 
   useEffect(() => {
     if (!chart.current || !box.current) return;
