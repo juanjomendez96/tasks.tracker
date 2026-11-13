@@ -1,6 +1,6 @@
 # Requirements: TT-071
 
-_EARS wording. Status: draft for G2. Total: 15 requirements._
+_EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 requirements._
 
 ### REQ-TT-071-01: Upload an image to a task
 - **Statement:** WHEN a person who may comment on a task sends an image's bytes to `POST /api/tasks/{id}/images`, the system shall store a re-encoded copy under a new random id owned by that task, record one `image_added` row in the task's history naming the person and the channel, and answer 201 with the id, the URL `/api/images/{id}`, the content type, width, height and size in bytes.
@@ -89,8 +89,16 @@ _EARS wording. Status: draft for G2. Total: 15 requirements._
 - **Source:** ticket "Phones"
 
 ### REQ-TT-071-15: Storage and deployment
-- **Statement:** WHEN the stack runs in development or production compose, the api shall keep image files on the named `images` volume, and the production web server shall pass uploads up to the 10 MB limit to the api; and WHEN migration 0023 runs, the `images` table shall match the model and be dropped on downgrade.
+- **Statement:** WHEN the stack runs in development or production compose, the api shall keep image files on the named `images` volume, and the production web server shall pass uploads up to the 10 MB limit to the api; and WHEN migration 0024 runs, the `images` table shall match the model and be dropped on downgrade.
 - **Type:** functional (data)
 - **Source:** scope D1
 - **Acceptance criteria:**
   - Both compose files mount `images` on the api; `nginx.conf` sets `client_max_body_size` above 10 MB; upgrade, downgrade, upgrade succeed and `alembic check` is clean.
+
+### REQ-TT-071-16: Promoting an idea copies its images
+- **Statement:** WHEN an idea is promoted to one or more tasks, the system shall copy each image owned by the idea that the copied text references (`/api/images/<id>`) to every new task as a new image row and a new file, and write the copies' URLs into that task's text, leaving images of other owners as they are.
+- **Type:** functional (data)
+- **Source:** maintainer at G2+G3 (scope D11)
+- **Acceptance criteria:**
+  - Promote, then delete the idea: the task's image still loads; a person who can read the task but not the idea's project, or a hidden board's outsider, gets what the task allows.
+  - Two tasks from one promotion get two different copies.

@@ -1,8 +1,10 @@
 # Design: TT-071
 
-_Status: draft for G3. ADR-0016 (images on a volume, metadata in a table), ADR-0017 (adopt Pillow)._
+_Status: G3 approved by the maintainer (2026-11-13). ADR-0018 (images on a volume, metadata in a table), ADR-0019 (adopt Pillow)._
 
-## Data (migration `0023_images`, down_revision `0022`)
+## Data (migration `0024_images`, down_revision `0022`)
+
+`down_revision` stays `0022` on this branch; TT-070's `0023` merges first, and the rebase re-points it to `0023`.
 `images`:
 
 | Column | Type | Notes |
@@ -49,6 +51,10 @@ the api, in `docker-compose.yml` and again in `docker-compose.prod.yml` (which r
   (`missing_ok`), then commit. Unlinking before the commit means a failed commit only leaves ownerless rows
   for the next purge. Called after the commit in `tasks.delete_task`, `ideas.delete_idea`,
   `boards.delete_board`, `projects.delete_project`, and in `scheduler.tick`.
+- `copy_for_task(db, idea, task, text) -> str`: for each `/api/images/<hex>` in `text` whose row belongs
+  to `idea`, a new row for `task` and a copy of the file (`shutil.copyfile`, the bytes are already clean),
+  and the URL replaced in the returned text; other URLs are left alone. Called by `ideas.promote_idea` for
+  each new task before its commit; files written for a failed commit are removed.
 - `tasks._summary`: `image_added` → "added an image".
 
 ## REST (`api/images.py`)

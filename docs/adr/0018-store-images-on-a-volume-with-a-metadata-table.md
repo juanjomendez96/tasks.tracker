@@ -1,9 +1,9 @@
-# ADR-0016: Store images on a volume, with a metadata table
+# ADR-0018: Store images on a volume, with a metadata table
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-13
 - **Change:** TT-071
-- **Requirements:** REQ-TT-071-01, REQ-TT-071-02, REQ-TT-071-06, REQ-TT-071-09, REQ-TT-071-15
+- **Requirements:** REQ-TT-071-01, REQ-TT-071-02, REQ-TT-071-16, REQ-TT-071-06, REQ-TT-071-09, REQ-TT-071-15
 - **Risks:** RISK-TT-071-03, RISK-TT-071-05, RISK-TT-071-06, RISK-TT-071-08
 - **Software items:** Backend API (class A), Database (class A), deployment (compose files, nginx)
 - **Supersedes:** N/A

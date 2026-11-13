@@ -1,10 +1,10 @@
 # Risk analysis: TT-071
 
-_Status: draft for G2. Class A screen. ISO 27001 checklist: authentication and authorization (RISK-03, 09),
+_Status: G2 approved by the maintainer (2026-11-13). Class A screen. ISO 27001 checklist: authentication and authorization (RISK-03, 09),
 input handling and file uploads (RISK-01, 04, 06, 10), secrets (none added; no token or content in logs or
 security events), logging (uploads are activity rows with ids only; no new security event), exposure (three
 new routes behind `current_principal`, no new port or outbound call; D9 removes third-party image loads),
-dependencies (Pillow, ADR-0017). GDPR: RISK-02, 05, 08._
+dependencies (Pillow, ADR-0019). GDPR: RISK-02, 05, 08._
 
 ### RISK-TT-071-01: Stored script through an uploaded file
 - **Category:** security (integrity, XSS)
@@ -45,7 +45,7 @@ dependencies (Pillow, ADR-0017). GDPR: RISK-02, 05, 08._
 - **Hazard / threat:** files stay on the volume after the task, idea, board or project is deleted.
 - **Harm:** personal data kept without purpose; disk grows.
 - **Severity:** minor  **Probability:** high  **Risk before mitigation:** not acceptable
-- **Control:** REQ-TT-071-09
+- **Control:** REQ-TT-071-09, REQ-TT-071-16 (promoted tasks own their copies, so an idea's purge never breaks them)
 - **Residual risk:** acceptable (a crash between the database commit and the file removal leaves a row without owner that the next scheduler tick removes; an upload that crashes before its row is written leaves a file without a row, see design).
 
 ### RISK-TT-071-06: Path traversal through the upload
@@ -85,5 +85,5 @@ dependencies (Pillow, ADR-0017). GDPR: RISK-02, 05, 08._
 - **Hazard / threat:** a crafted file triggers a bug in Pillow's decoders.
 - **Harm:** crash or code execution in the api.
 - **Severity:** serious  **Probability:** low  **Risk before mitigation:** acceptable
-- **Control:** REQ-TT-071-03 (only the PNG, JPEG, GIF and WebP decoders are tried), REQ-TT-071-04 (caps), ADR-0017 (exact pin, upgrade on advisories).
+- **Control:** REQ-TT-071-03 (only the PNG, JPEG, GIF and WebP decoders are tried), REQ-TT-071-04 (caps), ADR-0019 (exact pin, upgrade on advisories).
 - **Residual risk:** acceptable.

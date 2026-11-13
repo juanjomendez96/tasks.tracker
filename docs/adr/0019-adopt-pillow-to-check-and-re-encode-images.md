@@ -1,6 +1,6 @@
-# ADR-0017: Adopt Pillow to check and re-encode images
+# ADR-0019: Adopt Pillow to check and re-encode images
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-13
 - **Change:** TT-071
 - **Requirements:** REQ-TT-071-03, REQ-TT-071-04, REQ-TT-071-05
@@ -42,5 +42,6 @@ profile kept. The frontend adds no package.
 - Pillow joins the SOUP list (`specs/TT-071/design.md`). It parses untrusted input, so its security
   releases must be followed and the pin raised; a new pin is a new release of this app.
 - JPEG and WebP are re-compressed (quality 90): a small loss for photos; PNG and GIF stay lossless.
-- Advisory check for 13.0.0: an open item for the approver at G3.
+- Advisory check for 13.0.0, 2026-11-13: `pip-audit -r` (pillow==13.0.0) reports no known vulnerabilities,
+  and the OSV database (`api.osv.dev`, PyPI `pillow` 13.0.0, which includes the GitHub advisories) lists none.
 - Verification: see `specs/TT-071/verification.md`.
