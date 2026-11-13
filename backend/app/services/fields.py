@@ -69,7 +69,7 @@ async def create_field(
         type=data.type.value,
         options=[o.model_dump() for o in data.options],
         position=(max((f.position for f in existing), default=0)) + projects.STEP,
-        show_on_card=data.show_on_card,
+        show_on_card=data.show_on_card and _covers(data.applies_to.value, FieldApplies.tasks.value),
         applies_to=data.applies_to.value,
     )
     db.add(field)
@@ -104,7 +104,12 @@ async def update_field(
     if changes.get("applies_to") is None:
         changes.pop("applies_to", None)
     else:
-        await _strip_uncovered(db, field, changes["applies_to"].value)
+        new = changes["applies_to"].value
+        await _strip_uncovered(db, field, new)
+        if not _covers(new, FieldApplies.tasks.value) and "show_on_card" not in changes:
+            changes["show_on_card"] = (
+                False  # a field no card can show must not come back on widening
+            )
     apply_changes(field, changes)
     events.record(db, "field", field.id, "updated", principal)
     await db.commit()

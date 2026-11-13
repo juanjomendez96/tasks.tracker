@@ -14,7 +14,7 @@ _One row per test run that counts as evidence. Result is `pass` or `fail`. Recor
 | TEST-TT-070-08 | REQ-TT-070-08 | `make check` (e2e `tests/idea-fields.spec.ts`) | 521144c | 2026-11-13 | pass |
 | TEST-TT-070-09 | REQ-TT-070-09 | `make check` (e2e `tests/idea-fields.spec.ts`) | 521144c | 2026-11-13 | pass |
 
-`make check` on 521144c: pytest 544 passed, ruff, `alembic check`, typecheck and build clean, unit tests 138 OK,
+`make check` on 521144c: pytest 544 passed (549 after the review gaps, run on the next commit), ruff, `alembic check`, typecheck and build clean, unit tests 138 OK,
 Playwright 251 passed.
 
 ## Seen failing first

@@ -213,3 +213,66 @@ async def test_promotion_copies_the_values_that_apply_to_both(team):
         assert (await team["editor"].get(f"/api/tasks/{t['id']}")).json()["fields"] == {
             "source": "web"
         }
+
+
+async def test_an_ideas_only_key_is_refused_on_task_create_and_update(team):
+    """TEST-TT-070-01 verifies REQ-TT-070-01: on create and on update, as an unknown field."""
+    pid = team["project"]["id"]
+    await _field(team, "Customer", "ideas")
+    task = (await team["editor"].post("/api/tasks", json={"project_id": pid, "title": "t"})).json()
+    for body in ({"fields": {"customer": "acme"}}, {"fields": {"customer": None}}):
+        r = await team["editor"].patch(f"/api/tasks/{task['id']}", json=body)
+        assert r.status_code == 422 and "unknown field" in r.json()["detail"], r.text
+
+
+async def test_the_field_list_of_a_hidden_project_is_a_404(team):
+    """TEST-TT-070-03 verifies REQ-TT-070-03: definitions (with applies_to) follow project access."""
+    pid = team["project"]["id"]
+    await _field(team, "Customer", "ideas")
+    assert (await team["outsider"].get(f"/api/projects/{pid}/fields")).status_code == 404
+    seen = await team["reviewer"].get(f"/api/projects/{pid}/fields")
+    assert seen.status_code == 200 and seen.json()[0]["applies_to"] == "ideas"
+
+
+async def test_a_field_narrowed_to_ideas_stops_showing_on_cards(team):
+    """TEST-TT-070-05 verifies REQ-TT-070-05: show_on_card is reset, so widening later does not
+    bring the field back onto task cards."""
+    pid = team["project"]["id"]
+    field = await _field(team, "Source", "both", show_on_card=True)
+    assert field["show_on_card"] is True
+    r = await team["pa"].patch(f"/api/fields/{field['id']}", json={"applies_to": "ideas"})
+    assert r.json()["show_on_card"] is False
+    r = await team["pa"].patch(f"/api/fields/{field['id']}", json={"applies_to": "both"})
+    assert r.json()["show_on_card"] is False
+    board = (await team["pa"].get(f"/api/projects/{pid}/boards/board")).json()
+    assert [f["show_on_card"] for f in board["fields"]] == [False]
+    # an explicit value in the same request wins
+    again = await team["pa"].patch(
+        f"/api/fields/{field['id']}", json={"applies_to": "ideas", "show_on_card": True}
+    )
+    assert again.json()["show_on_card"] is True
+
+
+async def test_a_stale_select_value_is_skipped_on_a_single_promotion(team):
+    """TEST-TT-070-06 verifies REQ-TT-070-06: one task, an option removed after the value was set."""
+    pick = await _field(
+        team, "Tier", "both", type="select", options=[{"value": "gold"}, {"value": "tin"}]
+    )
+    await _field(team, "Source", "both")
+    idea = await _idea(team, fields={"tier": "gold", "source": "web"})
+    await team["pa"].patch(f"/api/fields/{pick['id']}", json={"options": [{"value": "tin"}]})
+    r = await team["editor"].post(f"/api/ideas/{idea['id']}/promote", json={})
+    assert r.status_code in (200, 201), r.text
+    assert r.json()[0]["fields"] == {"source": "web"}
+
+
+async def test_a_split_promotion_copies_the_shared_values_to_every_task(team):
+    """TEST-TT-070-06 verifies REQ-TT-070-06: each task of a split gets them."""
+    await _field(team, "Customer", "ideas")
+    await _field(team, "Source", "both")
+    idea = await _idea(team, fields={"customer": "acme", "source": "web"})
+    r = await team["editor"].post(
+        f"/api/ideas/{idea['id']}/promote", json={"titles": ["a", "b", "c"]}
+    )
+    assert r.status_code in (200, 201), r.text
+    assert [t["fields"] for t in r.json()] == [{"source": "web"}] * 3
