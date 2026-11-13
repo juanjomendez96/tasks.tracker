@@ -45,6 +45,13 @@ export const useBoardView = (project: string, board: string) =>
 export const useMilestones = (project: string | number, enabled = true) =>
   useQuery({ queryKey: ["milestones", project], queryFn: () => api.milestones(project), enabled });
 /** Every tag of the project (all boards), without loading any board. */
+/** Every custom field definition of the project, whatever it applies to (TT-070). */
+export const useFields = (projectId: number | undefined) =>
+  useQuery({
+    queryKey: ["fields", projectId],
+    queryFn: () => api.fields(projectId as number),
+    enabled: projectId !== undefined,
+  });
 export const useTags = (projectId: number | undefined) =>
   useQuery({
     queryKey: ["tags", projectId],

@@ -12,6 +12,7 @@ from pydantic import (
 
 from app.models import (
     AppRole,
+    FieldApplies,
     FieldType,
     IdeaStatus,
     LinkKind,
@@ -175,6 +176,7 @@ class FieldCreate(BaseModel):
     key: str | None = None  # derived from the label when omitted
     options: list[FieldOption] = []  # select fields only
     show_on_card: bool = False
+    applies_to: FieldApplies = FieldApplies.tasks  # tasks, ideas or both (TT-070)
 
 
 class FieldUpdate(BaseModel):
@@ -182,6 +184,7 @@ class FieldUpdate(BaseModel):
     options: list[FieldOption] | None = None
     show_on_card: bool | None = None
     position: float | None = None
+    applies_to: FieldApplies | None = None
 
 
 class FieldOut(ORM):
@@ -193,6 +196,7 @@ class FieldOut(ORM):
     options: list[FieldOption]
     position: float
     show_on_card: bool
+    applies_to: str
 
 
 class TagColorIn(BaseModel):
@@ -473,6 +477,7 @@ class IdeaCreate(BaseModel):
     tags: list[str] = []
     # Omitted: the creator (TT-047); null: nobody; else a member of the project.
     inventor_id: int | None = None
+    fields: dict[str, Any] = {}  # custom field values by key (TT-070)
 
 
 class IdeaUpdate(BaseModel):
@@ -486,6 +491,7 @@ class IdeaUpdate(BaseModel):
     tags: list[str] | None = None
     status: IdeaStatus | None = None
     inventor_id: int | None = None  # null clears; only a member of the project (TT-047)
+    fields: dict[str, Any] | None = None  # merged; a null value clears that key (TT-070)
 
 
 class IdeaTaskRef(BaseModel):
@@ -510,6 +516,7 @@ class IdeaOut(ORM):
     links: list[str]
     tags: list[str]
     status: str
+    fields: dict[str, Any] = {}
     created_at: datetime
     task_count: int = 0
     inventor_id: int | None = None

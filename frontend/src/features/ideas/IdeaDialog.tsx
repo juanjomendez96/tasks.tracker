@@ -7,9 +7,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
-import { useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
+import { useFields, useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
 import type { Idea, IdeaStatus, Project } from "@/lib/types";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "../board/Inline";
+import { InlineField } from "../board/InlineField";
 import { SideSection, TaskBar, TaskColumns } from "../board/TaskLayout";
 import { ORDER, STATUSES, displayStatus } from "./status";
 
@@ -88,6 +89,7 @@ function IdeaDetails({
   const detail = useIdea(initial.id).data;
   const idea = detail ?? initial;
   const project = projects.find((p) => p.id === idea.project_id);
+  const defs = (useFields(idea.project_id).data ?? []).filter((f) => f.applies_to !== "tasks");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const patch = useInvalidating((data: Parameters<typeof api.updateIdea>[1]) => api.updateIdea(idea.id, data), [
     "ideas",
@@ -229,6 +231,22 @@ function IdeaDetails({
           />
         </div>
       </SideSection>
+
+      {defs.length > 0 && (
+        <SideSection title="Details">
+          <dl className="flex flex-col gap-1.5">
+            {defs.map((def) => (
+              <Fact key={def.key} label={def.label}>
+                <InlineField
+                  def={def}
+                  value={idea.fields[def.key]}
+                  onSave={(next) => patch.mutate({ fields: { [def.key]: next } })}
+                />
+              </Fact>
+            ))}
+          </dl>
+        </SideSection>
+      )}
 
       <SideSection title="Links">
         <ul className="flex flex-col gap-1">

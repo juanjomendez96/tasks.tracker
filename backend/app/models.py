@@ -64,6 +64,14 @@ class FieldType(StrEnum):
     url = "url"
 
 
+class FieldApplies(StrEnum):
+    """What a custom field definition is for (TT-070)."""
+
+    tasks = "tasks"
+    ideas = "ideas"
+    both = "both"
+
+
 class LinkType(StrEnum):
     """Canonical stored link types; the target side reads the inverse (see services/links.py)."""
 
@@ -214,6 +222,10 @@ class FieldDefinition(Base):
     options: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default="[]")
     position: Mapped[float] = mapped_column(Float, default=0)
     show_on_card: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Tasks, ideas or both (TT-070); a definition made before ideas had fields means tasks.
+    applies_to: Mapped[str] = mapped_column(
+        String(5), default=FieldApplies.tasks.value, server_default=FieldApplies.tasks.value
+    )
 
 
 class Tag(Base):
@@ -458,6 +470,9 @@ class Idea(TimestampMixin, Base):
     links: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     status: Mapped[str] = mapped_column(String(12), default=IdeaStatus.new.value)
+    # Custom field values by key (TT-070), validated by services.fields against the definitions
+    # that apply to ideas.
+    fields: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # Who came up with it (TT-047): the creator by default, any member of the project.
     inventor_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True

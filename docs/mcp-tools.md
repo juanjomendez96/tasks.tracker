@@ -104,10 +104,10 @@ Conventions used below:
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `define_field` | `project` (str), `label` (str), `type` (see above), `options` (list of str, required for `select`), `show_on_card` (bool, `false`) | Define a custom task field for a project (shared by all its boards). The field key is derived from the label, e.g. "Skill" becomes `skill`. |
-| `list_fields` | `project` (str) | The project's custom field definitions. |
-| `update_field` | `project` (str), `field` (key or id), `label` (str), `options` (list of str, replaces the list), `show_on_card` (bool), `position` (float) | Change a field. Only the values you pass change; the key stays. |
-| `delete_field` | `project` (str), `field` (key or id), `confirm` (bool, `false`) | Delete a field and its values on every task. See [Deletes](#deletes). |
+| `define_field` | `project` (str), `label` (str), `type` (see above), `options` (list of str, required for `select`), `show_on_card` (bool, `false`), `applies_to` (`tasks`, `ideas` or `both`, `tasks`) | Define a custom field for a project (shared by all its boards). The field key is derived from the label, e.g. "Skill" becomes `skill`. `applies_to` says whether tasks, ideas or both carry it. |
+| `list_fields` | `project` (str) | The project's custom field definitions, each with `applies_to`. |
+| `update_field` | `project` (str), `field` (key or id), `label` (str), `options` (list of str, replaces the list), `show_on_card` (bool), `position` (float), `applies_to` (`tasks`, `ideas` or `both`) | Change a field. Only the values you pass change; the key stays. Narrowing `applies_to` removes the field's values from the tasks or ideas it no longer covers. |
+| `delete_field` | `project` (str), `field` (key or id), `confirm` (bool, `false`) | Delete a field and its values on every task and idea. See [Deletes](#deletes). |
 | `list_tags` | `project` (str) | The project's tags with their colour (or null) and how many tasks use each. |
 | `set_tag_color` | `project` (str), `tag` (str), `color` (str, `#rrggbb`) | Give a tag a colour (#rrggbb) within a project. |
 | `clear_tag_color` | `project` (str), `tag` (str) | Remove a tag's colour. Tasks keep the tag. |
@@ -146,8 +146,8 @@ Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplic
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str), `inventor` (str, a username or `"me"`, or `""` for nobody; default the caller) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). The idea returned includes `inventor`. |
-| `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below), `inventor` (str, a username or `"me"`, or `""` to clear) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. A change of inventor is an `inventor_changed` activity row. |
+| `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str), `inventor` (str, a username or `"me"`, or `""` for nobody; default the caller), `fields` (object of custom field values by key, for fields that apply to ideas) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). The idea returned includes `inventor` and `fields`. |
+| `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below), `inventor` (str, a username or `"me"`, or `""` to clear), `fields` (object, merged; a null value clears that key) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. A change of inventor is an `inventor_changed` activity row; a change of field values is an `updated` row naming the keys. |
 | `get_idea` | `idea_id` (int) | One idea in full, with the tasks it was promoted to (their board and column). |
 | `delete_idea` | `idea_id` (int) | Delete an idea. Tasks promoted from it stay. |
 | `list_ideas` | `project` (str), `status` (str), `tag` (str), `sort` (str, `newest`), `inventor` (str, a username) | List ideas. `status` is `new`, `exploring`, `promoted`, `discarded` or `open` (new and exploring). `sort` is `newest`, `impact`, `effort` or `quick_wins` (high impact for low effort first). Each idea carries its `tasks` (key, title, board, column, `done`) and `tasks_done` (TT-058): a promoted idea whose tasks are all done is finished. |

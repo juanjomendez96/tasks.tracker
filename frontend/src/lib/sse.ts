@@ -12,7 +12,7 @@ const AFFECTS: Record<string, string[]> = {
   note_group: ["canvas", "activity"],
   column: ["board", "roadmap", "my-work", "ideas"],
   board: ["board", "boards", "idea", "activity", "roadmap", "my-work", "home"],
-  field: ["board"],
+  field: ["board", "fields", "ideas", "idea"],
   tag: ["board", "tags"],
   view: ["board"],
   project: ["projects", "boards", "board", "ideas", "idea", "sessions", "activity", "my-work", "home"],

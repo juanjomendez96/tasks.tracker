@@ -13,7 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.db import SessionLocal
-from app.models import Column, FieldType, IdeaStatus, LinkKind, Priority, SessionRelation, Source
+from app.models import (
+    Column,
+    FieldApplies,
+    FieldType,
+    IdeaStatus,
+    LinkKind,
+    Priority,
+    SessionRelation,
+    Source,
+)
 from app.services import (
     activity,
     analytics,
@@ -392,11 +401,13 @@ async def define_field(
     type: FieldType,
     options: list[str] | None = None,
     show_on_card: bool = False,
+    applies_to: FieldApplies = FieldApplies.tasks,
 ) -> dict:
-    """Define a custom task field for a project (shared by all its boards).
+    """Define a custom field for a project (shared by all its boards).
 
     type: text | number | select | date | checkbox | url. `options` are required for select.
-    The field key (used in task `fields`) is derived from the label, e.g. "Skill" -> "skill".
+    applies_to: tasks (default) | ideas | both. The field key (used in the `fields` of tasks and
+    ideas) is derived from the label, e.g. "Skill" -> "skill".
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -406,13 +417,14 @@ async def define_field(
             type=type,
             options=[schemas.FieldOption(value=o) for o in options or []],
             show_on_card=show_on_card,
+            applies_to=applies_to,
         )
         return _dump(schemas.FieldOut, await fields.create_field(db, principal, proj.id, data))
 
 
 @tool
 async def list_fields(project: str) -> list[dict]:
-    """A project's custom field definitions (key, label, type, options, show_on_card)."""
+    """A project's custom field definitions (key, label, type, options, show_on_card, applies_to)."""
     principal = _principal()
     async with SessionLocal() as db:
         proj = await projects.get_project(db, principal, project)
@@ -429,11 +441,13 @@ async def update_field(
     options: list[str] | None = None,
     show_on_card: bool | None = None,
     position: float | None = None,
+    applies_to: FieldApplies | None = None,
 ) -> dict:
     """Change a custom field (found by key or id) of a project (project admins).
 
     Only the values you pass change; `options` replaces the whole list of a select field.
-    `position` orders the fields (lower first). The key stays the same.
+    `position` orders the fields (lower first). The key stays the same. `applies_to` (tasks |
+    ideas | both) removes the field's stored values from whatever it no longer covers.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -441,7 +455,13 @@ async def update_field(
         found = await fields.resolve(db, principal, proj.id, field)
         choices = [schemas.FieldOption(value=o) for o in options] if options is not None else None
         data = schemas.FieldUpdate(
-            **_given(label=label, options=choices, show_on_card=show_on_card, position=position)
+            **_given(
+                label=label,
+                options=choices,
+                show_on_card=show_on_card,
+                position=position,
+                applies_to=applies_to,
+            )
         )
         return _dump(schemas.FieldOut, await fields.update_field(db, principal, found.id, data))
 
@@ -1519,11 +1539,13 @@ async def add_idea(
     links: list[str] | None = None,
     tags: list[str] | None = None,
     inventor: str | None = None,
+    fields: dict | None = None,
 ) -> dict:
     """Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high).
 
     `inventor` is who came up with it: a username or "me" (a member of the project), or "" for
-    nobody. Omitted, it is you.
+    nobody. Omitted, it is you. `fields` sets custom field values by key, for the fields that
+    apply to ideas (see list_fields), e.g. {"customer": "acme"}.
     """
     principal = _principal()
     async with SessionLocal() as db:
@@ -1541,6 +1563,7 @@ async def add_idea(
             effort=effort,
             links=links or [],
             tags=tags or [],
+            fields=fields or {},
             **named,
         )
         return _dump(schemas.IdeaOut, await ideas.create_idea(db, principal, data))
@@ -1559,10 +1582,12 @@ async def update_idea(
     tags: list[str] | None = None,
     status: IdeaStatus | None = None,
     inventor: str | None = None,
+    fields: dict | None = None,
 ) -> dict:
     """Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change.
 
-    `inventor` is a username or "me" (a member of the project), or "" to clear it.
+    `inventor` is a username or "me" (a member of the project), or "" to clear it. `fields` is
+    merged into the custom field values; a null value clears that field.
     """
     data = schemas.IdeaUpdate(
         **_given(
@@ -1575,6 +1600,7 @@ async def update_idea(
             links=links,
             tags=tags,
             status=status,
+            fields=fields,
         )
     )
     principal = _principal()
