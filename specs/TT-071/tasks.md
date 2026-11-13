@@ -5,10 +5,10 @@ _Ordered; one red-green-refactor cycle each; one commit per task (`fix(TT-071): 
 | # | Task | Requirements | Tests | Status |
 |---|---|---|---|---|
 | 1 | Migration test and compose/nginx checks seen failing; then migration 0024, `Image` model, volume, nginx limit, Pillow pin | REQ-TT-071-15 | TEST-TT-071-16 | `backend/tests/test_images.py` | REQ-TT-071-16 |
-| TEST-TT-071-15 | todo |
-| 2 | Backend tests for upload, types, sizes, metadata, read access, headers, upload roles, deletion, purge, MCP seen failing; then `images.py`, routes, `TooLarge`, delete hooks, scheduler, MCP, coverage map | REQ-TT-071-01..10, REQ-TT-071-16 | TEST-TT-071-01..10, TEST-TT-071-16 | todo |
-| 3 | Playwright: paste and drop into a description, render after reload, external image not loaded, lightbox, comment upload, idea upload, phone picker (evidence) seen failing; then the UI | REQ-TT-071-11..14 | TEST-TT-071-11..14 | todo |
-| 4 | Docs (CLAUDE.md, README, architecture, data-model, mcp-tools, ADR-0018, ADR-0019); `make check`; verification and matrix | all | all | todo |
+| TEST-TT-071-15 | done |
+| 2 | Backend tests for upload, types, sizes, metadata, read access, headers, upload roles, deletion, purge, MCP seen failing; then `images.py`, routes, `TooLarge`, delete hooks, scheduler, MCP, coverage map | REQ-TT-071-01..10, REQ-TT-071-16 | TEST-TT-071-01..10, TEST-TT-071-16 | done |
+| 3 | Playwright: paste and drop into a description, render after reload, external image not loaded, lightbox, comment upload, idea upload, phone picker (evidence) seen failing; then the UI | REQ-TT-071-11..14 | TEST-TT-071-11..14 | done |
+| 4 | Docs (CLAUDE.md, README, architecture, data-model, mcp-tools, ADR-0018, ADR-0019); `make check`; verification and matrix | all | all | done |
 
 ## Test plan
 | Test | Where | Verifies |
