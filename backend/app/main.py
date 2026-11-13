@@ -12,7 +12,7 @@ from app.db import SessionLocal, engine
 from app.mcp_server import build_app, mcp
 from app.models import Project
 from app.services import crypto, projects, scheduler, users
-from app.services.errors import Forbidden, Invalid, NotFound, Unauthenticated
+from app.services.errors import Forbidden, Invalid, NotFound, TooLarge, Unauthenticated
 
 mcp_app = build_app()
 
@@ -62,6 +62,11 @@ async def unauthenticated_handler(_: Request, exc: Unauthenticated) -> JSONRespo
 @app.exception_handler(Invalid)
 async def invalid_handler(_: Request, exc: Invalid) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=422)
+
+
+@app.exception_handler(TooLarge)
+async def too_large_handler(_: Request, exc: TooLarge) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=413)
 
 
 @app.exception_handler(RequestValidationError)

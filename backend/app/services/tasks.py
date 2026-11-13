@@ -12,6 +12,7 @@ from app.services import (
     column_rules,
     events,
     fields,
+    images,
     links,
     milestones,
     permissions,
@@ -418,6 +419,7 @@ async def delete_task(db: AsyncSession, principal: Principal, task_id: int) -> N
     events.record(db, "task", task_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("task.deleted", {"id": task_id, "project_id": project_id}, project_id)
+    await images.purge(db)  # its images go with it (TT-071); never raises
 
 
 async def search_tasks(
@@ -554,6 +556,8 @@ def _summary(row: ActivityLog, columns: dict[int, str], titles: dict[int, str]) 
             return "Created the task"
         case "commented":
             return "Added a comment"
+        case "image_added":
+            return "Added an image"
         case "updated":
             return _updated_sentence(payload)
         case "moved":

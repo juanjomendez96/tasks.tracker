@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Board, Column, Idea, IdeaStatus, Source, Task, User
-from app.services import boards, events, fields, permissions, projects, tasks
+from app.services import boards, events, fields, images, permissions, projects, tasks
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -272,6 +272,7 @@ async def delete_idea(db: AsyncSession, principal: Principal, idea_id: int) -> N
     events.record(db, "idea", idea_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("idea.deleted", {"id": idea_id, "project_id": project_id}, project_id)
+    await images.purge(db)  # its images go (TT-071; promoted tasks have their own copies)
 
 
 def _task_description(idea: Idea) -> str:
@@ -320,6 +321,9 @@ async def promote_idea(
                 ),
             )
         )
+    if not split:  # the task's text is the idea's: it gets its own copies of the images (TT-071)
+        task = created[0]
+        task.description = await images.copy_for_task(db, idea, task, task.description)
     idea.status = IdeaStatus.promoted.value
     events.record(db, "idea", idea.id, "promoted", principal, {"task_ids": [t.id for t in created]})
     await db.commit()

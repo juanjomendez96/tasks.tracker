@@ -893,3 +893,16 @@ export interface SearchResults {
   tasks: SearchTask[];
   ideas: SearchIdea[];
 }
+
+/** Whose image it is (TT-071): a task's (description, output, comments) or an idea's. */
+export type ImageOwner = { kind: "task" | "idea"; id: number };
+
+/** An uploaded image; `url` is `/api/images/<id>`, readable by whoever can see its owner. */
+export type UploadedImage = {
+  id: string;
+  url: string;
+  content_type: string;
+  width: number;
+  height: number;
+  size: number;
+};

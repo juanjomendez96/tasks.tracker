@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useInvalidating, useMentionable, useTaskComments } from "@/lib/queries";
-import type { Candidate, Comment } from "@/lib/types";
+import type { Candidate, Comment, ImageOwner } from "@/lib/types";
+import { AddImageButton, ImageStatus, useImageInsert } from "./Images";
 import { MarkdownBlock } from "./MarkdownBlock";
 
 const formatMoment = (iso: string) =>
@@ -92,6 +93,7 @@ export function CommentThread({
   onAdd,
   onDelete,
   people,
+  images,
   canComment = true,
   canDelete = true,
   pending = false,
@@ -101,6 +103,8 @@ export function CommentThread({
   onAdd: (body: string) => Promise<unknown>;
   onDelete: (id: number) => void;
   people?: Candidate[];
+  /** Where images pasted, dropped or picked in the box go (a task's, TT-071; notes have none). */
+  images?: ImageOwner;
   canComment?: boolean;
   canDelete?: boolean;
   pending?: boolean;
@@ -108,6 +112,7 @@ export function CommentThread({
 }) {
   const [draft, setDraft] = useState("");
   const picker = useMentionPicker(people, draft, setDraft);
+  const image = useImageInsert(images, picker.box, setDraft);
   const listId = useId();
   const mentions = people?.map((p) => p.username);
   const submit = () => {
@@ -168,6 +173,9 @@ export function CommentThread({
                 picker.follow(e, true);
               }}
               onSelect={(e) => picker.follow(e)}
+              onPaste={image.onPaste}
+              onDragOver={image.onDragOver}
+              onDrop={image.onDrop}
               onKeyDown={(e) => {
                 if (picker.onKey(e)) return;
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
@@ -202,12 +210,14 @@ export function CommentThread({
               </ul>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button type="button" size="sm" onClick={submit} disabled={!draft.trim() || pending}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" onClick={submit} disabled={!draft.trim() || pending || image.uploading}>
               Comment
             </Button>
+            {images && <AddImageButton onPick={image.pick} disabled={image.uploading} />}
             <span className="text-xs text-ink-soft">⌘↵ to send</span>
           </div>
+          <ImageStatus uploading={image.uploading} error={image.error} />
         </div>
       )}
       {error && <p className="text-prio-urgent">{String(error.message)}</p>}
@@ -227,6 +237,7 @@ export function TaskComments({ taskId }: { taskId: number }) {
       onAdd={(body) => add.mutateAsync(body)}
       onDelete={(id) => remove.mutate(id)}
       people={people}
+      images={{ kind: "task", id: taskId }}
       pending={add.isPending}
       error={add.error ?? remove.error}
     />

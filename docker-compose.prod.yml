@@ -2,7 +2,9 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 services:
   api:
-    volumes: !reset []
+    # No source mounts in production, but the images volume stays (TT-071).
+    volumes: !override
+      - images:/data/images
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 2"
   web:
     build:

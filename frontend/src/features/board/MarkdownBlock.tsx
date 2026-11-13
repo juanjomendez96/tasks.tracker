@@ -1,5 +1,6 @@
-import Markdown from "react-markdown";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { MarkdownImage, OWN_IMAGE } from "./Images";
 
 const styles =
   "text-[15px] leading-relaxed break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 " +
@@ -64,6 +65,21 @@ const mentionChips = (people: Set<string>) => () => (tree: MdNode) => {
   walk(tree);
 };
 
+const external = { target: "_blank", rel: "noreferrer noopener" };
+const components: Components = {
+  a: (props) => <a {...props} {...external} />,
+  // Only this app's images load (TT-071 D9): any other image URL is a link, so a page never calls a
+  // third party (tracking pixels) or another app route with the session cookie.
+  img: ({ src, alt }) =>
+    typeof src === "string" && OWN_IMAGE.test(src) ? (
+      <MarkdownImage src={src} alt={alt ?? ""} />
+    ) : (
+      <a href={typeof src === "string" ? src : undefined} {...external}>
+        {alt || src}
+      </a>
+    ),
+};
+
 /** Rendered markdown, or a quiet placeholder when there is nothing to show. With `mentions` (usernames),
  * an `@username` of one of them is a chip (TT-059). */
 export function MarkdownBlock({ text, empty, mentions }: { text: string; empty: string; mentions?: string[] }) {
@@ -74,7 +90,7 @@ export function MarkdownBlock({ text, empty, mentions }: { text: string; empty: 
   const plugins = mentions?.length ? [remarkGfm, mentionChips(new Set(mentions))] : [remarkGfm];
   return (
     <div className={styles}>
-      <Markdown remarkPlugins={plugins} components={{ a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}>
+      <Markdown remarkPlugins={plugins} components={components}>
         {text}
       </Markdown>
     </div>

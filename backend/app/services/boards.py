@@ -207,6 +207,9 @@ async def delete_board(
     events.record(db, "board", board_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
     events.publish("board.deleted", {"id": board_id, "project_id": project_id}, project_id)
+    from app.services import images  # images needs this module first (import cycle)
+
+    await images.purge(db)  # images of tasks deleted with the board (TT-071); never raises
 
 
 async def board_view(

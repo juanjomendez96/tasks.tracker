@@ -288,3 +288,6 @@ async def delete_project(db: AsyncSession, principal: Principal, project_id: int
     await db.commit()
     # Nobody can see a deleted project, so everyone hears that it went (its id only).
     events.publish("project.deleted", {"id": project_id})
+    from app.services import images  # images needs this module first (import cycle)
+
+    await images.purge(db)  # images of its tasks and ideas (TT-071); never raises

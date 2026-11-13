@@ -68,6 +68,16 @@ async def _database():
     await engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def images_dir(tmp_path, monkeypatch):
+    """Each test's image files go to its own directory, never the `images` volume (TT-071)."""
+    from app.config import settings
+
+    folder = tmp_path / "images"
+    monkeypatch.setattr(settings, "tracker_images_dir", str(folder))
+    return folder
+
+
 @pytest_asyncio.fixture(autouse=True)
 async def _clean():
     yield

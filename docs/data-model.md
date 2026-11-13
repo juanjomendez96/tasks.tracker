@@ -17,6 +17,7 @@ migrations disagree.
 | **Note** (`notes`) | A sticky note on the canvas: markdown text (up to 500 characters), colour, position and size, the author (`user` or `claude`) and the person who made it. A note may keep the idea or task it became. | belongs to a Project; optional NoteGroup (`group_id`); optional Idea (`became_idea_id`) and Task (`became_task_id`); has many Comments |
 | **Comment** (`comments`) | A markdown comment by `user` or `claude`. It belongs to exactly one target: a Task or a Note. An `@username` in a task comment notifies that person when they can read the project (TT-059). | belongs to a Task or a Note (exactly one, checked by the database) |
 | **Notification** (`notifications`, TT-059) | Something one person should look at: `kind` (only `mention` so far), the actor (`user` or `claude`, and the acting user), when it was made and when it was read. Private to its recipient; access to the task is checked when it is read ("a task you can no longer see"). Kept 90 days, pruned by the scheduler's tick. | belongs to a User (the recipient); optional Task and Comment (deleted with them) |
+| **Image** (`images`, TT-071, ADR-0018) | An image pasted, dropped or picked into a task's description, output or comment, or an idea's text: a random UUID `id` (the file on the `images` volume is named by it), type (PNG, JPEG, GIF or WebP, from the bytes), size, width, height and the uploader. Every upload is re-encoded with Pillow (ADR-0019), so no EXIF or other metadata is kept. Read only through `GET /api/images/{id}` by people who can see its owner. Removing the markdown keeps it; deleting the owner (or its board or project) deletes the row and the file. Promoting an idea gives the task its own copies. | belongs to a Task or an Idea (at most one, `ON DELETE SET NULL`; `images.purge` removes ownerless rows and files) |
 | **FieldDefinition** (`field_definitions`) | A custom field of a project: key, label, type, options, whether it shows on cards, and what it applies to (`applies_to`: `tasks` (default), `ideas` or `both`, TT-070). Shared by all boards of the project. | belongs to a Project; its values sit in `Task.fields` and `Idea.fields` |
 | **Tag** (`tags`) | A colour for a tag name within a project. | belongs to a Project. Tasks keep their tags as plain text, not as foreign keys |
 | **Milestone** (`milestones`) | A named target in a project, such as a release: name (1 to 120 characters), target date and an optional description. | belongs to a Project; has many Tasks through `Task.milestone_id` |
@@ -70,6 +71,7 @@ digraph entities {
   ngroup   [label="NoteGroup\ntitle, colour, x, y, width, height"];
   note     [label="Note\ntext, colour, x, y, width, height,\nauthor, author_user_id,\ngroup_id, became_idea_id, became_task_id"];
   comment  [label="Comment\nauthor, body\ntask_id or note_id (exactly one)"];
+  image    [label="Image\nuuid, type, size\ntask_id or idea_id (at most one)"];
   field    [label="FieldDefinition\nkey, type, options"];
   tag      [label="Tag\nname, color"];
   view     [label="SavedView\nfilters"];
@@ -102,6 +104,8 @@ digraph entities {
   user    -> note    [label="author_user_id"];
   user    -> idea    [label="inventor_id"];
   note    -> comment [label="note_id, cascade"];
+  task    -> image   [label="task_id, set null + purge"];
+  idea    -> image   [label="idea_id, set null + purge"];
   note    -> idea    [label="became_idea_id, set null"];
   note    -> task    [label="became_task_id, set null"];
   milestone -> task  [label="milestone_id, set null"];

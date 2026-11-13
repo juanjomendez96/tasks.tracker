@@ -409,6 +409,19 @@ Besides the description, a task has:
 
 Cards show indicators for pull requests, links and output.
 
+### Images
+
+While you edit a task's description, output or a comment, or an idea's problem, outcome or notes, paste
+an image, drop one on the box or press **Add image** (on a phone it opens your photos or the camera). It
+is uploaded and goes in as `![image](/api/images/…)`, so it shows inline, as wide as the column at most;
+click it to see it full size. PNG, JPEG, GIF and WebP only, up to 10 MB. The server checks the file
+itself (not its name), removes its EXIF and other metadata (a phone photo's location goes) and keeps it
+upright. Only people who can see the task or idea can load it, there are no public links, and each upload
+is in the task's history. Removing the markdown keeps the file; deleting the task or idea (or its board or
+project) deletes its images. Promoting an idea gives the new task its own copies. Only this app's images
+load in markdown: any other image URL shows as a link. Claude sees the image URLs in `get_task` and
+`get_idea` but cannot upload. Back up the `images` volume together with the database.
+
 ### Subtasks
 
 A task can have subtasks (one level). Each one is a task in its own right: its own key, card (marked

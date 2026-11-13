@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, ClassVar, Literal
 
@@ -383,6 +384,18 @@ class SubtaskOut(TaskOut):
 
 class CommentCreate(BaseModel):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class ImageOut(BaseModel):
+    """An uploaded image (TT-071): `url` is `/api/images/<id hex>`, readable by whoever can see
+    its task or idea."""
+
+    id: uuid.UUID
+    url: str
+    content_type: str
+    width: int
+    height: int
+    size: int
 
 
 class CommentOut(ORM):

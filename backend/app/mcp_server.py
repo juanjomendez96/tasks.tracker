@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
+from app.config import settings as app_settings
 from app.db import SessionLocal
 from app.models import (
     Column,
@@ -34,6 +35,7 @@ from app.services import (
     forecast,
     home,
     ideas,
+    images,
     links,
     milestones,
     my_work,
@@ -1313,6 +1315,20 @@ async def update_task(
         return _task(await tasks.update_task(db, principal, task_id, schemas.TaskUpdate(**given)))
 
 
+async def _images(db, owner) -> list[dict]:
+    """The owner's images (TT-071): absolute URLs, readable with the same token as a bearer."""
+    return [
+        {
+            "url": app_settings.tracker_public_url + images.url_of(i.id),
+            "content_type": i.content_type,
+            "width": i.width,
+            "height": i.height,
+            "size": i.size,
+        }
+        for i in await images.list_for(db, owner)
+    ]
+
+
 @tool
 async def get_task(task_id: int | str) -> dict:
     """One task in full, including its output, its links to other tasks and its comments.
@@ -1335,6 +1351,7 @@ async def get_task(task_id: int | str) -> dict:
             "subtasks": [
                 s.model_dump(mode="json") for s in await tasks.list_subtasks(db, principal, task_id)
             ],
+            "images": await _images(db, task),
         }
 
 
@@ -1633,10 +1650,13 @@ async def list_ideas(
 
 @tool
 async def get_idea(idea_id: int) -> dict:
-    """One idea in full, with the tasks it was promoted to (their board and column)."""
+    """One idea in full, with the tasks it was promoted to (their board and column), and its
+    images (see get_task)."""
     principal = _principal()
     async with SessionLocal() as db:
-        return (await ideas.idea_detail(db, principal, idea_id)).model_dump(mode="json")
+        detail = await ideas.idea_detail(db, principal, idea_id)
+        idea = await ideas.get_idea(db, principal, idea_id)
+        return {**detail.model_dump(mode="json"), "images": await _images(db, idea)}
 
 
 @tool

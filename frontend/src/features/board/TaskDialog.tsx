@@ -288,6 +288,7 @@ function TaskDetails({
           value={task.description}
           empty="No description yet. Click to write one."
           onSave={(description) => patch.mutateAsync({ description })}
+          images={{ kind: "task", id: task.id }}
         />
       </Section>
 
@@ -297,6 +298,7 @@ function TaskDetails({
           value={task.output}
           empty="No output yet. Click to write down what the work produced."
           onSave={(output) => patch.mutateAsync({ output })}
+          images={{ kind: "task", id: task.id }}
           frame={(content) => (
             <div className="rounded-card border border-line border-l-[3px] border-l-ok bg-surface-2/50 px-4 py-3">
               {content}

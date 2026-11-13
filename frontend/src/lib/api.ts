@@ -69,6 +69,8 @@ import type {
   ProjectAccess,
   Preferences,
   SearchResults,
+  ImageOwner,
+  UploadedImage,
 } from "./types";
 
 let csrfToken = "";
@@ -92,7 +94,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: "same-origin",
     headers: {
       ...(init.method && init.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}),
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      // A Blob (an image upload, TT-071) goes as it is; the browser names its type.
+      ...(init.body && !(init.body instanceof Blob) ? { "Content-Type": "application/json" } : {}),
     },
   });
   if (!res.ok) {
@@ -115,6 +118,12 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  /** An image for a task or an idea (TT-071): the file is the body; the server checks the bytes. */
+  uploadImage: (owner: ImageOwner, file: Blob) =>
+    request<UploadedImage>(`/${owner.kind === "task" ? "tasks" : "ideas"}/${owner.id}/images`, {
+      method: "POST",
+      body: file,
+    }),
   /** ⌘K search (TT-046): tasks and ideas the caller can see; `project` ranks its rows first. */
   search: (q: string, project: string | undefined, signal?: AbortSignal) =>
     request<SearchResults>(`/search${qs({ q, project })}`, { signal }),

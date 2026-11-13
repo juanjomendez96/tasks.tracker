@@ -15,6 +15,7 @@ dependencies = [
     "segno==1.6.6",
     "cryptography==50.0.2",
     "httpx>=0.28",  # report webhooks (TT-023); already installed with mcp
+    "pillow==13.0.0",  # check and re-encode uploaded images (TT-071, ADR-0019)
 ]
 
 [dependency-groups]

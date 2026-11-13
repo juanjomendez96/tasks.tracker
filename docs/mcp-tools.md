@@ -117,7 +117,7 @@ Conventions used below:
 | Tool | Arguments | What it does |
 |---|---|---|
 | `search_tasks` | `query` (str), `project` (str), `board` (str, needs `project`), `tag` (str), `column` (str, needs `project`), `priority` (see above), `fields` (object, e.g. `{"skill": "fastapi"}`), `assignee` (str: a username, `"me"` or `"none"`), `limit` (int, `50`) | Search tasks by text, tag, priority, assignee or custom field values (exact match). |
-| `get_task` | `task_id` (key or id) | One task in full, including its output, its links to other tasks and its comments. |
+| `get_task` | `task_id` (key or id) | One task in full, including its output, its links to other tasks, its comments and its `images` (absolute URLs, type, size, width, height; TT-071). Fetch an image with the same token as a bearer. |
 | `create_task` | `project` (str), `title` (str), `description` (str, `""`), `output` (str, `""`), `pull_requests` (list of str), `board` (str), `column` (str), `priority` (see above, `medium`), `tags` (list of str), `fields` (object), `parent` (key or id), `start_date` (str, `YYYY-MM-DD`), `due_date` (str, `YYYY-MM-DD`), `milestone` (str, a milestone's name or id), `assignee` (str, a username or `"me"`) | Create a task. `board` defaults to the first board, `column` to its first column. Pass `parent` to create a subtask. `start_date` cannot be after `due_date`. `milestone` needs project admin. |
 | `update_task` | `task_id` (key or id), `title`, `description`, `output`, `pull_requests` (list of str), `priority`, `tags` (list of str), `fields` (object), `start_date` and `due_date` (str, `YYYY-MM-DD`, or `""` to clear), `parent` (key or id, or `""` to make it a normal task), `milestone` (str, a name or id, or `""` to clear), `assignee` (str, a username or `"me"`, or `""` to unassign) | Update a task. Only values you pass change; tags and pull_requests replace the list. `fields` is merged, and a null value clears that field. Setting or clearing `milestone` needs project admin; the other values need editor. |
 | `delete_task` | `task_id` (key or id) | Delete a task. Its subtasks stay, as normal tasks. There is no undo. |
@@ -148,7 +148,7 @@ Link kinds: `relates_to`, `blocks`, `blocked_by`, `causes`, `caused_by`, `duplic
 |---|---|---|
 | `add_idea` | `project` (str), `title` (str), `body` (str, `""`), `problem` (str, `""`), `outcome` (str, `""`), `impact` (int, 1-5), `effort` (int, 1-5), `links` (list of str), `tags` (list of str), `inventor` (str, a username or `"me"`, or `""` for nobody; default the caller), `fields` (object of custom field values by key, for fields that apply to ideas) | Capture an idea in a project. impact and effort are scores from 1 (low) to 5 (high). The idea returned includes `inventor` and `fields`. |
 | `update_idea` | `idea_id` (int), `title`, `body`, `problem`, `outcome`, `impact` (int), `effort` (int), `links` (list of str), `tags` (list of str), `status` (see below), `inventor` (str, a username or `"me"`, or `""` to clear), `fields` (object, merged; a null value clears that key) | Edit an idea, e.g. fill in problem and outcome after discussing it. Only passed values change. A change of inventor is an `inventor_changed` activity row; a change of field values is an `updated` row naming the keys. |
-| `get_idea` | `idea_id` (int) | One idea in full, with the tasks it was promoted to (their board and column). |
+| `get_idea` | `idea_id` (int) | One idea in full, with the tasks it was promoted to (their board and column) and its `images` (as `get_task`). |
 | `delete_idea` | `idea_id` (int) | Delete an idea. Tasks promoted from it stay. |
 | `list_ideas` | `project` (str), `status` (str), `tag` (str), `sort` (str, `newest`), `inventor` (str, a username) | List ideas. `status` is `new`, `exploring`, `promoted`, `discarded` or `open` (new and exploring). `sort` is `newest`, `impact`, `effort` or `quick_wins` (high impact for low effort first). Each idea carries its `tasks` (key, title, board, column, `done`) and `tasks_done` (TT-058): a promoted idea whose tasks are all done is finished. |
 | `promote_idea` | `idea_id` (int), `board` (str), `column` (str), `titles` (list of str) | Turn an idea into tasks on a board of its project; returns the created tasks. Without `titles` the idea becomes one task carrying its problem, outcome and notes. With `titles` it is split into one task per title. `board` defaults to the first board, `column` to its first. |
@@ -267,6 +267,8 @@ deletes (`delete_task`, `delete_comment`, `delete_idea`, `delete_note`, `delete_
 - The live event stream, and the Stop hook's keep-alive (`POST /sessions/{ref}/activity`).
 - Changing column rules (`PUT /boards/{id}/rules`): people set them in the UI; Claude reads them in
   `get_board` and follows them like a person, with no override (TT-056, D4).
+- Uploading images (`POST /tasks/{id}/images`, `POST /ideas/{id}/images`): people add them in the UI;
+  Claude reads their URLs in `get_task` and `get_idea` (TT-071, D3). `GET /images/{id}` is the file itself.
 
 `backend/tests/test_mcp_coverage.py` maps every other REST route to its tool, and fails when a new route
 has neither a tool nor a reason here.

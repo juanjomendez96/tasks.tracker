@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     tracker_public_url: str = "http://localhost:5173"
     # "off" stops the report runner in this process (tests, one-off commands).
     tracker_scheduler: str = "on"
+    # Uploaded image files (TT-071, ADR-0018): the `images` volume in compose.
+    tracker_images_dir: str = "/data/images"
 
 
 settings = Settings()

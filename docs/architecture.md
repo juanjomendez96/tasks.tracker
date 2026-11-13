@@ -11,7 +11,7 @@ Defined in [`docker-compose.yml`](../docker-compose.yml). `make up` builds and s
 | Container | What it runs | Port (host, default) |
 |---|---|---|
 | `db` | PostgreSQL 17 (`postgres:17-alpine`), data in the `pgdata` volume | `DB_PORT` (5432) |
-| `api` | FastAPI app served by uvicorn with `--reload`; runs `alembic upgrade head` before it starts | `API_PORT` (8000) |
+| `api` | FastAPI app served by uvicorn with `--reload`; runs `alembic upgrade head` before it starts; image files in the `images` volume at `/data/images` (TT-071, ADR-0018) | `API_PORT` (8000) |
 | `web` | Vite dev server for the React UI; proxies `/api` to the `api` container | `WEB_PORT` (5173) |
 
 Only the host side follows the variables (TT-034); inside the compose network the containers always use
@@ -20,7 +20,12 @@ Only the host side follows the variables (TT-034); inside the compose network th
 The `api` container waits for `db` to report healthy. Its `DATABASE_URL` points at the `db` service.
 
 The production-like file [`docker-compose.prod.yml`](../docker-compose.prod.yml) builds the UI once and
-serves it with nginx on port 8080 (`WEB_PROD_PORT`). It also runs uvicorn without `--reload` and without the source mounts.
+serves it with nginx on port 8080 (`WEB_PROD_PORT`). It also runs uvicorn without `--reload` and without the source mounts,
+but keeps the `images` volume; nginx accepts request bodies up to 11 MB on the two image upload routes only (every other route keeps its 1 MB
+default), so uploads reach the api, which refuses anything over 10 MB itself; nginx's own 413 is JSON, not its HTML page.
+
+A backup is the database **and** the `images` volume: a database restored without the volume shows
+broken images (their URLs answer 404), and files restored without their rows are never served.
 
 ## Backend layering
 
