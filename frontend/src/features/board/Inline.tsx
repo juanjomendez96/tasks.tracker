@@ -2,7 +2,9 @@ import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { ImageOwner } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AddImageButton, ImageStatus, useImageInsert } from "./Images";
 import { MarkdownBlock } from "./MarkdownBlock";
 
 /** Shows `value` straight after a save, and falls back if the server refuses the change. */
@@ -86,6 +88,7 @@ export function InlineMarkdown({
   label,
   empty,
   frame,
+  images,
 }: {
   value: string;
   onSave: (next: string) => Promise<unknown>;
@@ -93,12 +96,17 @@ export function InlineMarkdown({
   empty: string;
   /** Wrap the rendered text (used to give Output its own panel). */
   frame?: (content: ReactNode) => ReactNode;
+  /** Where pasted, dropped or picked images go (TT-071); without it the box takes text only. */
+  images?: ImageOwner;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [shown, setShown, revert] = useOptimistic(value);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const image = useImageInsert(images, box, setDraft);
 
   const save = () => {
+    if (image.uploading) return; // the image's markdown is not in the text yet
     setEditing(false);
     if (draft !== value) {
       setShown(draft);
@@ -110,6 +118,7 @@ export function InlineMarkdown({
     return (
       <div className="flex flex-col gap-2">
         <textarea
+          ref={box}
           autoFocus
           aria-label={label}
           rows={Math.min(14, Math.max(5, draft.split("\n").length + 1))}
@@ -119,17 +128,24 @@ export function InlineMarkdown({
             if (e.key === "Escape") setEditing(false);
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
           }}
+          onPaste={image.onPaste}
+          onDragOver={image.onDragOver}
+          onDrop={image.onDrop}
           className="animate-fade-in w-full resize-y rounded-chip border border-accent bg-bg/40 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none"
         />
-        <div className="flex items-center gap-2">
-          <Button type="button" size="sm" onClick={save}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" onClick={save} disabled={image.uploading}>
             Save {label.toLowerCase()}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
             Cancel
           </Button>
-          <span className="text-xs text-ink-soft">Markdown · ⌘↵ to save · Esc to cancel</span>
+          {images && <AddImageButton onPick={image.pick} disabled={image.uploading} />}
+          <span className="text-xs text-ink-soft">
+            Markdown{images ? " · paste or drop images" : ""} · ⌘↵ to save · Esc to cancel
+          </span>
         </div>
+        <ImageStatus uploading={image.uploading} error={image.error} />
       </div>
     );
 
@@ -140,7 +156,10 @@ export function InlineMarkdown({
       tabIndex={0}
       aria-label={`${label}. Click to edit`}
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest("a")) return; // links inside the text still open
+        // Clicks from a portal (the image lightbox) bubble here through React: not a click on the text.
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        // Links inside the text still open; images open their lightbox (TT-071).
+        if ((e.target as HTMLElement).closest("a, [data-image]")) return;
         setDraft(shown);
         setEditing(true);
       }}

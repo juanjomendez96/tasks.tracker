@@ -115,6 +115,7 @@ function IdeaDetails({
           value={idea.problem}
           empty="Why does this matter? Click to describe the problem."
           onSave={(problem) => patch.mutateAsync({ problem })}
+          images={{ kind: "idea", id: idea.id }}
         />
       </Section>
 
@@ -124,6 +125,7 @@ function IdeaDetails({
           value={idea.outcome}
           empty="How will you know it worked? Click to describe the outcome."
           onSave={(outcome) => patch.mutateAsync({ outcome })}
+          images={{ kind: "idea", id: idea.id }}
         />
       </Section>
 
@@ -133,6 +135,7 @@ function IdeaDetails({
           value={idea.body}
           empty="Anything else worth keeping. Click to write notes."
           onSave={(body) => patch.mutateAsync({ body })}
+          images={{ kind: "idea", id: idea.id }}
         />
       </Section>
 
