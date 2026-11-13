@@ -418,8 +418,8 @@ async def delete_task(db: AsyncSession, principal: Principal, task_id: int) -> N
     await db.delete(task)
     events.record(db, "task", task_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
-    await images.purge(db)  # its images go with it (TT-071)
     events.publish("task.deleted", {"id": task_id, "project_id": project_id}, project_id)
+    await images.purge(db)  # its images go with it (TT-071); never raises
 
 
 async def search_tasks(

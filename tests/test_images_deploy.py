@@ -45,11 +45,20 @@ class ImagesDeploy(unittest.TestCase):
                 self.assertIn("images", declared)
 
     def test_nginx_passes_uploads_up_to_the_limit(self):
-        """TEST-TT-071-15 verifies REQ-TT-071-15: the prod web server accepts over 10 MB on /api/."""
+        """TEST-TT-071-15 verifies REQ-TT-071-15: the prod web server accepts over 10 MB on the two
+        upload routes only, answers its own 413 in JSON, and keeps the default elsewhere."""
         conf = (ROOT / "frontend" / "nginx.conf").read_text()
-        found = re.search(r"client_max_body_size\s+(\d+)m;", conf)
-        self.assertIsNotNone(found, "client_max_body_size is not set")
+        blocks = dict(re.findall(r"location\s+([^{]+?)\s*\{(.*?)\n  \}", conf, re.S))
+        uploads = blocks.get(r"~ ^/api/(tasks|ideas)/[0-9]+/images$")
+        self.assertIsNotNone(uploads, "no location for the upload routes")
+        found = re.search(r"client_max_body_size\s+(\d+)m;", uploads)
+        self.assertIsNotNone(found, "client_max_body_size is not set for uploads")
         self.assertGreater(int(found.group(1)), 10)
+        self.assertIn("error_page 413", uploads)
+        self.assertEqual(conf.count("client_max_body_size"), 1, "only the upload routes go higher")
+        too_large = blocks.get("@too_large", "")
+        self.assertIn("application/json", too_large)
+        self.assertIn("return 413", too_large)
 
 
 if __name__ == "__main__":

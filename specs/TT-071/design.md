@@ -64,12 +64,19 @@ the api, in `docker-compose.yml` and again in `docker-compose.prod.yml` (which r
   then calls the service. → 201 `ImageOut {id, url, content_type, width, height, size}`.
 - `GET /api/images/{image_id}` (UUID; a malformed id is 422 from FastAPI) → `FileResponse` with the stored
   type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`,
-  `Cache-Control: private, max-age=86400`. Same origin, so the browser's `<img>` sends the session cookie;
+  `Cache-Control: private, no-cache` and `ETag: "<id hex>"` (a matching `If-None-Match` is a 304 after the
+  access check, so revoked access shows at once). Same origin, so the browser's `<img>` sends the session cookie;
   tokens work as bearer.
 - `main.py`: `TooLarge` → 413.
 - MCP coverage: the two upload routes excluded ("uploading stays in the UI, TT-071 D3"); `GET /api/images/{id}`
   excluded ("binary file; `get_task` / `get_idea` list the URLs").
-- `nginx.conf`: `client_max_body_size 11m;` in `location /api/`.
+- `nginx.conf`: a regex location for the two upload routes with `client_max_body_size 11m;` and a JSON
+  `error_page 413`; `/api/` keeps nginx's 1 MB default.
+- Security review before G4: the service checks access before reading the body (the router passes
+  `request.stream()`), reads with a hard cap, caps frames at 500, decodes at most two images at once,
+  writes animations from a frame generator, writes `.part` then renames, keeps an ICC profile only up to
+  256 KB, `images.sweep` removes row-less files over an hour old on each tick, purge runs after the
+  `*.deleted` event and never raises, and promotion skips a missing source file.
 
 ## MCP
 `get_task` and `get_idea` add `"images": [{"url", "content_type", "width", "height", "size"}]`, oldest first,

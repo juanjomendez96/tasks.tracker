@@ -46,6 +46,7 @@ async def tick() -> int:
     async with SessionLocal() as db:
         await notifications.prune(db)
         await images.purge(db)  # a backstop: images whose task or idea went in a crash (TT-071)
+        await images.sweep(db)  # files over an hour old that never got a row
         while True:
             now = clock.now()
             row = await db.scalar(

@@ -1,8 +1,9 @@
-"""Images of tasks and ideas (TT-071). Uploads are the raw bytes as the request body."""
+"""Images of tasks and ideas (TT-071). Uploads are the raw bytes as the request body; the service
+checks access before it reads them."""
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,18 +18,9 @@ DB = Depends(get_session)
 HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
-    "Cache-Control": "private, max-age=86400",
+    # Revalidate every time, so access is checked again; the ETag makes that a cheap 304.
+    "Cache-Control": "private, no-cache",
 }
-
-
-async def _body(request: Request) -> bytes:
-    """The body, read only up to one byte past the limit (the service refuses it)."""
-    data = bytearray()
-    async for chunk in request.stream():
-        data += chunk
-        if len(data) > svc.MAX_BYTES:
-            break
-    return bytes(data)
 
 
 def _out(row) -> schemas.ImageOut:
@@ -47,7 +39,7 @@ async def add_task_image(
     task_id: int, request: Request, db: AsyncSession = DB, who: Principal = WHO
 ):
     """An image for the task (PNG, JPEG, GIF or WebP, at most 10 MB), as the raw request body."""
-    return _out(await svc.add_to_task(db, who, task_id, await _body(request)))
+    return _out(await svc.add_to_task(db, who, task_id, request.stream()))
 
 
 @router.post("/ideas/{idea_id}/images", response_model=schemas.ImageOut, status_code=201)
@@ -55,11 +47,17 @@ async def add_idea_image(
     idea_id: int, request: Request, db: AsyncSession = DB, who: Principal = WHO
 ):
     """An image for the idea (PNG, JPEG, GIF or WebP, at most 10 MB), as the raw request body."""
-    return _out(await svc.add_to_idea(db, who, idea_id, await _body(request)))
+    return _out(await svc.add_to_idea(db, who, idea_id, request.stream()))
 
 
 @router.get("/images/{image_id}", response_class=FileResponse)
-async def get_image(image_id: uuid.UUID, db: AsyncSession = DB, who: Principal = WHO):
-    """The image, for people who can see its task or idea."""
+async def get_image(
+    image_id: uuid.UUID, request: Request, db: AsyncSession = DB, who: Principal = WHO
+):
+    """The image, for people who can see its task or idea. Its id never changes, so it is the ETag."""
     row = await svc.read(db, who, image_id)
-    return FileResponse(svc.path_of(row.id), media_type=row.content_type, headers=HEADERS)
+    headers = {**HEADERS, "ETag": f'"{row.id.hex}"'}
+    wanted = [t.strip() for t in request.headers.get("if-none-match", "").split(",")]
+    if headers["ETag"] in wanted:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(svc.path_of(row.id), media_type=row.content_type, headers=headers)

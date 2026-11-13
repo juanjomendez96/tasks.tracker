@@ -21,8 +21,8 @@ The `api` container waits for `db` to report healthy. Its `DATABASE_URL` points 
 
 The production-like file [`docker-compose.prod.yml`](../docker-compose.prod.yml) builds the UI once and
 serves it with nginx on port 8080 (`WEB_PROD_PORT`). It also runs uvicorn without `--reload` and without the source mounts,
-but keeps the `images` volume; nginx accepts request bodies up to 11 MB on `/api/` so image uploads reach the api,
-which refuses anything over 10 MB itself.
+but keeps the `images` volume; nginx accepts request bodies up to 11 MB on the two image upload routes only (every other route keeps its 1 MB
+default), so uploads reach the api, which refuses anything over 10 MB itself; nginx's own 413 is JSON, not its HTML page.
 
 A backup is the database **and** the `images` volume: a database restored without the volume shows
 broken images (their URLs answer 404), and files restored without their rows are never served.

@@ -271,8 +271,8 @@ async def delete_idea(db: AsyncSession, principal: Principal, idea_id: int) -> N
     await db.delete(idea)  # tasks it produced stay, with idea_id cleared
     events.record(db, "idea", idea_id, "deleted", principal, {"project_id": project_id})
     await db.commit()
-    await images.purge(db)  # its images go with it (TT-071); promoted tasks have their own copies
     events.publish("idea.deleted", {"id": idea_id, "project_id": project_id}, project_id)
+    await images.purge(db)  # its images go (TT-071; promoted tasks have their own copies)
 
 
 def _task_description(idea: Idea) -> str:

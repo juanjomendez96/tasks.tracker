@@ -23,14 +23,14 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
   - SVG, HTML sent as `image/png`, plain text, BMP, TIFF, an empty body and a truncated PNG are each refused.
 
 ### REQ-TT-071-04: Size limits
-- **Statement:** IF an upload's body is larger than 10 MB (10,485,760 bytes), THEN the system shall refuse it with 413 after reading at most one byte past the limit; and IF an image has more than 40,000,000 pixels per frame, or more than 100,000,000 pixels over all its frames, THEN the system shall refuse it with 422 before decoding the pixels.
+- **Statement:** IF an upload's body is larger than 10 MB (10,485,760 bytes), whatever its Content-Length says, THEN the system shall refuse it with 413 as soon as the limit is passed; IF an image has more than 40,000,000 pixels per frame, more than 100,000,000 pixels over all its frames, or more than 500 frames, THEN the system shall refuse it with 422 before decoding the pixels; and the system shall decode at most two images at once.
 - **Type:** security (availability)
-- **Source:** scope D2
+- **Source:** scope D2; security review before G4
 - **Acceptance criteria:**
-  - 10 MB + 1 byte is 413; a small PNG declaring 20000 x 20000 pixels is 422; nothing is stored either way.
+  - 10 MB + 1 byte is 413, also under a false small Content-Length; a small PNG declaring 20000 x 20000 pixels is 422; a 1 x 1 animation of 501 frames is 422 "Animations can have at most 500 frames" and one of 500 is kept, in GIF and WebP; five uploads at once never decode more than two; nothing is stored when refused.
 
 ### REQ-TT-071-05: Metadata is removed
-- **Statement:** WHEN an image is stored, the system shall keep only its re-encoded pixels (all frames for an animated GIF or WebP) and its ICC colour profile, after applying its EXIF orientation, so that no EXIF, XMP, comment or bytes after the image's end remain.
+- **Statement:** WHEN an image is stored, the system shall keep only its re-encoded pixels (all frames for an animated GIF or WebP) and its ICC colour profile when that is at most 256 KB, after applying its EXIF orientation, so that no EXIF, XMP, comment or bytes after the image's end remain.
 - **Type:** security (privacy)
 - **Source:** ticket "Security"; scope D7
 - **Acceptance criteria:**
@@ -45,17 +45,19 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
   - (Board roles cannot hide a board, they only change the role on it, so the read check is the task's own `get_task`.)
 
 ### REQ-TT-071-07: Images are served safely
-- **Statement:** WHEN the system returns an image, it shall send the stored content type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, and `Cache-Control: private`.
+- **Statement:** WHEN the system returns an image, it shall send the stored content type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-cache` and the image id as `ETag`; WHEN the request's `If-None-Match` names that ETag and access still holds, it shall answer 304 without the body.
 - **Type:** security
-- **Source:** risk RISK-TT-071-01
+- **Source:** risk RISK-TT-071-01, RISK-TT-071-03; security review before G4
+- **Acceptance criteria:**
+  - A matching `If-None-Match` is a 304; after the person is removed from the project the same request is a 404.
 
 ### REQ-TT-071-08: Who may upload
-- **Statement:** IF a person who may only read a task (auditor), or may not change an idea (reviewer, auditor), uploads to it, THEN the system shall answer 403 and store nothing; IF they cannot see it, THEN 404.
+- **Statement:** IF a person who may only read a task (auditor), or may not change an idea (reviewer, auditor), uploads to it, THEN the system shall answer 403 and store nothing; IF they cannot see it, THEN 404; in both cases without reading the request body. An archived project follows the same rule as any other write there (archiving does not restrict writes).
 - **Type:** security (access control)
-- **Source:** scope D6
+- **Source:** scope D6; security review before G4
 
 ### REQ-TT-071-09: Deleting the owner deletes its images
-- **Statement:** WHEN a task or an idea is deleted, directly or with its board or project, the system shall delete its image rows and files before answering; and WHEN the scheduler ticks, it shall delete any image row without an owner and its file.
+- **Statement:** WHEN a task or an idea is deleted, directly or with its board or project, the system shall delete its image rows and files before answering, and a file it cannot remove shall never fail the committed delete (it is logged by id only); and WHEN the scheduler ticks, it shall delete any image row without an owner and its file, and any file in the image directory older than one hour that has no row.
 - **Type:** functional (data, privacy)
 - **Source:** ticket "Removing"
 - **Acceptance criteria:**
@@ -90,14 +92,14 @@ _EARS wording. Status: G2 approved by the maintainer (2026-11-13). Total: 16 req
 - **Source:** ticket "Phones"
 
 ### REQ-TT-071-15: Storage and deployment
-- **Statement:** WHEN the stack runs in development or production compose, the api shall keep image files on the named `images` volume, and the production web server shall pass uploads up to the 10 MB limit to the api; and WHEN migration 0024 runs, the `images` table shall match the model and be dropped on downgrade.
+- **Statement:** WHEN the stack runs in development or production compose, the api shall keep image files on the named `images` volume, and the production web server shall pass bodies up to the 10 MB limit to the api on the two upload routes only (other routes keep nginx's default) and answer its own 413 in JSON; and WHEN migration 0024 runs, the `images` table shall match the model and be dropped on downgrade.
 - **Type:** functional (data)
 - **Source:** scope D1
 - **Acceptance criteria:**
-  - Both compose files mount `images` on the api; `nginx.conf` sets `client_max_body_size` above 10 MB; upgrade, downgrade, upgrade succeed and `alembic check` is clean.
+  - Both compose files mount `images` on the api; `nginx.conf` sets `client_max_body_size` above 10 MB only in the upload location, with a JSON 413; upgrade, downgrade, upgrade succeed and `alembic check` is clean.
 
 ### REQ-TT-071-16: Promoting an idea copies its images
-- **Statement:** WHEN an idea is promoted to one or more tasks, the system shall copy each image owned by the idea that the copied text references (`/api/images/<id>`) to every new task as a new image row and a new file, and write the copies' URLs into that task's text, leaving images of other owners as they are.
+- **Statement:** WHEN an idea is promoted to one or more tasks, the system shall copy each image owned by the idea that the copied text references (`/api/images/<id>`) to every new task as a new image row and a new file, and write the copies' URLs into that task's text, leaving images of other owners, and any whose file is missing, as they are (the promotion still succeeds).
 - **Type:** functional (data)
 - **Source:** maintainer at G2+G3 (scope D11)
 - **Acceptance criteria:**

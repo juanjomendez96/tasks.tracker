@@ -1,9 +1,13 @@
 """TT-071: images on tasks and ideas: upload, checks, access, deletion, MCP."""
 # ruff: noqa: F811  (the fixture is imported from test_permissions)
 
+import asyncio
 import io
+import os
 import re
 import struct
+import threading
+import time
 import uuid
 import zlib
 
@@ -418,3 +422,160 @@ async def test_promoting_an_idea_copies_its_images_to_the_task(team, images_dir,
     assert (await team["editor"].delete(f"/api/tasks/{task['id']}")).status_code == 204
     assert (await team["reviewer"].get(copy_url)).status_code == 404
     assert len(files(images_dir)) == 1  # the other idea's image
+
+
+def animation(fmt: str, frames: int, size=(1, 1)) -> bytes:
+    """`frames` frames that alternate between two colours (identical neighbours would be merged)."""
+    pair = [Image.new("RGB", size, (255, 0, 0)), Image.new("RGB", size, (0, 0, 255))]
+    rest = [pair[i % 2] for i in range(1, frames)]
+    return encode(pair[0], fmt, save_all=True, append_images=rest, duration=40)
+
+
+async def test_animations_have_at_most_500_frames(team, images_dir):
+    """TEST-TT-071-04 verifies REQ-TT-071-04: a frame bomb (tiny frames, many of them) is refused
+    before decoding; 500 frames are fine, in GIF and WebP."""
+    task = await a_task(team)
+    where = f"tasks/{task['id']}"
+    for fmt in ("GIF", "WEBP"):
+        bomb = await upload(team["editor"], where, animation(fmt, 501))
+        assert (bomb.status_code, bomb.json()["detail"]) == (
+            422,
+            "Animations can have at most 500 frames",
+        ), fmt
+        ok = await upload(team["editor"], where, animation(fmt, 500))
+        assert ok.status_code == 201, (fmt, ok.text)
+        stored = (images_dir / URL.match(ok.json()["url"]).group(1)).read_bytes()
+        assert Image.open(io.BytesIO(stored)).n_frames == 500
+
+
+async def test_at_most_two_images_are_decoded_at_once(team, monkeypatch):
+    """TEST-TT-071-04 verifies REQ-TT-071-04: uploads queue for the decoder (memory stays bounded)."""
+    from app.services import images
+
+    running, most, lock = 0, 0, threading.Lock()
+    real = images.clean
+
+    def slow(data):
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.2)
+        with lock:
+            running -= 1
+        return real(data)
+
+    monkeypatch.setattr(images, "clean", slow)
+    task = await a_task(team)
+    replies = await asyncio.gather(
+        *(upload(team["editor"], f"tasks/{task['id']}", png()) for _ in range(5))
+    )
+    assert [r.status_code for r in replies] == [201] * 5
+    assert most == 2
+
+
+async def test_the_body_is_read_only_after_the_access_check(team, images_dir):
+    """TEST-TT-071-08 verifies REQ-TT-071-08: someone who may not upload gets 404/403, not 413;
+    a body larger than its Content-Length says is still cut at the limit."""
+    task = await a_task(team)
+    big = b"\0" * (10 * 1024 * 1024 + 1)
+    pulled = []
+
+    async def body():
+        for i in range(4):
+            pulled.append(i)
+            yield b"\0" * (3 * 1024 * 1024)
+
+    for who, status in (("outsider", 404), ("auditor", 403)):
+        pulled.clear()
+        r = await team[who].post(f"/api/tasks/{task['id']}/images", content=body())
+        assert (r.status_code, pulled) == (status, []), who
+    lying = await team["editor"].post(
+        f"/api/tasks/{task['id']}/images",
+        content=big,
+        headers={"Content-Type": "image/png", "Content-Length": "10"},
+    )
+    assert lying.status_code == 413
+    assert files(images_dir) == []
+
+
+async def test_uploads_to_an_archived_project_follow_its_write_rule(team):
+    """TEST-TT-071-08 verifies REQ-TT-071-08: archiving changes nothing about who may write, so an
+    upload behaves like a task edit there."""
+    task = await a_task(team)
+    r = await team["pa"].patch(f"/api/projects/{team['project']['id']}", json={"archived": True})
+    assert r.status_code == 200, r.text
+    edit = await team["editor"].patch(f"/api/tasks/{task['id']}", json={"description": "x"})
+    added = await upload(team["editor"], f"tasks/{task['id']}", png())
+    assert (edit.status_code, added.status_code) == (200, 201)
+    assert (await upload(team["auditor"], f"tasks/{task['id']}", png())).status_code == 403
+
+
+async def test_a_large_colour_profile_is_dropped(team, images_dir):
+    """TEST-TT-071-05 verifies REQ-TT-071-05: an ICC profile over 256 KB is not kept."""
+    task = await a_task(team)
+    r = await upload(team["editor"], f"tasks/{task['id']}", png(icc_profile=b"\0" * 300_000))
+    assert r.status_code == 201, r.text
+    stored = (images_dir / URL.match(r.json()["url"]).group(1)).read_bytes()
+    assert "icc_profile" not in Image.open(io.BytesIO(stored)).info
+    assert len(stored) < 10_000
+
+
+async def test_the_browser_revalidates_every_time(team):
+    """TEST-TT-071-07 verifies REQ-TT-071-07: no-cache with the id as ETag; a match is a 304, and
+    after access is lost the same request is a 404."""
+    task = await a_task(team)
+    url = (await upload(team["editor"], f"tasks/{task['id']}", png())).json()["url"]
+    first = await team["reviewer"].get(url)
+    etag = first.headers["etag"]
+    assert etag == f'"{URL.match(url).group(1)}"'
+    assert first.headers["cache-control"] == "private, no-cache"
+    again = await team["reviewer"].get(url, headers={"If-None-Match": etag})
+    assert (again.status_code, again.content) == (304, b"")
+    assert again.headers["etag"] == etag
+    gone = await team["pa"].delete(
+        f"/api/projects/{team['project']['id']}/members/{team['reviewer_user'].id}"
+    )
+    assert gone.status_code == 204
+    assert (await team["reviewer"].get(url, headers={"If-None-Match": etag})).status_code == 404
+
+
+async def test_the_scheduler_removes_old_files_without_a_row(db, images_dir, team):
+    """TEST-TT-071-09 verifies REQ-TT-071-09: files with no row (a crash between writing and
+    committing) go after an hour; younger ones and files with a row stay."""
+    task = await a_task(team)
+    kept = URL.match((await upload(team["editor"], f"tasks/{task['id']}", png())).json()["url"])
+    old = time.time() - 2 * 3600
+    stray, part, fresh = uuid.uuid4().hex, uuid.uuid4().hex + ".part", uuid.uuid4().hex
+    for name in (stray, part, fresh):
+        (images_dir / name).write_bytes(b"x")
+    for name in (stray, part, kept.group(1)):
+        os.utime(images_dir / name, (old, old))
+    await scheduler.tick()
+    assert files(images_dir) == sorted([kept.group(1), fresh])
+
+
+async def test_a_file_that_cannot_be_removed_never_fails_the_delete(team, images_dir, db):
+    """TEST-TT-071-09 verifies REQ-TT-071-09: the delete is committed, so it answers 204 and the
+    row goes; the file is logged by id for the next sweep."""
+    task = await a_task(team)
+    url = (await upload(team["editor"], f"tasks/{task['id']}", png())).json()["url"]
+    path = images_dir / URL.match(url).group(1)
+    path.unlink()
+    path.mkdir()  # unlink() of a directory fails
+    assert (await team["editor"].delete(f"/api/tasks/{task['id']}")).status_code == 204
+    assert (await db.scalars(select(ImageRow))).all() == []
+
+
+async def test_promoting_with_a_missing_image_file_still_works(team, images_dir):
+    """TEST-TT-071-16 verifies REQ-TT-071-16: a source file that is gone is skipped; the task keeps
+    the idea's URL (a 404 like any missing image) and the promotion succeeds."""
+    idea = await an_idea(team)
+    url = (await upload(team["editor"], f"ideas/{idea['id']}", png())).json()["url"]
+    (images_dir / URL.match(url).group(1)).unlink()
+    await team["editor"].patch(f"/api/ideas/{idea['id']}", json={"body": f"![image]({url})"})
+    promoted = await team["editor"].post(f"/api/ideas/{idea['id']}/promote", json={})
+    assert promoted.status_code == 200, promoted.text
+    [task] = promoted.json()
+    assert url in task["description"]
+    assert (await team["editor"].get(url)).status_code == 404
