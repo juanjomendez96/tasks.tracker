@@ -4,6 +4,7 @@ import type {
   ClaudeSession,
   Column,
   ColumnRules,
+  FieldApplies,
   FieldDef,
   FieldOption,
   FieldType,
@@ -275,13 +276,14 @@ export const api = {
     request<void>(`/columns/${id}${qs({ move_to: moveTo })}`, send("DELETE")),
 
   // custom fields, tag colours, views
+  fields: (projectId: number) => request<FieldDef[]>(`/projects/${projectId}/fields`),
   createField: (
     projectId: number,
-    data: { label: string; type: FieldType; options?: FieldOption[]; show_on_card?: boolean },
+    data: { label: string; type: FieldType; options?: FieldOption[]; show_on_card?: boolean; applies_to?: FieldApplies },
   ) => request<FieldDef>(`/projects/${projectId}/fields`, send("POST", data)),
   updateField: (
     id: number,
-    data: { label?: string; options?: FieldOption[]; show_on_card?: boolean },
+    data: { label?: string; options?: FieldOption[]; show_on_card?: boolean; applies_to?: FieldApplies },
   ) => request<FieldDef>(`/fields/${id}`, send("PATCH", data)),
   deleteField: (id: number) => request<void>(`/fields/${id}`, send("DELETE")),
   tags: (projectId: number) => request<TagInfo[]>(`/projects/${projectId}/tags`),
@@ -351,8 +353,8 @@ export const api = {
   updateIdea: (
     id: number,
     data: Partial<
-      Omit<Idea, "id" | "project_id" | "created_at" | "task_count" | "inventor" | "inventor_access" | "tasks" | "tasks_done">
-    >,
+      Omit<Idea, "id" | "project_id" | "created_at" | "task_count" | "inventor" | "inventor_access" | "tasks" | "tasks_done" | "fields">
+    > & { fields?: Record<string, FieldValue | null> }, // merged; null clears a key (TT-070)
   ) => request<Idea>(`/ideas/${id}`, send("PATCH", data)),
   ideaInventors: (id: number) => request<Candidate[]>(`/ideas/${id}/inventors`),
   deleteIdea: (id: number) => request<void>(`/ideas/${id}`, send("DELETE")),

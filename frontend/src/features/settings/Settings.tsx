@@ -17,12 +17,12 @@ import { ColorPicker } from "@/components/ui/color-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api } from "@/lib/api";
 import { PRIORITIES } from "@/lib/filters";
-import { useAllBoards, useBoardView, useInvalidating, useProjects } from "@/lib/queries";
+import { useAllBoards, useBoardView, useFields, useInvalidating, useProjects } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { RuleHistory, RulesEditor, RulesSaveBar, useRulesDraft, type RulesDraft } from "@/features/board/ColumnRules";
 import { Members } from "./Members";
 import { ProjectActivity } from "./ProjectActivity";
-import type { BoardView, Board, Column, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
+import type { BoardView, Board, Column, FieldApplies, FieldDef, FieldOption, FieldType, Priority, Project } from "@/lib/types";
 
 const input = "rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent";
 
@@ -452,14 +452,30 @@ const FIELD_TYPES: { id: FieldType; label: string }[] = [
   { id: "url", label: "Link" },
 ];
 
+const APPLIES: { id: FieldApplies; label: string }[] = [
+  { id: "tasks", label: "Tasks" },
+  { id: "ideas", label: "Ideas" },
+  { id: "both", label: "Tasks and ideas" },
+];
+const covers = (applies: FieldApplies, kind: "tasks" | "ideas") => applies === kind || applies === "both";
+
 function FieldRow({ field }: { field: FieldDef }) {
   const [options, setOptions] = useState<FieldOption[]>(field.options);
   useEffect(() => setOptions(field.options), [field]);
   const update = useInvalidating(
-    (data: { label?: string; options?: FieldOption[]; show_on_card?: boolean }) => api.updateField(field.id, data),
-    ["board"],
+    (data: { label?: string; options?: FieldOption[]; show_on_card?: boolean; applies_to?: FieldApplies }) =>
+      api.updateField(field.id, data),
+    ["board", "fields", "ideas", "idea"],
   );
-  const remove = useInvalidating(() => api.deleteField(field.id), ["board"]);
+  const remove = useInvalidating(() => api.deleteField(field.id), ["board", "fields", "ideas", "idea"]);
+  const changeApplies = (next: FieldApplies) => {
+    const dropped = (["tasks", "ideas"] as const).filter((k) => covers(field.applies_to, k) && !covers(next, k));
+    if (
+      dropped.length === 0 ||
+      window.confirm(`“${field.label}” will no longer apply to ${dropped.join(" and ")}. Its value is removed from every one of them.`)
+    )
+      update.mutate({ applies_to: next });
+  };
   const patchOption = (index: number, patch: Partial<FieldOption>) =>
     setOptions(options.map((o, j) => (j === index ? { ...o, ...patch } : o)));
   const dirty = JSON.stringify(options) !== JSON.stringify(field.options);
@@ -471,15 +487,31 @@ function FieldRow({ field }: { field: FieldDef }) {
         <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-soft">
           {FIELD_TYPES.find((t) => t.id === field.type)?.label}
         </span>
-        <label className="flex items-center gap-1 text-xs text-ink-soft">
-          <input type="checkbox" checked={field.show_on_card} onChange={(e) => update.mutate({ show_on_card: e.target.checked })} />
-          Show on cards
-        </label>
+        <select
+          aria-label={`Applies to ${field.label}`}
+          value={field.applies_to}
+          onChange={(e) => changeApplies(e.target.value as FieldApplies)}
+          className={`${input} w-auto`}
+        >
+          {APPLIES.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.label}
+            </option>
+          ))}
+        </select>
+        {covers(field.applies_to, "tasks") && (
+          <label className="flex items-center gap-1 text-xs text-ink-soft">
+            <input type="checkbox" checked={field.show_on_card} onChange={(e) => update.mutate({ show_on_card: e.target.checked })} />
+            Show on cards
+          </label>
+        )}
         <Button
           variant="danger"
           size="icon"
           aria-label={`Delete field ${field.label}`}
-          onClick={() => window.confirm(`Delete “${field.label}”? Its value is removed from every task.`) && remove.mutate(undefined)}
+          onClick={() =>
+            window.confirm(`Delete “${field.label}”? Its value is removed from every task and idea.`) && remove.mutate(undefined)
+          }
         >
           <Trash2 size={14} />
         </Button>
@@ -523,24 +555,31 @@ function FieldRow({ field }: { field: FieldDef }) {
   );
 }
 
-function Fields({ project, fields }: { project: Project; fields: FieldDef[] }) {
+function Fields({ project }: { project: Project }) {
+  const fields = useFields(project.id).data ?? [];
   const [label, setLabel] = useState("");
   const [type, setType] = useState<FieldType>("text");
   const [choices, setChoices] = useState("");
   const [onCard, setOnCard] = useState(false);
+  const [applies, setApplies] = useState<FieldApplies>("tasks");
   const create = useInvalidating(
     () =>
       api.createField(project.id, {
         label: label.trim(),
         type,
-        show_on_card: onCard,
+        show_on_card: onCard && covers(applies, "tasks"),
+        applies_to: applies,
         options: type === "select" ? choices.split(",").map((v) => v.trim()).filter(Boolean).map((value) => ({ value, color: null })) : [],
       }),
-    ["board"],
+    ["board", "fields", "idea", "ideas"],
   );
   const ready = label.trim() && (type !== "select" || choices.split(",").some((v) => v.trim()));
   return (
-    <Section id="fields" title="Custom fields" hint="Extra information on every task of this project, on all its boards. Claude can read and set them too.">
+    <Section
+      id="fields"
+      title="Custom fields"
+      hint="Extra information on the tasks of this project (all its boards), on its ideas, or on both. Claude can read and set them too."
+    >
       {fields.length === 0 && <p className="text-ink-soft">No custom fields yet. Add one below, e.g. “Skill practised” or “Estimate”.</p>}
       {fields.map((f) => (
         <FieldRow key={f.id} field={f} />
@@ -579,10 +618,22 @@ function Fields({ project, fields }: { project: Project; fields: FieldDef[] }) {
             <input value={choices} onChange={(e) => setChoices(e.target.value)} placeholder="fastapi, react, docker" className={input} />
           </label>
         )}
-        <label className="flex items-center gap-1 pb-2 text-xs text-ink-soft">
-          <input type="checkbox" checked={onCard} onChange={(e) => setOnCard(e.target.checked)} />
-          Show on cards
+        <label className="flex flex-col gap-1 text-xs text-ink-soft">
+          Applies to
+          <select value={applies} onChange={(e) => setApplies(e.target.value as FieldApplies)} className={input}>
+            {APPLIES.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.label}
+              </option>
+            ))}
+          </select>
         </label>
+        {covers(applies, "tasks") && (
+          <label className="flex items-center gap-1 pb-2 text-xs text-ink-soft">
+            <input type="checkbox" checked={onCard} onChange={(e) => setOnCard(e.target.checked)} />
+            Show on cards
+          </label>
+        )}
         <Button type="submit" disabled={!ready || create.isPending}>
           <Plus size={14} /> Add field
         </Button>
@@ -770,7 +821,7 @@ export function Settings() {
         {active === "boards" && <Boards project={project} boards={boards} selected={boardSlug} onPick={pickBoard} />}
         {active === "columns" && <Columns view={view} boards={boards} onPick={pickBoard} />}
         {active === "rules" && <Rules view={view} boards={boards} onPick={pickBoard} draft={rules} />}
-        {active === "fields" && <Fields project={project} fields={view.fields} />}
+        {active === "fields" && <Fields project={project} />}
         {active === "tags" && <Tags project={project} view={view} />}
         {active === "priorities" && <Priorities project={project} />}
         {active === "members" && <Members project={project} boards={boards} />}

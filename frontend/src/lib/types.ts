@@ -1,5 +1,6 @@
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type Source = "ui" | "mcp" | "api";
+export type FieldApplies = "tasks" | "ideas" | "both"; // what a custom field is for (TT-070)
 export type FieldType = "text" | "number" | "select" | "date" | "checkbox" | "url";
 export type FieldValue = string | number | boolean;
 
@@ -74,6 +75,7 @@ export interface FieldDef {
   options: FieldOption[];
   position: number;
   show_on_card: boolean;
+  applies_to: FieldApplies;
 }
 
 export interface TagInfo {
@@ -246,6 +248,7 @@ export interface Idea {
   inventor_id: number | null; // TT-047
   inventor: string | null; // the inventor's username
   inventor_access: boolean; // false once the inventor can no longer see the project
+  fields: Record<string, FieldValue>; // custom field values by key (TT-070)
   tasks: IdeaTaskRef[]; // the tasks it was turned into (TT-058)
   tasks_done: number; // how many of them are in a done column
 }

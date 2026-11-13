@@ -251,7 +251,9 @@ there. Ideas, Canvas, Roadmap and Analytics are the tabs next to it. Open a proj
   Deleting a column asks where its tasks go; no task is ever deleted. Others see the board without these
   controls.
 - **Rules** of each board: conditions a task must meet to enter a column (see Column rules below).
-- **Custom fields** shared by all boards of the project: text, number, choice, date, checkbox, link.
+- **Custom fields** shared by all boards of the project: text, number, choice, date, checkbox, link. Each
+  one applies to **Tasks**, **Ideas** or **Tasks and ideas** (set when you add it and changeable on its row;
+  narrowing or deleting one asks first and removes its values where it no longer applies).
 - **Tag colours** and **priority colours**, and the project's **accent colour**.
 - **Key**: the prefix of the project's task keys (see below).
 
@@ -441,7 +443,11 @@ you click any part (title, problem, outcome, notes, status, scores, tags, links)
   On a phone it shows one status at a time, with a picker on each card.
 - **Progress**: an idea turned into tasks shows "3 tasks · 2 done" with a link to each task, and its badge
   reads **Done** once all of them are in a done column (its status stays Turned into tasks).
-- **Make tasks** puts an idea on a board of its project as one task, or splits it into several.
+- **Custom fields**: the project's fields that apply to ideas (Settings → Custom fields) show under
+  **Details** in the idea's right rail, click to edit, with the same types as a task's. Claude sets them
+  with `fields` on `add_idea` and `update_idea`.
+- **Make tasks** puts an idea on a board of its project as one task, or splits it into several. Values of
+  fields that apply to tasks and ideas are copied to the new tasks.
 - **Quick wins first** sorts high impact / low effort to the top. Filter by tag or by inventor.
 
 ### Views and filters
