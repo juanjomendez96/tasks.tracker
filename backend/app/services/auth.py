@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import PendingLogin, RecoveryCode, TotpCredential, User, UserSession
 from app.services import audit, clock, crypto, passwords, totp
 from app.services.errors import Forbidden, Unauthenticated
-from app.services.users import normalize_username
+from app.services.usernames import normalize_username
 
 PENDING_FOR = timedelta(minutes=5)
 RECOVERY_CODES = 10
