@@ -99,6 +99,11 @@ the api, in `docker-compose.yml` and again in `docker-compose.prod.yml` (which r
 - `TaskComments`: the compose box gets the same handlers and button with `{task: id}`; canvas note threads
   do not (D4).
 
+## SOUP
+| Component | Version | Licence | Use | Known issues (checked 2026-11-13) |
+|---|---|---|---|---|
+| Pillow | 13.0.0 (PyPI, 2026-10-16) | MIT-CMU | decode PNG/JPEG/GIF/WebP, re-encode (ADR-0019) | none: `pip-audit` and OSV list no advisory |
+
 ## Rejected alternatives
 - Bytes in Postgres (`bytea`): rejected at G1 (D1); backups grow, every read goes through the database.
 - Owner FKs with `ON DELETE CASCADE` and file removal in each delete path: four places to keep in step, and a
