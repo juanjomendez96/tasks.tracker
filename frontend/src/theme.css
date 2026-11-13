@@ -488,3 +488,21 @@ h3 {
     break-inside: avoid;
   }
 }
+
+/*
+ * A field with an unsaved draft (TT-072): a dashed border and a note-yellow tint, so it never reads as
+ * saved text. Only theme tokens; tests/test_draft_contrast.py checks ink on both in every preset.
+ */
+.draft-field {
+  border: 1px dashed var(--ink-soft);
+  background: color-mix(in srgb, var(--note-yellow) 55%, var(--surface));
+}
+/* Links in a draft are drawn in ink and underlined: the accent colour misses 4.5:1 on the tint. */
+.draft-field a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.draft-badge {
+  background: var(--note-yellow);
+  color: var(--ink);
+}

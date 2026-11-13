@@ -15,6 +15,7 @@ import { ColumnSwitcher } from "@/features/board/ColumnSwitcher";
 import { usePhone } from "@/lib/hooks";
 import type { Idea, IdeaStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DraftMarker } from "../board/DraftParts";
 import { IdeaNumber, IdeaPreview, Progress } from "./IdeaParts";
 import { ORDER, STATUSES, StatusBadge } from "./status";
 
@@ -185,7 +186,7 @@ function CardBody({ idea, dragging, footer }: { idea: Idea; dragging?: boolean; 
       )}
     >
       <p className="leading-snug break-words">
-        {idea.title} <IdeaNumber id={idea.id} />
+        {idea.title} <IdeaNumber id={idea.id} /> <DraftMarker prefix={`idea:${idea.id}:`} />
       </p>
       <IdeaPreview text={idea.problem} lines={2} />
       <div className="flex flex-wrap items-center gap-1">

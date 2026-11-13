@@ -422,6 +422,26 @@ project) deletes its images. Promoting an idea gives the new task its own copies
 load in markdown: any other image URL shows as a link. Claude sees the image URLs in `get_task` and
 `get_idea` but cannot upload. Back up the `images` volume together with the database.
 
+### Drafts
+
+Text you type into a task or an idea is kept as a **draft** until you save or discard it, so closing the
+dialog, pressing Escape or reloading loses nothing. Drafts cover a task's title, description, output and
+new comment, an idea's title, problem, expected outcome and notes, and the New idea and New personal task
+dialogs. Pickers and dates still save at once.
+
+- **A draft looks different from a saved field**: a dashed border and a yellow tint, a **Draft** badge and
+  a sentence ("Draft — not saved", then "Saving…" and "Saved"), so it is never colour alone. Reopen the
+  task and the field shows the draft with **Continue editing**, **Save** and **Discard**.
+- **Closing keeps drafts, with no prompt.** The dialog says how many it holds ("2 drafts"), and a card, an
+  idea row or board card and a row of My tasks show a small **Draft** mark while you have one.
+- **A change from elsewhere never overwrites a draft.** If the saved text changed while you had a draft
+  (another person, Claude or another tab), the field says so and offers **Show saved version**, **Keep my
+  draft** and **Discard**; Save then reads **Save anyway**.
+- **Where drafts live**: in this browser only, under your username, for up to 30 days (at most 50 drafts,
+  100,000 characters each). They do not follow you to another browser or device. If the browser cannot
+  keep one, the field says so. **Sign out deletes your drafts** from the browser; a session that merely
+  ends (it expires after 12 hours) keeps them.
+
 ### Subtasks
 
 A task can have subtasks (one level). Each one is a task in its own right: its own key, card (marked

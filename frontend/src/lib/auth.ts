@@ -1,5 +1,6 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, setCsrfToken } from "./api";
+import { removeAllDrafts } from "./drafts";
 import type { Me } from "./types";
 
 /** The signed-in user, `null` when nobody is signed in, `undefined` while we find out. */
@@ -30,6 +31,10 @@ export function useSignedIn() {
 export function useSignOut() {
   const qc = useQueryClient();
   return async () => {
+    // Drafts are plain text in a browser someone else may use next: Sign out takes them along (a session
+    // that merely ends keeps them, TT-072).
+    const me = qc.getQueryData<Me | null>(["me"]);
+    if (me) removeAllDrafts(me.username);
     await api.signOut();
     qc.setQueryData(["me"], null);
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });

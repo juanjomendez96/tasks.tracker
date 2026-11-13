@@ -1,11 +1,13 @@
 import { ChevronDown, Pencil, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ImageOwner } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DRAFT_BUTTON, DRAFT_QUIET, DraftNotes, DraftPanel, DraftStatus } from "./DraftParts";
 import { AddImageButton, ImageStatus, useImageInsert } from "./Images";
 import { MarkdownBlock } from "./MarkdownBlock";
+import { useDraft } from "./useDraft";
 
 /** Shows `value` straight after a save, and falls back if the server refuses the change. */
 function useOptimistic<T>(value: T) {
@@ -22,6 +24,7 @@ export function InlineText({
   className,
   placeholder = "Click to add",
   children,
+  draftKey,
 }: {
   value: string;
   onSave: (next: string) => Promise<unknown>;
@@ -29,37 +32,73 @@ export function InlineText({
   className?: string;
   placeholder?: string;
   children?: (shown: string) => ReactNode;
+  /** Keep what is typed as a draft under this key until it is saved or discarded (TT-072). */
+  draftKey?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [shown, setShown, revert] = useOptimistic(value);
   const cancelled = useRef(false);
+  const field = useDraft(draftKey, value);
+  const send = (next: string) => {
+    setShown(next);
+    field.run(onSave(next)).catch(revert);
+  };
 
   const finish = () => {
     setEditing(false);
     const next = draft.trim();
-    if (cancelled.current || !next || next === value) return;
-    setShown(next);
-    onSave(next).catch(revert);
+    if (cancelled.current) return; // Escape: a draft stays
+    if (!next) return field.discard();
+    if (next === value) return field.discard(); // typed back to what is saved (spaces trimmed): no draft
+    send(next);
   };
 
   if (editing)
     return (
-      <input
-        autoFocus
-        aria-label={label}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={finish}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") {
-            cancelled.current = true;
-            e.currentTarget.blur();
-          }
+      <>
+        <input
+          autoFocus
+          aria-label={label}
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            field.change(e.target.value);
+          }}
+          onBlur={finish}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              cancelled.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+          className={cn(
+            "animate-fade-in w-full rounded-chip border border-accent bg-bg/40 px-1.5 py-0.5 outline-none",
+            field.has && "draft-field",
+            className,
+          )}
+        />
+        <DraftNotes field={field} saved={children ? children(value) : value} />
+      </>
+    );
+  const text = (t: string) => (children ? children(t) : t);
+  if (field.has)
+    return (
+      <DraftPanel
+        label={label}
+        field={field}
+        saved={text(value)}
+        onContinue={() => {
+          cancelled.current = false;
+          setDraft(field.text);
+          setEditing(true);
         }}
-        className={cn("animate-fade-in w-full rounded-chip border border-accent bg-bg/40 px-1.5 py-0.5 outline-none", className)}
-      />
+        onSave={() => (field.text.trim() ? send(field.text.trim()) : field.discard())}
+        className={className}
+      >
+        {text(field.text)}
+      </DraftPanel>
     );
   return (
     <button
@@ -77,6 +116,7 @@ export function InlineText({
     >
       <span className="min-w-0 flex-1 break-words">{children ? children(shown) : shown || placeholder}</span>
       <Pencil size={13} className="mt-1.5 shrink-0 text-ink-soft opacity-0 group-hover/inline:opacity-100" />
+      {field.state === "saved" && <DraftStatus field={field} />}
     </button>
   );
 }
@@ -89,6 +129,7 @@ export function InlineMarkdown({
   empty,
   frame,
   images,
+  draftKey,
 }: {
   value: string;
   onSave: (next: string) => Promise<unknown>;
@@ -98,20 +139,33 @@ export function InlineMarkdown({
   frame?: (content: ReactNode) => ReactNode;
   /** Where pasted, dropped or picked images go (TT-071); without it the box takes text only. */
   images?: ImageOwner;
+  /** Keep what is typed as a draft under this key until it is saved or discarded (TT-072). */
+  draftKey?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [shown, setShown, revert] = useOptimistic(value);
   const box = useRef<HTMLTextAreaElement>(null);
-  const image = useImageInsert(images, box, setDraft);
+  const field = useDraft(draftKey, value);
+  // Every change of the text, typed or an image's markdown arriving later, also updates the draft.
+  const latest = useRef(draft);
+  latest.current = draft;
+  const setText: Dispatch<SetStateAction<string>> = (action) => {
+    const next = typeof action === "function" ? action(latest.current) : action;
+    latest.current = next;
+    setDraft(next);
+    field.change(next);
+  };
+  const image = useImageInsert(images, box, setText);
+  const send = (next: string) => {
+    setShown(next);
+    field.run(onSave(next)).catch(revert);
+  };
 
   const save = () => {
     if (image.uploading) return; // the image's markdown is not in the text yet
     setEditing(false);
-    if (draft !== value) {
-      setShown(draft);
-      onSave(draft).catch(revert);
-    }
+    if (draft !== value) send(draft);
   };
 
   if (editing)
@@ -123,7 +177,7 @@ export function InlineMarkdown({
           aria-label={label}
           rows={Math.min(14, Math.max(5, draft.split("\n").length + 1))}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setEditing(false);
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
@@ -131,18 +185,34 @@ export function InlineMarkdown({
           onPaste={image.onPaste}
           onDragOver={image.onDragOver}
           onDrop={image.onDrop}
-          className="animate-fade-in w-full resize-y rounded-chip border border-accent bg-bg/40 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none"
+          className={cn(
+            "animate-fade-in w-full resize-y rounded-chip border border-accent bg-bg/40 px-3 py-2 font-mono text-[13px] leading-relaxed outline-none",
+            field.has && "draft-field",
+          )}
         />
+        <DraftNotes field={field} saved={<MarkdownBlock text={value} empty={empty} />} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" onClick={save} disabled={image.uploading}>
+          <Button type="button" size="sm" className={DRAFT_BUTTON} onClick={save} disabled={image.uploading}>
             Save {label.toLowerCase()}
+            {field.stale && " anyway"}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={DRAFT_QUIET}
+            aria-label={field.enabled ? `Discard ${label.toLowerCase()} draft` : undefined}
+            onClick={() => {
+              field.discard();
+              setEditing(false);
+            }}
+          >
+            {field.enabled ? "Discard draft" : "Cancel"}
           </Button>
           {images && <AddImageButton onPick={image.pick} disabled={image.uploading} />}
           <span className="text-xs text-ink-soft">
-            Markdown{images ? " · paste or drop images" : ""} · ⌘↵ to save · Esc to cancel
+            Markdown{images ? " · paste or drop images" : ""} · ⌘↵ to save ·{" "}
+            {field.enabled ? "Esc to leave, the draft is kept" : "Esc to cancel"}
           </span>
         </div>
         <ImageStatus uploading={image.uploading} error={image.error} />
@@ -150,6 +220,26 @@ export function InlineMarkdown({
     );
 
   const content = <MarkdownBlock text={shown} empty={empty} />;
+  if (field.has) {
+    const as = (text: string) => {
+      const block = <MarkdownBlock text={text} empty={empty} />;
+      return text.trim() && frame ? frame(block) : block;
+    };
+    return (
+      <DraftPanel
+        label={label}
+        field={field}
+        saved={as(value)}
+        onContinue={() => {
+          setDraft(field.text);
+          setEditing(true);
+        }}
+        onSave={() => send(field.text)}
+      >
+        {as(field.text)}
+      </DraftPanel>
+    );
+  }
   return (
     <div
       role="button"
@@ -176,6 +266,7 @@ export function InlineMarkdown({
         size={13}
         className="absolute top-2 right-2 text-ink-soft opacity-0 group-hover/inline:opacity-100"
       />
+      {field.state === "saved" && <DraftStatus field={field} />}
     </div>
   );
 }

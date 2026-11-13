@@ -9,6 +9,7 @@ import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 import type { Filters, HomeData, MyBoard, MyWorkStatus, Task, TagInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BoardContext } from "../board/context";
+import { DraftMarker } from "../board/DraftParts";
 import { FilterBar } from "../board/FilterBar";
 import { AssigneeBadge } from "../board/TaskCard";
 import { TaskDialog } from "../board/TaskDialog";
@@ -82,6 +83,7 @@ function Row({
         <span title={`${task.priority} priority`} className={cn("h-2 w-2 shrink-0 rounded-full", PRIORITY_DOT[task.priority])} />
         <span className="min-w-[4.5rem] shrink-0 font-mono text-[11px] whitespace-nowrap text-ink-soft max-md:hidden">{task.key}</span>
         <span className={cn("min-w-0 flex-1 truncate text-sm", column?.is_done && "text-ink-soft line-through")}>{task.title}</span>
+        <DraftMarker prefix={`task:${task.id}:`} />
         {task.blocked && <span className="shrink-0 rounded-full bg-prio-urgent/15 px-1.5 text-[11px] font-semibold text-ink">Blocked</span>}
         {showWhere && (
           <span className="max-w-40 shrink-0 truncate rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft max-md:hidden">
