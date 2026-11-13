@@ -99,5 +99,14 @@ class Ports(unittest.TestCase):
                     self.assertRegex(line, r"\$\{(" + "|".join(PORT_VARS) + r"):-\d+\}:\d+$")
 
 
+class DevServerHosts(unittest.TestCase):
+    def test_dev_ui_answers_to_local_and_tailscale_names(self):
+        """TT-069: Vite refuses unknown Host headers; .local and the Mac's Tailscale name are allowed."""
+        config = (ROOT / "frontend" / "vite.config.ts").read_text()
+        hosts = re.search(r"allowedHosts:\s*\[([^\]]*)\]", config).group(1)
+        self.assertIn('".local"', hosts)
+        self.assertIn('"juanjos-macbook-pro.tailbf18c1.ts.net"', hosts)
+
+
 if __name__ == "__main__":
     unittest.main()

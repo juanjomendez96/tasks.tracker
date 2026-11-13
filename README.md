@@ -86,6 +86,10 @@ HTTPS, and this repository has no TLS setup.
 4. For daily phone use prefer the production build on port 8080 (`WEB_PROD_PORT`):
    `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
 
+Over Tailscale the dev UI also answers at `http://juanjos-macbook-pro.tailbf18c1.ts.net:5173`, with the
+same `BIND_ADDRESS=0.0.0.0`. Vite refuses any other host name; add one to `allowedHosts` in
+`frontend/vite.config.ts` and rebuild the web container (`make up`), since the config is part of the image.
+
 ## Connect Claude Code
 
 Claude Code signs in with a personal API token, not with a password. Create one once:
