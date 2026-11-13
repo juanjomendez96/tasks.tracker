@@ -27,6 +27,7 @@ import tempfile
 from pathlib import Path
 
 BRANCH = "pr-evidence"
+FIRST_RUN_BRANCH = "pr-evidence-first-run"  # the first-time orphan, so no local `pr-evidence` is left
 MARKER = "<!-- pr-evidence -->"
 BASE = "origin/main"
 DEFAULT_DIR = "e2e/evidence"
@@ -95,18 +96,45 @@ def build_comment(repo: str, ref: str, folder: str, files: list[str], sha: str, 
     return "\n".join(lines).rstrip() + "\n"
 
 
+def cleanup(root: Path, tree: Path) -> None:
+    """Remove the temporary worktree and the throwaway first-time branch (TT-076)."""
+    run("git", "worktree", "remove", "--force", str(tree), cwd=root, check=False)
+    shutil.rmtree(tree, ignore_errors=True)
+    run("git", "worktree", "prune", cwd=root, check=False)  # a failed remove must not pin the branch
+    run("git", "branch", "-D", FIRST_RUN_BRANCH, cwd=root, check=False)
+
+
+def sweep(root: Path) -> None:
+    """Clear what earlier failed runs left (TT-076): stale worktree records and local branches that
+    nothing has checked out. The remote branch is never touched."""
+    run("git", "worktree", "prune", cwd=root, check=False)
+    listing = run("git", "worktree", "list", "--porcelain", cwd=root, check=False)
+    live = {line[len("branch refs/heads/"):] for line in listing.splitlines() if line.startswith("branch refs/heads/")}
+    for name in (FIRST_RUN_BRANCH, BRANCH):
+        if name in live or not run("git", "rev-parse", "--verify", "-q", f"refs/heads/{name}", cwd=root, check=False):
+            continue
+        print(f"Deleting the leftover local branch {name} (an earlier run failed).", file=sys.stderr)
+        run("git", "branch", "-D", name, cwd=root, check=False)
+
+
 def prepare_worktree(root: Path) -> Path:
-    """A checkout of the evidence branch (created empty the first time), outside the project tree."""
-    path = Path(tempfile.mkdtemp(prefix="pr-evidence-"))
+    """A checkout of the evidence branch (created empty the first time), outside the project tree.
+    Only `git ls-remote` exiting 2 means the branch is missing; any other failure stops (TT-076)."""
     listed = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", "origin", BRANCH], cwd=root, capture_output=True)
-    have_remote = listed.returncode == 0
-    if have_remote:
-        run("git", "fetch", "-q", "origin", BRANCH, cwd=root)
-        run("git", "worktree", "add", "--detach", str(path), "FETCH_HEAD", cwd=root)
-    else:
-        run("git", "worktree", "add", "--detach", str(path), "HEAD", cwd=root)
-        run("git", "checkout", "--orphan", BRANCH, cwd=path)
-        run("git", "rm", "-rfq", ".", cwd=path)
+    if listed.returncode not in (0, 2):
+        sys.exit(f"Can't reach GitHub (git ls-remote exited {listed.returncode}).")
+    path = Path(tempfile.mkdtemp(prefix="pr-evidence-"))
+    try:
+        if listed.returncode == 0:
+            run("git", "fetch", "-q", "origin", BRANCH, cwd=root)
+            run("git", "worktree", "add", "--detach", str(path), "FETCH_HEAD", cwd=root)
+        else:
+            run("git", "worktree", "add", "--detach", str(path), "HEAD", cwd=root)
+            run("git", "checkout", "--orphan", FIRST_RUN_BRANCH, cwd=path)
+            run("git", "rm", "-rfq", ".", cwd=path)
+    except BaseException:
+        cleanup(root, path)
+        raise
     return path
 
 
@@ -144,6 +172,7 @@ def main() -> None:
     args = parser.parse_args()
 
     root = Path(run("git", "rev-parse", "--show-toplevel"))
+    sweep(root)
     sha = args.sha or run("git", "rev-parse", "HEAD", cwd=root)
     if args.dir:
         source = (root / args.dir) if not Path(args.dir).is_absolute() else Path(args.dir)
@@ -169,7 +198,7 @@ def main() -> None:
     try:
         ref = commit_and_push(root, tree, folder, source, files, f"evidence: PR #{pr} at {sha[:7]}")
     finally:
-        run("git", "worktree", "remove", "--force", str(tree), cwd=root, check=False)
+        cleanup(root, tree)
     url = upsert_comment(repo, pr, build_comment(repo, ref, folder, files, sha, args.tests))
     print(f"Posted {len(files)} screenshot(s) to PR #{pr}: {url}")
 
