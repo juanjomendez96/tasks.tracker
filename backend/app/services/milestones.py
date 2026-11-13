@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import schemas
 from app.models import Milestone, Project
-from app.services import events, permissions, projects
+from app.services import dates, events, permissions, projects
 from app.services.common import apply_changes
 from app.services.errors import Invalid, NotFound
 from app.services.principal import Principal
@@ -52,6 +52,7 @@ async def create_milestone(
     db: AsyncSession, principal: Principal, project_ref: int | str, data: schemas.MilestoneIn
 ) -> Milestone:
     project = await project_for_admin(db, principal, project_ref)
+    dates.check(data.target_date)
     made = Milestone(
         project_id=project.id,
         name=data.name,
@@ -78,6 +79,7 @@ async def update_milestone(
 ) -> Milestone:
     found = await get_milestone(db, principal, milestone_id)
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    dates.check(changes.get("target_date"))
     before = {key: getattr(found, key) for key in changes}
     apply_changes(found, changes)
     changed = [key for key in before if getattr(found, key) != before[key]]

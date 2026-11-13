@@ -6,7 +6,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@/*": ["../frontend/src/*"] }
   },
   "include": ["*.ts", "tests/**/*.ts"]
 }

@@ -6,6 +6,8 @@ import { type Seed, evidence, seedProject } from "../helpers";
 const DAY = 86_400_000;
 const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
 const isoIn = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+const now = new Date();
+const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const labelOf = (day: number) => {
@@ -20,6 +22,7 @@ test.beforeAll(async () => {
   seed = await seedProject("roadmap days");
   for (const [name, days] of [["m1", 3], ["m2", 4]] as const)
     await seed.api.post(`/api/projects/${seed.project.id}/milestones`, { data: { name, target_date: isoIn(days) } });
+  await seed.api.post(`/api/projects/${seed.project.id}/milestones`, { data: { name: "m0", target_date: nextMonth } });
   ids.mover = await seed.task("Move me a day", "Todo", { start_date: isoIn(1), due_date: isoIn(3) });
 });
 
@@ -44,17 +47,21 @@ test("the Days zoom gives every day a column and a label, and close milestones s
   await expect(page.getByRole("button", { name: "Days" })).toHaveAttribute("aria-pressed", "true");
   await expect(timeline).toHaveAttribute("data-px-per-day", "40");
 
-  // every day of the window is labelled, the 1st of a month names the month
+  // every day in view is labelled (TT-073: the page holds the days around the view), the 1st of a month
+  // names the month (the m0 milestone puts one in the range)
   const first = Number(await timeline.getAttribute("data-start-day"));
-  const width = Number((await timeline.boundingBox())!.width);
-  const days = Math.round(width / 40);
-  await expect(page.locator("[data-day-label]")).toHaveCount(days);
-  for (const day of [first, first + 1, dayNumber(isoIn(1))])
+  const scroller = page.getByLabel("Scrollable roadmap");
+  const left = await scroller.evaluate((el) => el.scrollLeft);
+  const width = (await timeline.locator("canvas").first().boundingBox())!.width;
+  const inView = Array.from({ length: Math.floor(width / 40) - 1 }, (_, i) => first + Math.ceil(left / 40) + i);
+  for (const day of [...inView, dayNumber(isoIn(1))])
     await expect(page.locator(`[data-day-label="${day}"]`)).toHaveText(labelOf(day));
-  const firstOfMonth = Array.from({ length: days }, (_, i) => first + i).find((d) => new Date(d * DAY).getUTCDate() === 1)!;
+  const firstOfMonth = dayNumber(nextMonth);
+  await scroller.evaluate((el, x) => (el.scrollLeft = x), (firstOfMonth - first) * 40 - 100);
   await expect(page.locator(`[data-day-label="${firstOfMonth}"]`)).toHaveText(/^1 [A-Z][a-z]{2}$/);
 
   // milestones a day apart are a day's width apart
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   const m1 = (await page.getByRole("button", { name: /^m1,/ }).boundingBox())!;
   const m2 = (await page.getByRole("button", { name: /^m2,/ }).boundingBox())!;
   expect(m2.x - m1.x).toBeGreaterThanOrEqual(39);
@@ -85,18 +92,5 @@ test("at Days, dragging a bar by one day's width moves its dates by one day", as
   expect(bodies.map((b) => JSON.parse(b))).toEqual([{ start_date: isoIn(2), due_date: isoIn(4) }]);
 });
 
-test.describe("on a high-density screen", () => {
-  test.use({ deviceScaleFactor: 2 });
-
-  test("a 24-month Days timeline still draws, at pixel ratio 1; Months keeps the screen's ratio", async ({ page }) => {
-    // TEST-TT-028-03 verifies REQ-TT-028-03.
-    await open(page, "?zoom=day&months=24");
-    const timeline = page.getByTestId("timeline");
-    await expect(timeline).toHaveAttribute("data-pixel-ratio", "1");
-    const canvas = timeline.locator("canvas").first();
-    const cssWidth = Math.round((await timeline.boundingBox())!.width);
-    expect(Number(await canvas.getAttribute("width"))).toBe(cssWidth);
-    await open(page, "?zoom=month");
-    await expect(timeline).toHaveAttribute("data-pixel-ratio", "2");
-  });
-});
+// TEST-TT-028-03 (pixel ratio 1 for a huge canvas) is superseded by TEST-TT-073-07 in roadmap-range.spec.ts:
+// the canvas is now the size of the view, always at the screen's ratio.

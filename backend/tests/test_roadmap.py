@@ -11,7 +11,7 @@ from app.models import Board, Column, Idea, Milestone, Task, TaskLink
 from app.services import events
 from tests.test_permissions import team  # noqa: F401  (a project with a member of every role)
 
-# A Wednesday, noon UTC. The default window is the 6 months from 2026-10-01 to 2027-03-31.
+# A Wednesday, noon UTC.
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 
 
@@ -142,14 +142,14 @@ async def test_one_bar_per_dated_task_in_its_board_lane(client, project, seed):
     created = await seed.task("From creation", due="2026-11-12", created="2026-11-02T08:00:00")
     await seed.task("On ops", board=second["slug"], due="2026-11-15")
     await seed.task("No due date")  # unscheduled, no bar
-    await seed.task("Far away", start="2027-12-01", due="2028-01-01")  # outside the window
+    await seed.task("Far away", start="2027-12-01", due="2028-01-01")  # a bar too (TT-073)
     await seed.task("Tagged", due="2026-11-16", tags=["web"])
     await seed.save()
 
     data = await roadmap(client, project)
     assert [lane["board"]["slug"] for lane in data["lanes"]] == ["board", "ops"]
     # By start since TT-060: Tagged was created on 11-01, From creation on 11-02, Planned starts 11-10.
-    assert titles(data, 0) == ["Tagged", "From creation", "Planned"]
+    assert titles(data, 0) == ["Tagged", "From creation", "Planned", "Far away"]
     by_title = {b["task"]["title"]: b for b in bars(data, 0)}
     assert (by_title["Planned"]["start"], by_title["Planned"]["end"]) == (
         "2026-11-10",
@@ -162,17 +162,13 @@ async def test_one_bar_per_dated_task_in_its_board_lane(client, project, seed):
     assert by_title["Planned"]["task"]["key"] == f"{project['key']}-{planned.number:03d}"
     assert titles(data, 1) == ["On ops"]
     assert created.id in {b["task"]["id"] for b in bars(data, 0)}
-    assert "Far away" not in titles(data, 0)
-    assert data["window"] == {"start": "2026-10-01", "end": "2027-03-31"}
+    assert data["window"] == {"start": "2026-11-01", "end": "2028-01-01"}
     assert data["today"] == "2026-11-04"
 
     only_ops = await roadmap(client, project, board="ops")
     assert [lane["board"]["slug"] for lane in only_ops["lanes"]] == ["ops"]
     tagged = await roadmap(client, project, tag="web")
     assert titles(tagged, 0) == ["Tagged"]
-    wide = await roadmap(client, project, months=24)
-    assert "Far away" in titles(wide, 0)
-    assert (await client.get(f"/api/projects/{project['id']}/roadmap?months=0")).status_code == 422
     assert (
         await client.get(f"/api/projects/{project['id']}/roadmap?board=nope")
     ).status_code == 404
@@ -181,6 +177,55 @@ async def test_one_bar_per_dated_task_in_its_board_lane(client, project, seed):
     await seed.save()
     odd = {b["task"]["title"]: b for b in bars(await roadmap(client, project), 0)}["Late start"]
     assert odd["start"] == odd["end"] == "2026-11-01"
+
+
+async def test_every_dated_task_is_a_bar_whatever_its_dates(client, project, seed):
+    """TEST-TT-073-01 verifies REQ-TT-073-01: old, straddling and far tasks are all bars, uncut."""
+    await seed.task("Ancient", column="Done", start="2021-03-01", due="2021-04-15")
+    await seed.task("Last year", start="2025-09-01", due="2025-09-20")
+    await seed.task("Straddles", start="2026-07-01", due="2026-11-20")
+    await seed.task("Far ahead", start="2029-11-01", due="2029-11-21")
+    await seed.task("Only due", due="2029-05-01", created="2026-11-02T09:00:00")
+    await seed.task("No due date")
+    await seed.save()
+    got = {b["task"]["title"]: (b["start"], b["end"]) for b in bars(await roadmap(client, project))}
+    assert got == {
+        "Ancient": ("2021-03-01", "2021-04-15"),
+        "Last year": ("2025-09-01", "2025-09-20"),
+        "Straddles": ("2026-07-01", "2026-11-20"),
+        "Only due": ("2026-11-02", "2029-05-01"),
+        "Far ahead": ("2029-11-01", "2029-11-21"),
+    }
+
+
+async def test_the_window_is_the_range_of_the_data(client, project, seed):
+    """TEST-TT-073-02 verifies REQ-TT-073-02: from the earliest to the latest of today, the bars and
+    the milestones; there is no `months` any more."""
+
+    async def window(**filters):
+        got = (await roadmap(client, project, **filters))["window"]
+        return got["start"], got["end"]
+
+    assert await window() == ("2026-11-04", "2026-11-04")
+    await seed.task("Old", start="2024-02-03", due="2024-03-01", tags=["old"])
+    await seed.save()
+    assert await window() == ("2024-02-03", "2026-11-04")
+    await seed.milestone("Launch", "2028-06-30")
+    await seed.task("Later", due="2029-01-01")
+    await seed.save()
+    assert await window() == ("2024-02-03", "2029-01-01")
+    await seed.milestone("Kickoff", "2023-01-01")
+    await seed.save()
+    assert await window() == ("2023-01-01", "2029-01-01")
+    # the filters narrow the bars, and the window follows them; milestones are always drawn
+    assert await window(tag="old") == ("2023-01-01", "2028-06-30")
+    data = await roadmap(client, project)
+    # `months` is gone: the API ignores it, the MCP tool does not offer it
+    assert await roadmap(client, project, months=1) == data
+    from app.mcp_server import mcp
+
+    tool = {t.name: t for t in await mcp.list_tools()}["get_roadmap"]
+    assert "months" not in tool.input_schema["properties"]
 
 
 async def test_done_and_overdue_flags(client, project, seed):
@@ -441,9 +486,8 @@ async def test_get_roadmap_returns_what_the_page_gets(client, project, seed):
     for filters in (
         {},
         {"board": "ops"},
-        {"months": 12},
         {"tag": "web"},
-        {"board": "board", "tag": "web", "months": 3},
+        {"board": "board", "tag": "web"},
     ):
         rest = await roadmap(client, project, **filters)
         via_mcp = payload(await call("get_roadmap", project=project["slug"], **filters))
@@ -458,8 +502,6 @@ async def test_mcp_errors_are_tool_errors(client, project):
 
     from tests.mcp_helpers import call
 
-    with pytest.raises(ToolError, match="months"):
-        await call("get_roadmap", project=project["slug"], months=99)
     with pytest.raises(ToolError, match="not found"):
         await call("get_roadmap", project="nope")
     with pytest.raises(ToolError, match="not found"):

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Milestones } from "./Milestones";
 import { Panels } from "./Panels";
 import { Timeline, type Reschedule } from "./Timeline";
-import { DEFAULT_MONTHS, MONTHS, readParams, useRoadmap, ZOOMS } from "./useRoadmap";
+import { readParams, useRoadmap, ZOOMS } from "./useRoadmap";
 import { useDialogParam, useSetSearchParam } from "@/lib/searchParams";
 
 const field = "rounded-chip border border-line bg-surface px-2.5 py-1.5 outline-none focus:border-accent";
@@ -46,7 +46,7 @@ const asBar = (item: RoadmapUnscheduled): RoadmapBar => ({
   status_rank: 0,
 });
 
-/** /p/:slug/roadmap, for project admins. Zoom, board, tag, milestone and window live in the URL. */
+/** /p/:slug/roadmap, for project admins. Zoom, board, tag and milestone live in the URL. */
 export function RoadmapPage() {
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
@@ -61,7 +61,7 @@ export function RoadmapPage() {
   const [highlight, setHighlight] = useState<number | null>(null);
   const dialog = useDialogParam("task");
 
-  const { zoom, months, filters } = readParams(params);
+  const { zoom, filters } = readParams(params);
   const allowed = project?.my_role === "admin";
   const { data: roadmap, error, isPlaceholderData } = useRoadmap(slug, filters, allowed);
   // ?task=ID is the open dialog (TT-057): a bar, else an unscheduled task; anything else opens nothing.
@@ -132,16 +132,6 @@ export function RoadmapPage() {
             {roadmap?.milestones.map((m) => (
               <option key={m.id} value={String(m.id)}>
                 {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
-          Window
-          <select value={months} onChange={(e) => set("months", e.target.value === String(DEFAULT_MONTHS) ? "" : e.target.value)} className={field}>
-            {MONTHS.map((m) => (
-              <option key={m} value={m}>
-                {m} months
               </option>
             ))}
           </select>

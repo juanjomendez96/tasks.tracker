@@ -398,7 +398,8 @@ and its pull requests.
 Besides the description, a task has:
 
 - **Start**: an optional start date. The task's bar on the roadmap begins there. A start date cannot be
-  after the due date.
+  after the due date, and start, due and milestone dates lie between 1900 and 2199 (so a mistyped year is
+  refused rather than stretching the roadmap).
 - **Milestone**: the one milestone of the project the task belongs to, such as a release. Project admins
   choose it. Everyone else sees it as read-only text.
 - **Output**: what the work produced, in markdown.
@@ -611,7 +612,12 @@ shows the planned work on a timeline:
 - **Today line**: a vertical line at today's date. An overdue task has a warning segment from its due
   date to that line.
 - **Filters**: a board, a tag and a milestone (or "No milestone"), kept in the URL.
-- **Zoom**: day, week, month or quarter, and a window of 1 to 24 months. Days labels every day, so milestones a day apart stand apart.
+- **Zoom**: day, week, month or quarter. Days labels every day, so milestones a day apart stand apart.
+- **Range**: the timeline reaches every dated task and milestone, however old or far ahead, with a margin
+  before the first and after the last (one unit of the zoom, a week at Days). It opens around today, and
+  **Today** above the timeline scrolls back there. Scroll with the wheel, the trackpad, the scrollbars or a
+  swipe, or drag an empty part of the timeline. Clicking a task in the list, or reaching it with the
+  keyboard, scrolls to its bar.
 - **Milestones**: a marker at each target date, with the done and total count of its tasks. A milestone
   is late when its date has passed and tasks in it are still open. Select a milestone to highlight its
   tasks.

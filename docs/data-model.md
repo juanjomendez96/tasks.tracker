@@ -261,6 +261,9 @@ A milestone is a named target of one project, such as a release. Migration `0011
 - `Task.start_date` is optional. The roadmap starts a task's bar there, or on the day the task was created
   when there is no start date. A start date cannot be after the due date (the service answers 422, naming
   both dates).
+- Start, due and milestone target dates lie between 1900 and 2199 (TT-073, `services/dates.py`): anything
+  else is refused with "Dates must be between 1900 and 2199" (422, or a ToolError over MCP). Only the dates
+  being set are checked, so an older row outside that range can still be edited and fixed.
 - `Task.milestone_id` points at a milestone of the same project, or is null. A task has at most one
   milestone. The database enforces the foreign key, and the service enforces the project.
 - Deleting a milestone keeps its tasks: `milestone_id` is set to null (`ON DELETE SET NULL`).

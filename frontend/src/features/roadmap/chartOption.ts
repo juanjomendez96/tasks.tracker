@@ -1,59 +1,13 @@
 import type { Palette } from "@/features/analytics/Chart";
 import type { ChartOption } from "@/features/analytics/echarts";
-import type { Roadmap, RoadmapBar, Zoom } from "@/lib/types";
-import { BAR_H, ROW, dayOf, statusColor, flatten, layoutFor, ticksFor, type Layout, type Row } from "./model";
+import { BAR_H, ROW, dayOf, statusColor, type Ghost, type Item, type Plan, type View } from "./model";
 
-type BarItem = { t: "bar"; row: number; bar: RoadmapBar };
+export type { Ghost, Plan };
 
-/** What the canvas draws, one entry per element: the chart's data index is an index here. */
-export type Item =
-  | { t: "band"; row: number }
-  | { t: "tick"; day: number; major: boolean }
-  | BarItem
-  | { t: "dep"; from: BarItem; to: BarItem; conflict: boolean }
-  | { t: "milestone"; day: number; id: number; late: boolean }
-  | { t: "today"; day: number };
-
-/** The preview of a bar while it is being dragged. Read by the chart each time it draws. */
-export interface Ghost {
-  row: number;
-  start: number;
-  end: number;
-}
-
-export interface Plan {
-  rows: Row[];
+export interface Frame {
+  /** The part of the timeline the canvas shows, and what it draws there (TT-073). */
+  view: View;
   items: Item[];
-  layout: Layout;
-  /** The bar of each task on the roadmap. */
-  bars: Map<number, BarItem>;
-}
-
-/** Everything that depends on the data and the zoom, and nothing on the theme. */
-export function planFor(roadmap: Roadmap, zoom: Zoom, available = 0): Plan {
-  const rows = flatten(roadmap);
-  const layout = layoutFor(roadmap, zoom, available);
-  const bars = new Map<number, BarItem>();
-  rows.forEach((r, row) => r.kind === "bar" && bars.set(r.bar.task.id, { t: "bar", row, bar: r.bar }));
-
-  const items: Item[] = [];
-  rows.forEach((r, row) => r.kind === "lane" && items.push({ t: "band", row }));
-  for (const tick of ticksFor(zoom, layout.startDay, layout.endDay - 1))
-    items.push({ t: "tick", day: tick.day, major: tick.major });
-  for (const m of roadmap.milestones)
-    items.push({ t: "milestone", day: dayOf(m.target_date), id: m.id, late: m.late });
-  items.push({ t: "today", day: dayOf(roadmap.today) });
-  for (const d of roadmap.dependencies) {
-    const from = bars.get(d.from_id);
-    const to = bars.get(d.to_id);
-    if (from && to) items.push({ t: "dep", from, to, conflict: d.conflict });
-  }
-  items.push(...bars.values());
-  return { rows, items, layout, bars };
-}
-
-export interface View {
-  plan: Plan;
   today: number;
   /** Milestone whose tasks are highlighted; the others dim. */
   highlight: number | null;
@@ -67,17 +21,20 @@ interface CoordApi {
 
 const FONT = "600 11px 'DM Sans', ui-sans-serif, system-ui, sans-serif";
 
-/** The ECharts option: one custom series for the plan, one for the ghost shown while dragging. */
-export function optionFor(view: View, palette: Palette, ghost: { current: Ghost | null }): ChartOption {
-  const { items, layout, rows } = view.plan;
-  const total = Math.max(rows.length, 1);
+/**
+ * The ECharts option for one view: the axes span only the view's days and rows (the canvas is the size
+ * of the view), one custom series draws its items, another the ghost shown while dragging.
+ */
+export function optionFor(view: Frame, palette: Palette, ghost: { current: Ghost | null }): ChartOption {
+  const { items } = view;
+  const { startDay, endDay, firstRow, lastRow } = view.view;
 
   const draw = (params: { dataIndex: number }, api: CoordApi) => {
     const item = items[params.dataIndex];
     const x = (day: number) => api.coord([day, 0])[0];
-    const cy = (row: number) => api.coord([layout.startDay, row + 0.5])[1];
-    const top = api.coord([layout.startDay, 0])[1];
-    const bottom = api.coord([layout.startDay, total])[1];
+    const cy = (row: number) => api.coord([startDay, row + 0.5])[1];
+    const top = api.coord([startDay, firstRow])[1];
+    const bottom = api.coord([startDay, lastRow])[1];
     const line = (day: number, style: Record<string, unknown>, z2: number) => ({
       type: "line",
       silent: true,
@@ -91,7 +48,7 @@ export function optionFor(view: View, palette: Palette, ghost: { current: Ghost 
           type: "rect",
           silent: true,
           z2: 0,
-          shape: { x: x(layout.startDay), y: cy(item.row) - ROW / 2, width: x(layout.endDay) - x(layout.startDay), height: ROW },
+          shape: { x: x(startDay), y: cy(item.row) - ROW / 2, width: x(endDay) - x(startDay), height: ROW },
           style: { fill: palette.surface2 },
         };
       case "tick":
@@ -176,7 +133,7 @@ export function optionFor(view: View, palette: Palette, ghost: { current: Ghost 
     if (!g) return null;
     const x0 = api.coord([g.start, 0])[0];
     const x1 = api.coord([g.end + 1, 0])[0];
-    const y = api.coord([layout.startDay, g.row + 0.5])[1];
+    const y = api.coord([startDay, g.row + 0.5])[1];
     return {
       type: "rect",
       silent: true,
@@ -188,15 +145,15 @@ export function optionFor(view: View, palette: Palette, ghost: { current: Ghost 
 
   return {
     grid: { left: 0, right: 0, top: 0, bottom: 0 },
-    xAxis: { type: "value", min: layout.startDay, max: layout.endDay, show: false },
-    yAxis: { type: "value", min: 0, max: total, inverse: true, show: false },
+    xAxis: { type: "value", min: startDay, max: endDay, show: false },
+    yAxis: { type: "value", min: firstRow, max: lastRow, inverse: true, show: false },
     tooltip: { show: false },
     series: [
       {
         id: "plan",
         type: "custom",
         renderItem: draw,
-        data: items.map((it) => [layout.startDay, "row" in it ? it.row : 0]),
+        data: items.map((it) => [startDay, "row" in it ? it.row : 0]),
         encode: { x: 0, y: 1 },
         clip: true,
       },
@@ -204,7 +161,7 @@ export function optionFor(view: View, palette: Palette, ghost: { current: Ghost 
         id: "ghost",
         type: "custom",
         renderItem: drawGhost,
-        data: [[layout.startDay, 0]],
+        data: [[startDay, 0]],
         encode: { x: 0, y: 1 },
         silent: true,
         clip: true,

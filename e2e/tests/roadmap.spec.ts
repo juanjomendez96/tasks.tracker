@@ -173,23 +173,21 @@ test.describe("the timeline", () => {
     await evidence(page, "roadmap-overview");
   });
 
-  test("zoom, board and window are kept in the URL", async ({ page }) => {
-    // TEST-TT-010-23 verifies REQ-TT-010-22.
+  test("zoom and board are kept in the URL; there is no window to pick (TT-073)", async ({ page }) => {
+    // TEST-TT-010-23 verifies REQ-TT-010-22; REQ-TT-073-02: no Window select.
     await open(page);
     const timeline = page.getByTestId("timeline");
     await expect(timeline).toHaveAttribute("data-px-per-day", "6");
+    await expect(page.getByRole("combobox", { name: "Window" })).toHaveCount(0);
     await page.getByRole("button", { name: "Weeks" }).click();
     await expect(page).toHaveURL(/zoom=week/);
     await expect(timeline).toHaveAttribute("data-px-per-day", "16");
     await page.getByRole("combobox", { name: "Board" }).selectOption({ label: "Ops" });
     await expect(page).toHaveURL(/board=ops/);
-    await page.getByRole("combobox", { name: "Window" }).selectOption("12");
-    await expect(page).toHaveURL(/months=12/);
     await expect(page.getByRole("list", { name: "Tasks on the roadmap" }).getByRole("button")).toHaveCount(1);
     await page.reload();
     await expect(page.getByRole("button", { name: "Weeks" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("ops");
-    await expect(page.getByRole("combobox", { name: "Window" })).toHaveValue("12");
     await expect(page.getByTestId("timeline")).toHaveAttribute("data-px-per-day", "16");
     await expect(page.getByRole("button", { name: /Deploy it/ })).toBeVisible();
     await page.getByRole("combobox", { name: "Board" }).selectOption("");
@@ -267,7 +265,7 @@ test.describe("the timeline", () => {
     await section.getByLabel("Target date", { exact: true }).fill(isoIn(400));
     await section.getByRole("button", { name: "Add milestone" }).click();
     await expect(section.getByRole("button", { name: /Name of Beta/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Beta/ })).toHaveCount(0); // a year away: outside the window
+    await expect(page.getByRole("button", { name: /^Beta/ })).toHaveCount(1); // a year away: the range reaches it (TT-073)
     await section.getByRole("button", { name: /Name of Beta/ }).click();
     await section.getByLabel("Name of Beta").fill("Beta 2");
     await section.getByLabel("Name of Beta").press("Enter");
@@ -415,9 +413,10 @@ test.describe("dependencies", () => {
     };
     expect((await along(ids.clash, ids.bad)).some(red)).toBeTruthy();
     expect((await along(ids.fine, ids.ok)).some(red)).toBeFalsy();
-    // the blocked task's bar has a red outline, the other one has none
+    // the blocked task's bar has a red outline, the other one has none: look just left of the fill and
+    // above the arrowhead, where only the outline is (the fill's colour would win on the edge itself)
     const edge = async (id: number) =>
-      inkAt(page, box.x + ((await attr(id, "data-start")) - first) * ppd, box.y + ((await row(id)) + 0.5) * 28, 1);
+      inkAt(page, box.x + ((await attr(id, "data-start")) - first) * ppd - 2, box.y + ((await row(id)) + 0.5) * 28 - 6, 1);
     expect(red(await edge(ids.bad))).toBeTruthy();
     expect(red(await edge(ids.ok))).toBeFalsy();
     await evidence(page, "roadmap-conflict");

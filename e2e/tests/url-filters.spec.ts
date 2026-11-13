@@ -70,13 +70,13 @@ test("ideas: two quick changes are both kept", async ({ page }) => {
 
 test("changing one filter keeps every other URL parameter", async ({ page }) => {
   // TEST-TT-015-02 verifies REQ-TT-015-02.
-  await page.goto(`/p/${seed.project.slug}/roadmap?zoom=week&months=12`);
+  await page.goto(`/p/${seed.project.slug}/roadmap?zoom=week&milestone=none`);
   const tag = page.getByRole("combobox", { name: "Tag" });
   await expect(tag.locator('option[value="web"]')).toHaveCount(1);
   await tag.selectOption("web");
   await expect.poll(() => query(page).get("tag")).toBe("web");
   expect(query(page).get("zoom")).toBe("week");
-  expect(query(page).get("months")).toBe("12");
+  expect(query(page).get("milestone")).toBe("none");
   await tag.selectOption("");
   await expect.poll(() => query(page).get("tag")).toBeNull();
   expect(query(page).get("zoom")).toBe("week");

@@ -8,20 +8,15 @@ export const ZOOMS: { value: Zoom; label: string }[] = [
   { value: "month", label: "Months" },
   { value: "quarter", label: "Quarters" },
 ];
-export const MONTHS = [3, 6, 12, 24];
-export const DEFAULT_MONTHS = 6;
-
-/** Zoom, window and filters as the URL holds them. */
+/** Zoom and filters as the URL holds them. There is no window: the roadmap covers every dated task (TT-073). */
 export function readParams(params: URLSearchParams) {
   const zoom = ZOOMS.find((z) => z.value === params.get("zoom"))?.value ?? "month";
-  const months = MONTHS.find((m) => String(m) === params.get("months")) ?? DEFAULT_MONTHS;
   const filters: RoadmapFilters = {
     board: params.get("board") ?? undefined,
     tag: params.get("tag") ?? undefined,
     milestone: params.get("milestone") ?? undefined,
-    months: months === DEFAULT_MONTHS ? undefined : months,
   };
-  return { zoom, months, filters };
+  return { zoom, filters };
 }
 
 /** The plan for the filters. The key holds every filter; SSE events refetch it (`roadmap`). */

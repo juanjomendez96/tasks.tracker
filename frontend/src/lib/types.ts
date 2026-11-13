@@ -772,7 +772,6 @@ export interface RoadmapFilters {
   board?: string;
   tag?: string;
   milestone?: string; // a milestone id or "none" (TT-055)
-  months?: number;
 }
 export type Zoom = "day" | "week" | "month" | "quarter";
 

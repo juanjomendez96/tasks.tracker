@@ -10,6 +10,7 @@ from app.models import ActivityLog, Board, Column, LinkKind, Project, Task, User
 from app.services import (
     boards,
     column_rules,
+    dates,
     events,
     fields,
     images,
@@ -248,6 +249,7 @@ def _check_dates(start: date | None, due: date | None) -> None:
 
 async def create_task(db: AsyncSession, principal: Principal, data: schemas.TaskCreate) -> Task:
     project = await projects.get_project(db, principal, data.project_id)
+    dates.check(data.start_date, data.due_date)
     _check_dates(data.start_date, data.due_date)
     if data.parent_id is not None:
         await _check_parent(db, principal, project.id, data.parent_id)
@@ -322,6 +324,7 @@ async def update_task(
     changes = data.model_dump(exclude_unset=True)
     if changes.get("parent_id") is not None:
         await _check_parent(db, principal, task.project_id, changes["parent_id"], task)
+    dates.check(*(changes.get(key) for key in DATE_KEYS))
     _check_dates(
         changes.get("start_date", task.start_date),
         changes.get("due_date", task.due_date),
