@@ -2,9 +2,9 @@
 
 _Status: G3 approved by the maintainer (2026-11-13). ADR-0018 (images on a volume, metadata in a table), ADR-0019 (adopt Pillow)._
 
-## Data (migration `0024_images`, down_revision `0022`)
+## Data (migration `0024_images`, down_revision `0023`)
 
-`down_revision` stays `0022` on this branch; TT-070's `0023` merges first, and the rebase re-points it to `0023`.
+`down_revision` was `0022` while TT-070 was open; it follows TT-070's `0023_idea_fields` since the rebase.
 `images`:
 
 | Column | Type | Notes |

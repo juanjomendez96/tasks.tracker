@@ -382,7 +382,7 @@ async def test_images_migration_creates_the_table_and_round_trips():
     run("upgrade", "head")
     async with engine.connect() as conn:
         assert [r[0] for r in await conn.execute(columns)] == expected
-    run("downgrade", "0022")
+    run("downgrade", "0023")
     async with engine.connect() as conn:
         assert (await conn.execute(columns)).all() == []
     run("upgrade", "head")

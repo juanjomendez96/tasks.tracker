@@ -4,10 +4,8 @@
 volume, named by the id. Owners are SET NULL so `images.purge` finds what a delete left behind.
 New table, no backfill.
 
-down_revision is 0022 on the TT-071 branch; it is re-pointed onto TT-070's 0023 when rebasing.
-
 Revision ID: 0024
-Revises: 0022
+Revises: 0023
 """
 
 import sqlalchemy as sa
@@ -15,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0024"
-down_revision = "0022"
+down_revision = "0023"
 branch_labels = None
 depends_on = None
 
