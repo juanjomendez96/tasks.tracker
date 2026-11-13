@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { PRIORITIES } from "@/lib/filters";
+import { removeDraftsWithPrefix } from "@/lib/drafts";
 import { rememberTask } from "@/lib/recent";
 import { sentenceCase } from "@/lib/links";
 import { useAssignees, useInvalidating, useMilestones, useTaskActivity, useTaskParent, useTaskSessions } from "@/lib/queries";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { InlineField } from "./InlineField";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "./Inline";
 import { STATUS_LABEL, STATUS_TONE } from "../sessions/Sessions";
+import { DraftCount } from "./DraftParts";
 import { TaskComments } from "./TaskComments";
 import { TaskSubtasks } from "./TaskSubtasks";
 import { SideSection, TaskBar, TaskColumns } from "./TaskLayout";
@@ -278,13 +280,21 @@ function TaskDetails({
           </button>
         )}
         <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight font-bold">
-          <InlineText label="Title" value={task.title} onSave={(title) => patch.mutateAsync({ title })} />
+          <InlineText
+            key={`title-${task.id}`}
+            label="Title"
+            value={task.title}
+            draftKey={`task:${task.id}:title`}
+            onSave={(title) => patch.mutateAsync({ title })}
+          />
         </h2>
       </header>
 
       <Section title="Description" icon={<FileText size={14} />}>
         <InlineMarkdown
+          key={`description-${task.id}`}
           label="Description"
+          draftKey={`task:${task.id}:description`}
           value={task.description}
           empty="No description yet. Click to write one."
           onSave={(description) => patch.mutateAsync({ description })}
@@ -294,7 +304,9 @@ function TaskDetails({
 
       <Section title="Output" icon={<ClipboardCheck size={14} />}>
         <InlineMarkdown
+          key={`output-${task.id}`}
           label="Output"
+          draftKey={`task:${task.id}:output`}
           value={task.output}
           empty="No output yet. Click to write down what the work produced."
           onSave={(output) => patch.mutateAsync({ output })}
@@ -502,9 +514,12 @@ function TaskDetails({
           </>
         }
         actions={
-          <Button variant="ghost" size="icon" aria-label="Delete task" title="Delete task" onClick={() => setConfirmDelete(true)}>
-            <Trash2 size={15} />
-          </Button>
+          <>
+            <DraftCount prefix={`task:${task.id}:`} />
+            <Button variant="ghost" size="icon" aria-label="Delete task" title="Delete task" onClick={() => setConfirmDelete(true)}>
+              <Trash2 size={15} />
+            </Button>
+          </>
         }
       />
       <div className="p-6 max-md:p-4">
@@ -517,7 +532,14 @@ function TaskDetails({
         confirmLabel="Delete task"
         pending={remove.isPending}
         error={remove.error}
-        onConfirm={() => remove.mutate(undefined, { onSuccess: onClose })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: () => {
+              if (username) removeDraftsWithPrefix(username, `task:${task.id}:`); // REQ-TT-072-14
+              onClose();
+            },
+          })
+        }
       >
         <p>This permanently deletes the task, along with its links to other tasks. This cannot be undone.</p>
       </ConfirmDialog>

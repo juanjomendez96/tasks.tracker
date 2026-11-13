@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useInvalidating, useMentionable, useTaskComments } from "@/lib/queries";
 import type { Candidate, Comment, ImageOwner } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { DRAFT_BUTTON, DRAFT_QUIET, DraftNotes } from "./DraftParts";
 import { AddImageButton, ImageStatus, useImageInsert } from "./Images";
 import { MarkdownBlock } from "./MarkdownBlock";
+import { useDraftText } from "./useDraft";
 
 const formatMoment = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -98,6 +101,7 @@ export function CommentThread({
   canDelete = true,
   pending = false,
   error = null,
+  draftKey,
 }: {
   comments: Comment[];
   onAdd: (body: string) => Promise<unknown>;
@@ -109,16 +113,25 @@ export function CommentThread({
   canDelete?: boolean;
   pending?: boolean;
   error?: Error | null;
+  /** Keep the comment being written as a draft under this key (tasks, TT-072). */
+  draftKey?: string;
 }) {
-  const [draft, setDraft] = useState("");
+  const { text: draft, setText: setDraft, field, discard } = useDraftText(draftKey);
   const picker = useMentionPicker(people, draft, setDraft);
   const image = useImageInsert(images, picker.box, setDraft);
   const listId = useId();
   const mentions = people?.map((p) => p.username);
+  const latest = useRef(draft);
+  latest.current = draft;
   const submit = () => {
     const body = draft.trim();
     if (body) onAdd(body)
-        .then(() => setDraft(""))
+        .then(() => {
+          // Only what was sent goes: text typed while the request was in flight stays as the draft.
+          const now = latest.current;
+          if (now.trim() === body) setDraft("");
+          else if (now.startsWith(draft)) setDraft(now.slice(draft.length).trimStart());
+        })
         .catch(() => {}); // the error shows under the box
   };
 
@@ -180,7 +193,10 @@ export function CommentThread({
                 if (picker.onKey(e)) return;
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
               }}
-              className="w-full resize-y rounded-chip border border-line bg-bg/40 px-3 py-2 outline-none focus:border-accent"
+              className={cn(
+                "w-full resize-y rounded-chip border border-line bg-bg/40 px-3 py-2 outline-none focus:border-accent",
+                field.has && "draft-field",
+              )}
             />
             {picker.open && (
               <ul
@@ -211,13 +227,32 @@ export function CommentThread({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" onClick={submit} disabled={!draft.trim() || pending || image.uploading}>
+            <Button
+              type="button"
+              size="sm"
+              className={DRAFT_BUTTON}
+              onClick={submit}
+              disabled={!draft.trim() || pending || image.uploading}
+            >
               Comment
             </Button>
             {images && <AddImageButton onPick={image.pick} disabled={image.uploading} />}
             <span className="text-xs text-ink-soft">⌘↵ to send</span>
+            {field.has && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={DRAFT_QUIET}
+                aria-label="Discard comment draft"
+                onClick={discard}
+              >
+                Discard draft
+              </Button>
+            )}
           </div>
           <ImageStatus uploading={image.uploading} error={image.error} />
+          <DraftNotes field={field} saved="" />
         </div>
       )}
       {error && <p className="text-prio-urgent">{String(error.message)}</p>}
@@ -233,6 +268,8 @@ export function TaskComments({ taskId }: { taskId: number }) {
   const remove = useInvalidating((id: number) => api.deleteComment(id), ["comments"]);
   return (
     <CommentThread
+      key={taskId}
+      draftKey={`task:${taskId}:comment`}
       comments={comments}
       onAdd={(body) => add.mutateAsync(body)}
       onDelete={(id) => remove.mutate(id)}

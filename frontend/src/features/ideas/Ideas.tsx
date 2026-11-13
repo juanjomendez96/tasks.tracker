@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useIdeaCounts, useIdeas, useProjects } from "@/lib/queries";
 import type { Idea, IdeaCounts, IdeaSort } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DraftMarker } from "../board/DraftParts";
 import { IdeaDialog } from "./IdeaDialog";
 import { IdeaNumber, IdeaPreview, Progress } from "./IdeaParts";
 import { IdeasBoard } from "./IdeasBoard";
@@ -198,6 +199,7 @@ export function Ideas() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{idea.title}</span>
                       <IdeaNumber id={idea.id} />
+                      <DraftMarker prefix={`idea:${idea.id}:`} />
                       {isQuickWin(idea) && (
                         <span className="inline-flex items-center gap-0.5 rounded-full bg-claude-soft px-1.5 text-[11px] text-claude">
                           <Zap size={10} /> quick win

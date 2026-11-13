@@ -5,6 +5,7 @@ import type { ReactNode, SyntheticEvent } from "react";
 import type { Column, FieldDef, FieldValue, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useBoardContext } from "./context";
+import { DraftMarker } from "./DraftParts";
 
 const PRIORITY_DOT: Record<Task["priority"], string> = {
   low: "bg-[var(--prio-low)]",
@@ -101,6 +102,7 @@ export function CardBody({ task, dragging, footer }: { task: Task; dragging?: bo
           <span title="Task key" className="font-mono text-[11px] text-ink-soft">
             {task.key}
           </span>
+          <DraftMarker prefix={`task:${task.id}:`} />
           {task.blocked && (
             <span
               title="Blocked by a task that is not done yet"

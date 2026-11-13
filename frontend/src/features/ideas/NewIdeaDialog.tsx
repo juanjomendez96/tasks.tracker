@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { DraftNotes } from "../board/DraftParts";
+import { useDraftText } from "../board/useDraft";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
@@ -21,7 +23,8 @@ export function NewIdeaDialog({
   onClose: () => void;
   onCreated: (idea: Idea) => void;
 }) {
-  const [title, setTitle] = useState("");
+  // What is typed stays as a draft until the idea is made or the draft is discarded (TT-072).
+  const { text: title, setText: setTitle, field, discard } = useDraftText("new:idea");
   const [picked, setPicked] = useState<number | undefined>();
   const projectId = picked ?? defaultProjectId ?? projects[0]?.id ?? 0;
   const create = useInvalidating(
@@ -38,7 +41,7 @@ export function NewIdeaDialog({
           if (!title.trim() || !projectId) return;
           create.mutate(undefined, {
             onSuccess: (idea) => {
-              setTitle("");
+              setTitle(""); // also removes the draft
               onCreated(idea);
             },
           });
@@ -66,10 +69,16 @@ export function NewIdeaDialog({
             ))}
           </select>
         </label>
+        <DraftNotes field={field} saved="" />
         <p className="text-xs text-ink-soft">You add the problem, outcome, scores and links next, right in the idea.</p>
         {create.error && <p className="text-prio-urgent">{create.error.message}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <div className="flex flex-wrap justify-end gap-2">
+          {field.has && (
+            <Button type="button" variant="ghost" className="text-ink max-md:h-11" onClick={discard}>
+              Discard draft
+            </Button>
+          )}
+          <Button type="button" variant="ghost" className="max-md:h-11" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={!title.trim() || !projectId || create.isPending}>

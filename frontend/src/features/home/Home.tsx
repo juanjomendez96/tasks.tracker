@@ -6,6 +6,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useHome, useInvalidating, useMyWork, useProjects } from "@/lib/queries";
+import { DraftNotes } from "../board/DraftParts";
+import { useDraftText } from "../board/useDraft";
 import { NewIdeaDialog } from "../ideas/NewIdeaDialog";
 import { Attention } from "./Attention";
 import { IdeasAndClaude } from "./IdeasAndClaude";
@@ -23,7 +25,7 @@ const today = () => new Date().toLocaleDateString(undefined, { weekday: "long", 
 /** A title is all a personal task needs; everything else is set in its dialog afterwards. */
 function NewPersonalTask({ projectId }: { projectId: number | undefined }) {
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
+  const { text: title, setText: setTitle, field, discard } = useDraftText("new:task"); // a draft until it is added (TT-072)
   const add = useInvalidating((d: { project_id: number; title: string }) => api.createTask(d), AFFECTED);
   return (
     <>
@@ -56,10 +58,16 @@ function NewPersonalTask({ projectId }: { projectId: number | undefined }) {
             placeholder="What do you need to do?"
             className="w-full rounded-chip border border-line bg-bg/40 px-2.5 py-1.5 outline-none focus:border-accent"
           />
+          <DraftNotes field={field} saved="" />
           <p className="text-xs text-ink-soft">It goes on your personal board, which only you can see.</p>
           {add.error && <p className="text-sm text-prio-urgent">{add.error.message}</p>}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={!title.trim() || add.isPending}>
+          <div className="flex flex-wrap justify-end gap-2">
+            {field.has && (
+              <Button type="button" variant="ghost" className="text-ink max-md:h-11" onClick={discard}>
+                Discard draft
+              </Button>
+            )}
+            <Button type="submit" className="max-md:h-11" disabled={!title.trim() || add.isPending}>
               Add task
             </Button>
           </div>

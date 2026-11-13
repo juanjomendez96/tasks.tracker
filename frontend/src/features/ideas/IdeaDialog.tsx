@@ -7,8 +7,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+import { removeDraftsWithPrefix } from "@/lib/drafts";
 import { useFields, useIdea, useIdeaInventors, useInvalidating } from "@/lib/queries";
 import type { Idea, IdeaStatus, Project } from "@/lib/types";
+import { DraftCount } from "../board/DraftParts";
 import { InlineAdd, InlineMarkdown, InlineText, PickBadge } from "../board/Inline";
 import { InlineField } from "../board/InlineField";
 import { SideSection, TaskBar, TaskColumns } from "../board/TaskLayout";
@@ -91,6 +94,7 @@ function IdeaDetails({
   const project = projects.find((p) => p.id === idea.project_id);
   const defs = (useFields(idea.project_id).data ?? []).filter((f) => f.applies_to !== "tasks");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const username = useMe()?.username;
   const patch = useInvalidating((data: Parameters<typeof api.updateIdea>[1]) => api.updateIdea(idea.id, data), [
     "ideas",
     "idea",
@@ -105,13 +109,21 @@ function IdeaDetails({
           <Lightbulb size={13} /> Idea
         </p>
         <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight font-bold">
-          <InlineText label="Title" value={idea.title} onSave={(title) => patch.mutateAsync({ title })} />
+          <InlineText
+            key={`title-${idea.id}`}
+            label="Title"
+            value={idea.title}
+            draftKey={`idea:${idea.id}:title`}
+            onSave={(title) => patch.mutateAsync({ title })}
+          />
         </h2>
       </header>
 
       <Section title="Problem" icon={<FileText size={14} />}>
         <InlineMarkdown
+          key={`problem-${idea.id}`}
           label="Problem"
+          draftKey={`idea:${idea.id}:problem`}
           value={idea.problem}
           empty="Why does this matter? Click to describe the problem."
           onSave={(problem) => patch.mutateAsync({ problem })}
@@ -121,7 +133,9 @@ function IdeaDetails({
 
       <Section title="Expected outcome" icon={<Target size={14} />}>
         <InlineMarkdown
+          key={`outcome-${idea.id}`}
           label="Expected outcome"
+          draftKey={`idea:${idea.id}:outcome`}
           value={idea.outcome}
           empty="How will you know it worked? Click to describe the outcome."
           onSave={(outcome) => patch.mutateAsync({ outcome })}
@@ -131,7 +145,9 @@ function IdeaDetails({
 
       <Section title="Notes" icon={<FileText size={14} />}>
         <InlineMarkdown
+          key={`body-${idea.id}`}
           label="Notes"
+          draftKey={`idea:${idea.id}:body`}
           value={idea.body}
           empty="Anything else worth keeping. Click to write notes."
           onSave={(body) => patch.mutateAsync({ body })}
@@ -300,6 +316,7 @@ function IdeaDetails({
         }
         actions={
           <>
+            <DraftCount prefix={`idea:${idea.id}:`} />
             {idea.status === "discarded" ? (
               <Button variant="outline" size="sm" aria-label="Restore idea" onClick={() => patch.mutate({ status: "new" })}>
                 <RotateCcw size={13} /> Restore
@@ -330,7 +347,14 @@ function IdeaDetails({
         confirmLabel="Delete idea"
         pending={remove.isPending}
         error={remove.error}
-        onConfirm={() => remove.mutate(undefined, { onSuccess: onClose })}
+        onConfirm={() =>
+          remove.mutate(undefined, {
+            onSuccess: () => {
+              if (username) removeDraftsWithPrefix(username, `idea:${idea.id}:`); // REQ-TT-072-14
+              onClose();
+            },
+          })
+        }
       >
         <p>This deletes the idea. Tasks created from it stay. This cannot be undone.</p>
       </ConfirmDialog>
