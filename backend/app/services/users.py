@@ -25,14 +25,11 @@ from app.models import (
 from app.services import audit, auth, clock, crypto, passwords, permissions
 from app.services.errors import Invalid, NotFound, Unauthenticated
 from app.services.principal import Principal
+from app.services.usernames import normalize_username
 
 log = logging.getLogger("app.users")
 
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,40}$")
-
-
-def normalize_username(value: str) -> str:
-    return value.strip().lower()
 
 
 def validate_username(username: str) -> str:
