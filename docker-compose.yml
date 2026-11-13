@@ -29,6 +29,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/tests:/app/tests
+      - images:/data/images  # uploaded images (TT-071, ADR-0018): back up with the database
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 2"
@@ -49,3 +50,4 @@ services:
 
 volumes:
   pgdata:
+  images:

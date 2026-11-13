@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from enum import StrEnum
 from typing import ClassVar
@@ -17,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     event,
     func,
     text,
@@ -378,6 +380,31 @@ class Notification(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     actor_user: Mapped["User | None"] = relationship(foreign_keys=[actor_user_id], lazy="joined")
+
+
+class Image(Base):
+    """An image of a task or an idea (TT-071, ADR-0018). The file is `<id.hex>` in the images
+    directory. Owners are SET NULL, so a deleted task or idea leaves an ownerless row that
+    `images.purge` removes with its file."""
+
+    __tablename__ = "images"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(task_id, idea_id) <= 1", name="ck_images_one_owner"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    idea_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    content_type: Mapped[str] = mapped_column(String(20))
+    size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class NoteGroup(TimestampMixin, Base):
