@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ["README.md", "CLAUDE.md", "docs/data-model.md", "docs/mcp-tools.md"]
+GUIDE = "code-docs/features/users-and-roles.md"  # the manual moved out of the README (TT-074)
+DOCS = [GUIDE, "CLAUDE.md", "code-docs/data-model.md", "code-docs/mcp-tools.md"]
 
 
 class AccessDocs(unittest.TestCase):
@@ -22,10 +23,10 @@ class AccessDocs(unittest.TestCase):
                 "people × projects the admin administers",
             ):
                 self.assertNotIn(old, body, f"{doc} still says {old!r}")
-        self.assertIn("No admin", text["README.md"])
+        self.assertIn("No admin", text[GUIDE])
         self.assertIn("get_project_for_access", text["CLAUDE.md"])
-        self.assertIn("get_project_for_access", text["docs/data-model.md"])
-        self.assertIn("`first_admin` (str, username, optional)", text["docs/mcp-tools.md"])
+        self.assertIn("get_project_for_access", text["code-docs/data-model.md"])
+        self.assertIn("`first_admin` (str, username, optional)", text["code-docs/mcp-tools.md"])
 
 
 if __name__ == "__main__":

@@ -9,11 +9,12 @@ spot a docs-only push. Standard library only; runs on the host's Python 3.9.
 import subprocess
 import sys
 
-DOCS_DIRS = ("docs/", "specs/")
+DOCS_DIRS = ("code-docs/",)  # the vault: docs, specs and screenshots (TT-074)
+DOCS_FILES = ("LICENSE",)
 
 
 def is_docs(path):
-    return path.endswith(".md") or path.startswith(DOCS_DIRS)
+    return path.endswith(".md") or path.startswith(DOCS_DIRS) or path in DOCS_FILES
 
 
 def classify(paths):

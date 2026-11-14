@@ -67,7 +67,7 @@ class DocsName(unittest.TestCase):
     """TEST-TT-039-05 verifies REQ-TT-039-05."""
 
     def test_docs_say_how_to_change_the_worker_counts(self):
-        for name in ("CLAUDE.md", "README.md"):
+        for name in ("CLAUDE.md", "code-docs/features/running-the-stack.md"):  # the manual moved out of the README (TT-074)
             text = (ROOT / name).read_text()
             with self.subTest(doc=name):
                 self.assertIn("E2E_WORKERS", text)

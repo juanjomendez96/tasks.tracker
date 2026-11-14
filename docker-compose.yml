@@ -29,6 +29,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/tests:/app/tests
+      - ./code-docs:/app/code-docs:ro  # the REST reference test reads it (TT-074)
       - images:/data/images  # uploaded images (TT-071, ADR-0018): back up with the database
     command: >
       sh -c "alembic upgrade head &&
