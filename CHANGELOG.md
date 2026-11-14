@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.53](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.52...v0.0.53) - 2026-11-14
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- a landing page that shows what Tasks Tracker is and lets people try it (TT-077) ([`401ab02`](https://github.com/juanjomendez96/tasks.tracker/commit/401ab02fcb34876d7fb9572b26232c78e98c31c5)) ([#64](https://github.com/juanjomendez96/tasks.tracker/pull/64)) - Juan José Méndez Torrero, 2026-11-14
+
 ## [0.0.52](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.51...v0.0.52) - 2026-11-14
 
 9 commits: 8 fixes, 1 other change.
