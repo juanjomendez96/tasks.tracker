@@ -24,7 +24,8 @@ class Classify(unittest.TestCase):
         self.assertEqual(changes.classify([".github/workflows/ci.yml"]), BOTH)
 
     def test_docs_only(self):
-        paths = ["README.md", "specs/TT-035/scope.md", "docs/architecture.md", "backend/README.md", "docs/x.png"]
+        """TEST-TT-074-07 verifies REQ-TT-074-07: code-docs/ paths, images and the LICENSE are docs-only."""
+        paths = ["README.md", "code-docs/specs/TT-035/scope.md", "code-docs/architecture.md", "backend/README.md", "code-docs/assets/x.png", "LICENSE"]
         self.assertEqual(changes.classify(paths), {"backend": False, "frontend": False, "docs_only": True})
 
     def test_a_markdown_file_in_backend_does_not_run_backend(self):

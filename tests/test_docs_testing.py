@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ("CLAUDE.md", "AGENTS.md", "README.md", "docs/samd/sdlc.md")
+DOCS = ("CLAUDE.md", "AGENTS.md", "README.md", "code-docs/samd/sdlc.md", "code-docs/features/running-the-stack.md")
 
 
 class DocsTesting(unittest.TestCase):
@@ -30,11 +30,11 @@ class DocsTesting(unittest.TestCase):
             with self.subTest(doc=name):
                 self.assertIn("make install-git-hooks", text)
                 self.assertIn("make check", text)
-        readme = (ROOT / "README.md").read_text()
+        readme = (ROOT / "code-docs/features/running-the-stack.md").read_text()  # moved out of the README (TT-074)
         self.assertIn("--no-verify", readme)
         self.assertIn("SKIP_E2E=1", readme)
         self.assertIn("run_in_background", (ROOT / "AGENTS.md").read_text())
-        self.assertIn("make evidence", (ROOT / "docs/samd/sdlc.md").read_text())
+        self.assertIn("make evidence", (ROOT / "code-docs/samd/sdlc.md").read_text())
 
 
 if __name__ == "__main__":

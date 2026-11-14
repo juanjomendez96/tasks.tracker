@@ -71,9 +71,13 @@ export type Person = {
  * A new, fully set up account made through the real endpoints: the admin creates it with a
  * temporary password, then the person enrols an authenticator and chooses their own password.
  */
-export async function createPerson(admin: APIRequestContext, role: "user" | "auditor" | "admin" = "user"): Promise<Person> {
+export async function createPerson(
+  admin: APIRequestContext,
+  role: "user" | "auditor" | "admin" = "user",
+  name?: string, // a chosen username (the README screenshots); default: random
+): Promise<Person> {
   // Random, not time-based: spec files run on several workers at once (TT-039).
-  const username = `e2e.${role}.${Math.random().toString(36).slice(2, 10)}`;
+  const username = name ?? `e2e.${role}.${Math.random().toString(36).slice(2, 10)}`;
   const temporary = `temp-${Math.random().toString(36).slice(2)}-passphrase`;
   const made = await admin.post("/api/users", { data: { username, password: temporary, app_role: role } });
   expect(made.ok(), await made.text()).toBeTruthy();

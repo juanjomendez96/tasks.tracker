@@ -43,7 +43,7 @@ another task's session:
   suite: `make check` (backend tests, ruff, `alembic check`, typecheck and build, unit tests, `make e2e`).
   CI no longer runs the browser tests; the pre-push hook does, and `make check` is the proof at G4.
 - Linters and typecheck are clean (ruff, `tsc`), and `alembic check` is clean for model changes.
-- Docs that describe the behaviour (README, CLAUDE.md) are updated in the same change.
+- Docs that describe the behaviour (CLAUDE.md, the feature guide and module pages in `code-docs/`, the README when a headline feature changes) are updated in the same change; the drift tests in `tests/test_code_docs.py` enforce the shape.
 - UI changes have a Playwright test with a screenshot (`evidence(page, "name")`), posted to the PR with
   `make evidence` from the laptop.
-- The change followed the development lifecycle in [docs/samd/sdlc.md](docs/samd/sdlc.md).
+- The change followed the development lifecycle in [code-docs/samd/sdlc.md](code-docs/samd/sdlc.md).

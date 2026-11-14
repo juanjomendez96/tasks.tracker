@@ -10,3 +10,4 @@ tmp/
 .ruff_cache/
 # Claude Code agent worktrees
 .claude/worktrees/
+code-docs/.obsidian/

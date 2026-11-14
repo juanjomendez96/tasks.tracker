@@ -1,4 +1,4 @@
-"""TEST-TT-030-59 verifies REQ-TT-030-59: docs/mcp-tools.md describes every MCP tool."""
+"""TEST-TT-030-59 verifies REQ-TT-030-59: code-docs/mcp-tools.md describes every MCP tool."""
 
 import ast
 import unittest
@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "backend" / "app" / "mcp_server.py"
-DOC = ROOT / "docs" / "mcp-tools.md"
+DOC = ROOT / "code-docs" / "mcp-tools.md"
 
 
 def tool_names() -> list[str]:
@@ -28,7 +28,7 @@ class McpToolsDoc(unittest.TestCase):
         rows = {line.split("|")[1].strip().strip("`") for line in doc.splitlines() if line.startswith("| `")}
         roles = doc.split("## Connection and roles", 1)[1].split("\n## ", 1)[0]
         for name in names:
-            self.assertIn(name, rows, f"{name} has no row in docs/mcp-tools.md")
+            self.assertIn(name, rows, f"{name} has no row in code-docs/mcp-tools.md")
             self.assertIn(f"`{name}`", roles, f"{name} is missing from the roles table")
 
 

@@ -1,4 +1,4 @@
-.PHONY: admin-qr doctor install-user-hooks install-git-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e e2e-changed evidence lan-url lint typecheck unit check
+.PHONY: trace trace-matrix screenshots docs-rest admin-qr doctor install-user-hooks install-git-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e e2e-changed evidence lan-url lint typecheck unit check
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -7,6 +7,24 @@
 #   make skills-sync SKILLS_REPO=<url|path>  use a different source repo
 skills-sync:
 	@SKILLS="$(SKILLS)" SKILLS_REPO="$(SKILLS_REPO)" ./scripts/skills-sync.sh
+
+# Traceability (TT-074): the SDD skill's trace check on code-docs/.
+#   make trace KEY=TT-074     one change      make trace-matrix   regenerate code-docs/samd/traceability.md
+trace:
+	python3 .agents/skills/sdd/scripts/trace_check.py --docs-dir code-docs $(if $(KEY),--key $(KEY))
+
+# The REST reference, written from the running code (TT-074).
+docs-rest:
+	docker compose exec -T api python -m app.rest_docs > code-docs/api/rest.md
+
+# The pictures of the README and the guides (TT-074): seeds a demo project on this checkout's stack,
+# shoots it into code-docs/assets and deletes it. Needs make e2e-install.
+screenshots:
+	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test -c screenshots.config.ts
+
+trace-matrix:
+	-python3 .agents/skills/sdd/scripts/trace_check.py --docs-dir code-docs --write-matrix
+	@python3 scripts/matrix_frontmatter.py code-docs/samd/traceability.md
 
 # Host ports of this stack (TT-034): the environment, else .env, else the default. Only these keys
 # are read from .env, never the secrets.

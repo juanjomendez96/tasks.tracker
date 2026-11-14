@@ -215,7 +215,8 @@ async def test_new_libraries_are_pinned_exactly():
     """TEST-TT-007-55 verifies REQ-TT-007-55: exact pins, listed in the design SOUP table."""
     backend = Path(__file__).resolve().parents[1]
     pyproject = (backend / "pyproject.toml").read_text()
-    design = backend.parent / "specs" / "TT-007" / "design.md"  # not in the api container
+    # The spec is not in the api container, so the check below is skipped there.
+    design = backend.parent / "code-docs" / "specs" / "TT-007" / "design.md"
     for name in ("argon2-cffi", "pyotp", "segno", "cryptography"):
         pinned = re.search(rf'"{name}==([0-9][^"]*)"', pyproject)
         assert pinned, f"{name} must be pinned with =="
