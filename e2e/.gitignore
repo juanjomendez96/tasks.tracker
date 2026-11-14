@@ -1,6 +1,8 @@
 node_modules/
 test-results/
+test-results-site/
 playwright-report/
+playwright-report-site/
 evidence/
 .auth/
 test-results-screenshots/

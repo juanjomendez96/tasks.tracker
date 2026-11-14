@@ -9,5 +9,5 @@
     "types": ["node"],
     "paths": { "@/*": ["../frontend/src/*"] }
   },
-  "include": ["*.ts", "tests/**/*.ts", "screenshots/**/*.ts"]
+  "include": ["*.ts", "tests/**/*.ts", "screenshots/**/*.ts", "site/**/*.ts"]
 }

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tasks Tracker: a Kanban board Claude works on while you watch</title>
+    <meta
+      name="description"
+      content="Tasks Tracker is a personal agentic Kanban. Claude reads and writes your boards through MCP, and every change appears on screen as it happens. Try the board in your browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Tasks Tracker: a Kanban board Claude works on while you watch" />
+    <meta
+      property="og:description"
+      content="Projects, boards, ideas and Claude session logs. Claude works through MCP and the board updates live. Try it here."
+    />
+    <meta property="og:image" content="../code-docs/assets/board-light.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="900" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../frontend/public/favicon.svg" />
+    <link rel="apple-touch-icon" href="../frontend/public/apple-touch-icon.png" />
+    <!-- The fonts of the default theme and the hero picture, fetched before the page's script has run. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2" />
+    <link rel="preload" as="image" fetchpriority="high" href="../code-docs/assets/board-light.png" />
+    <script>
+      // Apply the saved theme before the first paint (same mechanism as the app: data-preset and .dark).
+      try {
+        var p = localStorage.getItem("tt-site.preset"),
+          m = localStorage.getItem("tt-site.mode") || "system";
+        if (p) document.documentElement.dataset.preset = p;
+        if (m === "dark" || (m === "system" && matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
