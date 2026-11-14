@@ -1,6 +1,6 @@
 # Phases in detail
 
-Each phase lists what to produce, how rigor scales with the IEC 62304 safety class, and what to log. The class of a change is the highest class of the software items it touches (from `docs/samd/config.md`).
+Each phase lists what to produce, how rigor scales with the IEC 62304 safety class, and what to log. The class of a change is the highest class of the software items it touches (from `docs/samd/config.md`). Projects with another layout run `trace_check.py` with `--docs-dir <folder>`; the paths below then sit under that folder.
 
 | Rigor | Class A | Class B | Class C |
 |---|---|---|---|

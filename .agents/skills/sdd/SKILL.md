@@ -66,7 +66,7 @@ Run the bundled checker; do not judge links by reading:
 
 `python3 <this skill's directory>/scripts/trace_check.py --key <KEY>`
 
-It reports every requirement without a test, test referencing an unknown requirement, risk without a control, requirement without a passing result, missing gate approval, and ADR that a spec cites but that is missing, numbered twice, or still Proposed after G3. It exits 1 on any gap. Use `--write-matrix` (no `--key`) in phase 6 to regenerate `docs/samd/traceability.md`. Tests are linked by putting the REQ and TEST ids in the test's name or docstring, for example `"""TEST-MED-123-01 verifies REQ-MED-123-01."""`.
+It reports every requirement without a test, test referencing an unknown requirement, risk without a control, requirement without a passing result, missing gate approval, and ADR that a spec cites but that is missing, numbered twice, or still Proposed after G3. It exits 1 on any gap. Use `--write-matrix` (no `--key`) in phase 6 to regenerate `docs/samd/traceability.md`. Projects that keep specs, ADRs and docs under another folder (say `code-docs/specs`, `code-docs/adr`, `code-docs/samd`) pass `--docs-dir code-docs` to `trace_check.py` every time; the other paths in this skill move with it. Tests are linked by putting the REQ and TEST ids in the test's name or docstring, for example `"""TEST-MED-123-01 verifies REQ-MED-123-01."""`.
 
 ## Commits and the PR
 

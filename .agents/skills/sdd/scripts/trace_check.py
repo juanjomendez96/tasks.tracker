@@ -8,7 +8,10 @@ a missing gate approval, and architecture decision records (docs/adr/NNNN-*.md) 
 but that do not exist, are numbered twice, or are still Proposed after the design gate (G3). Exits 1 when there is any gap, so it can gate CI as well as the skill.
 
 Usage:
-  python3 trace_check.py [--root DIR] [--key MED-123] [--write-matrix [PATH]]
+  python3 trace_check.py [--root DIR] [--key MED-123] [--docs-dir DIR] [--write-matrix [PATH]]
+
+By default specs are in specs/, ADRs in docs/adr/ and the matrix in docs/samd/traceability.md.
+--docs-dir DIR moves them to DIR/specs, DIR/adr and DIR/samd/traceability.md (DIR is relative to --root).
 """
 import argparse
 import re
@@ -60,12 +63,12 @@ def is_test_file(rel):
     return any(re.search(r"(^|[_.-])tests?([_.-]|$)|__tests__", part, re.I) for part in rel.parts)
 
 
-def scan_tests(root):
+def scan_tests(root, skip=SKIP_DIRS):
     """Map each referenced REQ id to the test files that mention it."""
     refs = {}
     for path in root.rglob("*"):
         rel = path.relative_to(root)
-        if not path.is_file() or SKIP_DIRS.intersection(rel.parts[:-1]) or not is_test_file(rel):
+        if not path.is_file() or skip.intersection(rel.parts[:-1]) or not is_test_file(rel):
             continue
         for m in REQ.finditer(read(path)):
             refs.setdefault(f"REQ-{m.group(1)}", set()).add(rel.as_posix())
@@ -95,16 +98,16 @@ def approvals(text):
     return gates
 
 
-def load_adrs(root, gaps):
+def load_adrs(adr_dir, label, gaps):
     """ADR-NNNN -> (status, text) from docs/adr/NNNN-<slug>.md."""
     adrs = {}
-    for path in sorted((root / "docs" / "adr").glob("*.md")):
+    for path in sorted(adr_dir.glob("*.md")):
         m = ADR_FILE.match(path.name)
         if not m:
             continue
         adr = f"ADR-{m.group(1)}"
         if adr in adrs:
-            gaps.append(f"{adr} is used by more than one file in docs/adr/")
+            gaps.append(f"{adr} is used by more than one file in {label}/")
             continue
         text = read(path)
         line = next((l for l in text.splitlines() if "status" in l.lower()), "").lower()
@@ -113,14 +116,23 @@ def load_adrs(root, gaps):
     return adrs
 
 
-def check(root, key=None):
+def check(root, key=None, docs_dir=None):
     """Return (gaps, rows). rows is one dict per requirement for the matrix."""
     root = Path(root)
     gaps, rows = [], []
-    specs = sorted(p for p in (root / "specs").glob("*") if p.is_dir())
+    base = root / docs_dir if docs_dir else root
+    skip, adr_label = SKIP_DIRS, "docs/adr"
+    spec_dir, adr_dir = root / "specs", root / "docs" / "adr"
+    if docs_dir:
+        spec_dir, adr_dir, adr_label = base / "specs", base / "adr", f"{Path(docs_dir).as_posix()}/adr"
+        try:
+            skip = SKIP_DIRS | {base.resolve().relative_to(root.resolve()).parts[0]}
+        except (ValueError, IndexError):
+            pass  # DIR is outside the root: nothing extra to skip
+    specs = sorted(p for p in spec_dir.glob("*") if p.is_dir())
     defined_everywhere = {r for s in specs for r in headings(read(s / "requirements.md"), "REQ-")}
-    tests = scan_tests(root)
-    adrs = load_adrs(root, gaps)
+    tests = scan_tests(root, skip)
+    adrs = load_adrs(adr_dir, adr_label, gaps)
 
     for spec in specs:
         if key and spec.name != key:
@@ -143,7 +155,7 @@ def check(root, key=None):
         cited = sorted({f"ADR-{n}" for f in spec.glob("*.md") for n in ADR.findall(read(f))})
         for adr in cited:
             if adr not in adrs:
-                gaps.append(f"{spec.name} cites {adr}, but docs/adr/ has no {adr[4:]}-*.md")
+                gaps.append(f"{spec.name} cites {adr}, but {adr_label}/ has no {adr[4:]}-*.md")
             elif "3" in gates and adrs[adr][0] == "proposed":
                 gaps.append(f"{spec.name}: G3 is approved but {adr} is still Proposed (mark it Accepted)")
         for req in reqs:
@@ -180,16 +192,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="project root (default: current directory)")
     ap.add_argument("--key", help="check one change only, e.g. MED-123")
-    ap.add_argument("--write-matrix", nargs="?", const="docs/samd/traceability.md",
-                    help="regenerate the matrix (default path: docs/samd/traceability.md)")
+    ap.add_argument("--write-matrix", nargs="?", const="",
+                    help="regenerate the matrix (default path: docs/samd/traceability.md, or DIR/samd/traceability.md with --docs-dir)")
+    ap.add_argument("--docs-dir", help="keep specs/, adr/ and samd/ under DIR instead of specs/ and docs/ (relative to --root)")
     args = ap.parse_args(argv)
     root = Path(args.root)
-    gaps, rows = check(root, args.key)
-    if args.write_matrix:
+    gaps, rows = check(root, args.key, args.docs_dir)
+    if args.write_matrix is not None:
         if args.key:
             # The matrix is project-wide; a filtered run must not overwrite it with a subset.
-            _, rows = check(root)
-        out = root / args.write_matrix
+            _, rows = check(root, docs_dir=args.docs_dir)
+        default = f"{args.docs_dir}/samd/traceability.md" if args.docs_dir else "docs/samd/traceability.md"
+        out = root / (args.write_matrix or default)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(render_matrix(rows))
         print(f"wrote {out}")
