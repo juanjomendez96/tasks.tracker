@@ -52,3 +52,10 @@ test("TEST-TT-077-11 verifies REQ-TT-077-11: card titles and the task view's con
   expect((await dialog.getByRole("button", { name: "Close" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect((await dialog.getByRole("checkbox", { name: "Welcome email" }).locator("xpath=..").boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+test("TEST-TT-077-03 verifies REQ-TT-077-03: the Move to select is at least 44 px on a phone", async ({ page }) => {
+  await page.goto("/");
+  const select = page.getByLabel("Move “Draft the launch checklist” to column");
+  await select.scrollIntoViewIfNeeded();
+  expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});

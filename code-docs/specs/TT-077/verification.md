@@ -15,7 +15,7 @@ _One row per test run that counts as evidence. Result is `pass` or `fail`. Recor
 
 Red first (2026-11-14): the page-less tests (`board`, `script`, `themes`) failed with "Cannot find module site/src/..." before any site code existed; the page specs could not run (the web server's build had nothing to build).
 
-Site suite (2026-11-14): `make site-e2e`, 92 tests (desktop 87, phone 5), all pass; the app suite in `make e2e` 315 pass; Python unit tests `python3 -m unittest discover -s tests`, 166 OK. Lighthouse 12 once against `make site-preview` (mobile simulation): performance 0.91, accessibility 1.00, best practices 1.00, SEO 1.00 (the host's static server gzips like a real host; the first run without compression scored 0.77).
+Site suite (2026-11-14): `make site-e2e`, 99 tests (desktop 92, phone 7), all pass; the app suite in `make e2e` 315 pass; Python unit tests `python3 -m unittest discover -s tests`, 166 OK. Lighthouse 12 once against `make site-preview` (mobile simulation): performance 0.91, accessibility 1.00, best practices 1.00, SEO 1.00 (the host's static server gzips like a real host; the first run without compression scored 0.77).
 
 | Test | Requirement | Command | Commit | Date | Result |
 |---|---|---|---|---|---|
@@ -44,4 +44,5 @@ Reviewer pass (sonnet, read only; accessibility, privacy, correctness). Findings
 - Weak tests: the focus-ring check now reads the outline only; the reduced-motion test compares a button's transition with and without the preference. Not changed: no 3:1 check for the accent (it is used for shadows and the logo, never for text) and axe is not run with the theme panel open (the panel is plain labelled radios).
 - Serve script: a malformed URL no longer crashes it, the path check uses `dist` plus the separator, a read error ends the response.
 - `og:image` is relative: known, noted in the feature page; an absolute address is part of the publishing decision (D1, D2).
+- G4 round (main session): one announcement per step (the terminal log is `aria-live="off"`, the board notice is the announcer; a test counts the live regions that change on each step); control edges and the focus ring at 3:1 in every preset and mode (select and switcher borders use the soft ink; a computed test over 16 looks); the hero picture stays inside the content at 1280 and 1440 px; a compact "Move to…" select (44 px on touch); the terminal fades its top edge.
 - The fixed test port is overridable with `SITE_PORT` for two worktrees at once.

@@ -150,3 +150,15 @@ test("TEST-TT-077-01 verifies REQ-TT-077-01: every in-page link has a target and
     .poll(() => page.locator("img").evaluateAll((els) => els.every((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0)))
     .toBe(true);
 });
+
+for (const width of [1280, 1440]) {
+  test(`TEST-TT-077-01 verifies REQ-TT-077-01: the hero picture stays inside the content at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const frame = (await page.locator(".hero .frame").boundingBox())!;
+    const container = (await page.locator(".hero .container").boundingBox())!;
+    expect(frame.x + frame.width).toBeLessThanOrEqual(container.x + container.width + 1);
+    const shadow = frame.x + frame.width + 8; // the coral offset shadow
+    expect(shadow).toBeLessThanOrEqual(width);
+  });
+}

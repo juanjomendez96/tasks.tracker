@@ -50,18 +50,21 @@ function CardFace({ card, column, onAction, onOpen, ghost = false }: {
         {card.output && <span className="has-output">Output</span>}
       </p>
       {!ghost && (
-        <select
-          className="move"
-          aria-label={`Move “${card.title}” to column`}
-          value={column}
-          onChange={(e) => onAction?.({ type: "move", id: card.id, column: e.target.value as ColumnId })}
-        >
-          {COLUMNS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <label className="move-wrap">
+          <span aria-hidden="true">Move to…</span>
+          <select
+            className="move"
+            aria-label={`Move “${card.title}” to column`}
+            value={column}
+            onChange={(e) => onAction?.({ type: "move", id: card.id, column: e.target.value as ColumnId })}
+          >
+            {COLUMNS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
     </>
   );

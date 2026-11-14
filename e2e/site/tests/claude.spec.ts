@@ -62,3 +62,12 @@ test("TEST-TT-077-06 verifies REQ-TT-077-06: the visitor's own move and Claude's
   await expect(lane(page, "Review").getByText("Interview three pilot customers")).toBeVisible();
   await expect(lane(page, "Backlog").getByText("Write the press kit")).toBeVisible();
 });
+
+test("TEST-TT-077-06 verifies REQ-TT-077-06: the terminal fades its top edge instead of clipping a line", async ({ page }) => {
+  const fade = await terminal(page).evaluate((el) => {
+    const cs = getComputedStyle(el, "::before");
+    return { position: cs.position, content: cs.content };
+  });
+  expect(fade.position).toBe("sticky");
+  expect(fade.content).not.toBe("none");
+});

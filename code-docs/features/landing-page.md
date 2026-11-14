@@ -36,6 +36,8 @@ From top to bottom:
 - **Architecture, Quick start and footer.** The containers diagram, `make up` and the Claude Code commands with
   copy buttons, and the MIT license, repository, documentation and the release the page describes.
 
+Each step of the session is announced once to a screen reader (the notice under the board; the terminal log is a transcript, not a live region).
+
 Everything runs in the browser. There is no request to another site, no analytics and no cookie, the fonts are
 served from the page's own address, and the screenshots show only the invented demo project "Meridian".
 

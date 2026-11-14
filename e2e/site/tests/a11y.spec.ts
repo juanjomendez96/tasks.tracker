@@ -92,3 +92,84 @@ test("TEST-TT-077-12 verifies REQ-TT-077-12: the stylesheet turns transitions of
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await duration()).toBe("0s"); // ...and the reduce block removes it
 });
+
+test("TEST-TT-077-11 verifies REQ-TT-077-11: exactly one live region speaks for each script step", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Step" }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const live = (el: Element) => {
+      const v = el.getAttribute("aria-live");
+      if (v === "off") return false;
+      return v !== null || ["status", "alert", "log"].includes(el.getAttribute("role") ?? "");
+    };
+    const spoke = new Set<Element>();
+    (window as unknown as { spoke: Set<Element> }).spoke = spoke;
+    new MutationObserver((records) => {
+      for (const r of records) {
+        let el: Element | null = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
+        while (el && !live(el)) el = el.parentElement;
+        if (el) spoke.add(el);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  for (let step = 0; step < 6; step++) {
+    await page.evaluate(() => (window as unknown as { spoke: Set<Element> }).spoke.clear());
+    await page.getByRole("button", { name: "Step" }).click();
+    await expect(page.getByRole("log", { name: "Claude session" }).locator("[data-line]")).toHaveCount(step + 1);
+    await page.waitForTimeout(100);
+    const names = await page.evaluate(() =>
+      [...(window as unknown as { spoke: Set<Element> }).spoke].map((e) => e.className || e.getAttribute("role") || e.tagName),
+    );
+    expect(names, `step ${step + 1}`).toEqual(["notice"]);
+  }
+});
+
+test("TEST-TT-077-11 verifies REQ-TT-077-11: control edges and the focus ring reach 3:1 in every preset and mode", async ({ page }) => {
+  for (const preset of PRESETS) {
+    for (const dark of [false, true]) {
+      await look(page, preset, dark);
+      await page.getByRole("button", { name: "Theme" }).click(); // so the panel's choices are measured too
+      const bad = await page.evaluate(() => {
+        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 4).map(Number);
+        const lum = ([r, g, b]: number[]) => {
+          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const ratio = (a: string, b: string) => {
+          const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const backdrop = (el: Element) => {
+          for (let e: Element | null = el; e; e = e.parentElement) {
+            const bg = getComputedStyle(e).backgroundColor;
+            if (rgb(bg).length < 4 || rgb(bg)[3] > 0.9) return bg;
+          }
+          return "rgb(255, 255, 255)";
+        };
+        const out: string[] = [];
+        for (const el of document.querySelectorAll(".btn-ghost, .move, textarea, .choice")) {
+          const cs = getComputedStyle(el);
+          if (!el.getBoundingClientRect().width || parseFloat(cs.borderTopWidth) === 0) continue;
+          const r = ratio(cs.borderTopColor, backdrop(el.parentElement ?? el));
+          if (r < 3) out.push(`${el.className} edge ${r.toFixed(2)}`);
+        }
+        return out;
+      });
+      expect(bad, `${preset} ${dark ? "dark" : "light"}`).toEqual([]);
+      await page.keyboard.press("Escape"); // closes the panel and puts the keyboard focus on the Theme button
+      const ring = await page.evaluate(() => {
+        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+        const lum = ([r, g, b]: number[]) => {
+          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const el = document.activeElement as HTMLElement;
+        const cs = getComputedStyle(el);
+        const [x, y] = [lum(rgb(cs.outlineColor)), lum(rgb(getComputedStyle(document.body).backgroundColor))].sort((p, q) => q - p);
+        return { style: cs.outlineStyle, ratio: (x + 0.05) / (y + 0.05) };
+      });
+      expect(ring.style, `${preset} focus ring`).not.toBe("none");
+      expect(ring.ratio, `${preset} focus ring`).toBeGreaterThanOrEqual(3);
+    }
+  }
+});

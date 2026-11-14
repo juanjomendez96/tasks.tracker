@@ -1,6 +1,6 @@
 // The "Claude at work" script: MCP tool calls, as Claude would make them. A step is only a tool and its
 // arguments; `actionFor` turns it into the board reducer's action, so the terminal and the board change
-// from the same data (REQ-TT-077-06). The tool names and arguments are those of docs/mcp-tools.md.
+// from the same data (REQ-TT-077-06). The tool names and arguments are those of code-docs/mcp-tools.md.
 import { type Action, COLUMNS, type ColumnId } from "./board";
 
 export type Tool = "create_task" | "move_task" | "add_comment" | "update_task";

@@ -26,7 +26,7 @@ export function Terminal({ lines, cursor, playing, onPlay, onPause, onStep, onRe
         <h3>Claude at work</h3>
         <p className="muted">MCP server: tasks-tracker</p>
       </div>
-      <div ref={log} className="terminal-log" role="log" aria-label="Claude session" tabIndex={0}>
+      <div ref={log} className="terminal-log" role="log" aria-live="off" aria-label="Claude session" tabIndex={0}>
         {lines.length === 0 && <p className="muted idle">Press Play and watch Claude work on the board.</p>}
         {lines.map((l, i) => {
           const paren = l.call.indexOf("(");

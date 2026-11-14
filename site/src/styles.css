@@ -222,7 +222,7 @@ pre {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.35rem 0.6rem;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ink-soft);
   border-radius: var(--radius-sm);
   font-size: 0.95rem;
   line-height: 1.2;
@@ -317,12 +317,6 @@ pre {
 @media (min-width: 62rem) {
   .hero-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  }
-  /* The picture runs off the page's right edge; its control stays inside the column. */
-  .hero-art .frame {
-    margin-right: calc((100vw - min(100vw - 2.5rem, 74rem)) / -2);
-    border-right: 0;
-    border-radius: var(--radius) 0 0 var(--radius);
   }
 }
 .frame {
@@ -551,18 +545,33 @@ p.card-title {
   background: var(--ok);
   clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
 }
-.move {
+.move-wrap {
   justify-self: start;
-  margin-top: 0.15rem;
-  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.4rem;
+  margin-top: 0.1rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+.move {
+  min-height: 1.9rem;
   max-width: 100%;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid var(--line);
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--ink-soft);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--ink);
-  font: 500 0.9rem var(--font-body);
+  font: 500 0.8rem var(--font-body);
   cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 47.9rem) {
+  .move {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
 }
 .notice {
   min-height: 3rem;
@@ -615,13 +624,26 @@ p.card-title {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 0.75rem;
+  padding: 1rem 0.75rem 0.75rem;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.85rem;
   line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+}
+/* A line scrolling out under the top edge fades instead of being cut in half. */
+.terminal-log::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  height: 1rem;
+  margin: -1rem -0.75rem 0;
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
+.terminal-log .line + .line,
+.terminal-log .idle {
+  margin-top: 0.75rem;
 }
 .terminal-log .idle {
   font-family: var(--font-body);

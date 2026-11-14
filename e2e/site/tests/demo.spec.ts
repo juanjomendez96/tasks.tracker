@@ -100,3 +100,11 @@ test("TEST-TT-077-04 verifies REQ-TT-077-04: setting an output in the task view 
   await move(page, "Design the onboarding emails").selectOption({ label: "Done" });
   await expect(lane(page, "Done").getByText("Design the onboarding emails")).toBeVisible();
 });
+
+test("TEST-TT-077-03 verifies REQ-TT-077-03: the Move to select is compact and quiet on a desktop", async ({ page }) => {
+  const select = move(page, "Draft the launch checklist");
+  const box = (await select.boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(36);
+  expect(await select.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeLessThanOrEqual(14.5);
+  await expect(card(page, "Draft the launch checklist").getByText("Move to", { exact: false }).first()).toBeVisible();
+});
