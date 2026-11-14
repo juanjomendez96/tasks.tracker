@@ -68,6 +68,7 @@ digraph docs_map {
 | [Home](features/home.md) | The landing page after sign-in: needs-attention tiles, My tasks, My projects, My numbers, Ideas and Claude, and Recent activity, all about the signed-in person. |
 | [Ideas](features/ideas.md) | Ideas belong to a project, have an inventor and a status, show as a list or a status board, and are promoted onto a board as one task or several. |
 | [Images and drafts](features/images-and-drafts.md) | Images pasted or uploaded into tasks and ideas (checked, stripped of metadata and access-controlled) and drafts of unsaved text kept in the browser and told apart from saved text. |
+| [Landing page](features/landing-page.md) | A static, interactive page in site/ (mini board, scripted Claude session, the app's themes, feature tour, quick start), built with make site and ready for any static host. |
 | [On a phone](features/phones.md) | Below 768px the app has a top bar instead of the rail, one lane per screen with a column switcher, a move picker on each card and full-screen dialogs. |
 | [Projects and boards](features/projects-and-boards.md) | Projects hold several boards of columns and tasks, with saved views, settings, members and a header that picks the board; this is how they are stored, who may change them and where the code lives. |
 | [Roadmap and milestones](features/roadmap.md) | A read-only timeline of dated tasks by board lane, with blocking arrows and milestones, covering every dated task; milestones are project-admin only. |
@@ -167,6 +168,7 @@ digraph docs_map {
 | [ADR-0017: Drafts of tasks and ideas live in the browser, per person](adr/0017-drafts-live-in-the-browser.md) | We keep drafts in guarded localStorage under tt.drafts.<username>, as a per-person view preference like collapsed columns and Home's folded groups: not on the server, not in the URL. One pure module (lib/drafts.ts) owns the. |
 | [ADR-0018: Store images on a volume, with a metadata table](adr/0018-store-images-on-a-volume-with-a-metadata-table.md) | - Files live on a named Docker volume, images, mounted at /data/images in the api container (TRACKERIMAGESDIR), in both the development and the production compose files. - Each file is named by its row's random UUID. Nothing the. |
 | [ADR-0019: Adopt Pillow to check and re-encode images](adr/0019-adopt-pillow-to-check-and-re-encode-images.md) | We add one runtime dependency, pinned exactly in backend/pyproject.toml: |
+| [ADR-0020: The landing page is a separate static package in site/](adr/0020-the-landing-page-is-a-separate-static-package.md) | The landing page is its own Vite package with relative paths and no outside requests; its tests live in e2e/site; hosting is decided later. |
 
 ## Process and specs
 

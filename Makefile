@@ -1,4 +1,4 @@
-.PHONY: trace trace-matrix screenshots docs-rest admin-qr doctor install-user-hooks install-git-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e e2e-changed evidence lan-url lint typecheck unit check
+.PHONY: trace trace-matrix screenshots docs-rest admin-qr doctor install-user-hooks install-git-hooks skills-sync up down logs migrate test fmt shell-db e2e-install e2e e2e-changed site site-preview site-e2e evidence lan-url lint typecheck unit check
 
 # Select skills from the skills repository and install them into .agents/skills
 # (visible to Claude Code via the .claude/skills symlink).
@@ -84,6 +84,7 @@ lint:
 typecheck:
 	docker compose exec -T web npm run typecheck
 	cd e2e && npm run typecheck
+	cd site && npm run typecheck
 
 unit:
 	python3 -m unittest discover -s tests
@@ -111,11 +112,26 @@ lan-url:
 # --- End-to-end tests (Playwright, against the running stack) -----------------------------
 e2e-install:
 	cd e2e && npm ci --no-fund --no-audit && npx playwright install chromium
+	cd site && npm ci --no-fund --no-audit
 
 # Runs the browser tests against this stack (http://localhost:$WEB_PORT) and saves screenshots in
 # e2e/evidence.
 e2e:
 	cd e2e && E2E_BASE_URL=http://localhost:$(WEB) E2E_API_URL=http://localhost:$(API) npx playwright test
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) site-e2e
+
+# The landing page (TT-077, ADR-0020): a static site in site/, independent of the app and its stack.
+#   make site          build it into site/dist (relative paths, works at any address)
+#   make site-preview  serve site/dist on a free port (also under /some/sub/path/)
+#   make site-e2e      its tests alone (unit-style and browser, they build the site themselves); make e2e runs them too
+site:
+	cd site && { [ -d node_modules ] || npm ci --no-fund --no-audit; } && npm run build
+
+site-preview: site
+	cd site && node scripts/serve.mjs
+
+site-e2e:
+	cd e2e && npx playwright test -c playwright.site.config.ts
 
 # Only the browser tests affected by changes since origin/main, for quick runs while working. The
 # pre-push hook still runs the whole suite.

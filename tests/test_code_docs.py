@@ -35,7 +35,7 @@ GUIDES = [
     "projects-and-boards", "column-rules", "tasks", "subtasks-and-links", "comments-and-mentions",
     "images-and-drafts", "assignee-and-personal-projects", "views-and-filters", "ideas", "home", "search",
     "roadmap", "analytics", "canvas", "claude-sessions", "users-and-roles", "customisation", "phones",
-    "connect-claude-code", "running-the-stack",
+    "connect-claude-code", "running-the-stack", "landing-page",
 ]
 FENCE = re.compile(r"^(```|~~~)")
 
