@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.52](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.51...v0.0.52) - 2026-11-14
+
+9 commits: 8 fixes, 1 other change.
+
+### Bug fixes
+
+- a landing-page README and code-docs, an Obsidian vault of feature guides, module pages and a REST reference (TT-074) ([`3728e73`](https://github.com/juanjomendez96/tasks.tracker/commit/3728e738215be5def9810d65e5d8b02cff86c5e4)) ([#63](https://github.com/juanjomendez96/tasks.tracker/pull/63)) - Juan José Méndez Torrero, 2026-11-14
+- make evidence stops on a network failure and cleans up after itself (TT-076) ([`ddc3ccc`](https://github.com/juanjomendez96/tasks.tracker/commit/ddc3cccedf804b50ab5fdef1ba86e3c52c689a40)) ([#61](https://github.com/juanjomendez96/tasks.tracker/pull/61)) - Juan José Méndez Torrero, 2026-11-13
+- break the circular import between services/users and services/auth (TT-075) ([`c4403ef`](https://github.com/juanjomendez96/tasks.tracker/commit/c4403ef356ea0e35d4756702a89f682bc41fd12e)) ([#60](https://github.com/juanjomendez96/tasks.tracker/pull/60)) - Juan José Méndez Torrero, 2026-11-13
+- the roadmap reaches every task, however old or far ahead (TT-073) ([`5420e01`](https://github.com/juanjomendez96/tasks.tracker/commit/5420e01906f82d16a7c326ce0037b640491e1fe6)) ([#59](https://github.com/juanjomendez96/tasks.tracker/pull/59)) - Juan José Méndez Torrero, 2026-11-13
+- keep drafts of task and idea text and tell them from saved text (TT-072) ([`33e2e16`](https://github.com/juanjomendez96/tasks.tracker/commit/33e2e16fb87eceff046a52629b09c4d8916fc572)) ([#58](https://github.com/juanjomendez96/tasks.tracker/pull/58)) - Juan José Méndez Torrero, 2026-11-13
+- images on tasks and ideas, uploaded, checked and access-controlled (TT-071) ([`42fae03`](https://github.com/juanjomendez96/tasks.tracker/commit/42fae03f8ee582c471471fe683fd177c5d921f2c)) ([#57](https://github.com/juanjomendez96/tasks.tracker/pull/57)) - Juan José Méndez Torrero, 2026-11-13
+- custom fields on ideas, configured per project (TT-070) ([`1299327`](https://github.com/juanjomendez96/tasks.tracker/commit/129932758f1f758d9c57b4870a422fb88b194bca)) ([#56](https://github.com/juanjomendez96/tasks.tracker/pull/56)) - Juan José Méndez Torrero, 2026-11-13
+- open the dev UI over Tailscale (TT-069) ([`7de53ec`](https://github.com/juanjomendez96/tasks.tracker/commit/7de53ec0d452ee40a10709741819aa33fe4df779)) ([#55](https://github.com/juanjomendez96/tasks.tracker/pull/55)) - Juan José Méndez Torrero, 2026-11-13
+
+### Other changes
+
+- sync the sdd skill, trace_check takes --docs-dir ([`337f201`](https://github.com/juanjomendez96/tasks.tracker/commit/337f2016a7cf144c8f478b57687e7fb41a6663b5)) ([#62](https://github.com/juanjomendez96/tasks.tracker/pull/62)) - Juan José Méndez Torrero, 2026-11-14
+
 ## [0.0.51](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.50...v0.0.51) - 2026-11-07
 
 2 commits: 2 fixes.
