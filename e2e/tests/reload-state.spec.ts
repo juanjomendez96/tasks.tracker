@@ -140,11 +140,11 @@ test("an idea that is not in this project, or was deleted, opens nothing", async
   }
 });
 
-test("the Users page keeps its view, search, Show removed and the open panel", async ({ page }) => {
+test("the Administration page keeps its view, search, Show removed and the open panel", async ({ page }) => {
   // TEST-TT-057-03 verifies REQ-TT-057-03.
   const me = runAccount().username;
   await page.goto("/admin/users");
-  await page.getByLabel("Search people").fill(me);
+  await page.getByLabel("Search users").fill(me);
   await page.getByLabel("Show removed").click();
   await expect(page.getByLabel("Show removed")).toBeChecked();
   await page.getByRole("button", { name: `Open ${me}`, exact: true }).click();
@@ -152,7 +152,7 @@ test("the Users page keeps its view, search, Show removed and the open panel", a
   await expect.poll(() => query(page).get("user")).toBe(String(runAccount().id));
   await page.reload();
   await expect(page.getByRole("dialog", { name: me })).toBeVisible();
-  await expect(page.getByLabel("Search people")).toHaveValue(me);
+  await expect(page.getByLabel("Search users")).toHaveValue(me);
   await expect(page.getByLabel("Show removed")).toBeChecked();
   await evidence(page, "reload-users-panel");
   await page.getByRole("dialog", { name: me }).getByRole("button", { name: "Close" }).first().click();
@@ -161,7 +161,7 @@ test("the Users page keeps its view, search, Show removed and the open panel", a
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Access" }).click();
   await page.reload();
   await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Access" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Search people")).toHaveValue(me);
+  await expect(page.getByLabel("Search users")).toHaveValue(me);
 
   await page.goto("/admin/users?user=999999999");
   await expect.poll(() => query(page).get("user")).toBeNull();

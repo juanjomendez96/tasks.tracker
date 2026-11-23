@@ -6,7 +6,7 @@ tags: ["feature", "filters", "views"]
 aliases: ["filters", "saved views"]
 related: ["[[features/projects-and-boards]]", "[[features/assignee-and-personal-projects]]", "[[svc-views]]", "[[ui-board]]"]
 source: ["frontend/src/lib/filters.ts", "frontend/src/lib/searchParams.ts", "frontend/src/features/board/FilterBar.tsx", "backend/app/services/views.py"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # Views and filters
@@ -18,7 +18,7 @@ fields) can be saved as a **view** that appears as a tab. A filtered board is li
 live in the URL.
 
 What is on screen lives in the URL too: an open task, idea or user panel, a canvas comment thread and the
-selected note, the list behind an analytics number, the Users page's view and search. Reloading the page,
+selected note, the list behind an analytics number, the Administration page's view and search. Reloading the page,
 or opening a copied link, shows the same thing, and Back closes a dialog you opened. The canvas
 remembers where you left it (pan and zoom) in this browser.
 

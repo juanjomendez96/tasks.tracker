@@ -162,7 +162,7 @@ test("New user and Reset password copy the username and temporary password", asy
   const lan = await context.newPage();
   await lan.addInitScript(noClipboard);
   await lan.goto("/admin/users");
-  await lan.getByLabel("Search people").fill(username);
+  await lan.getByLabel("Search users").fill(username);
   await lan.getByRole("button", { name: `Open ${username}`, exact: true }).click();
   await lan.getByRole("dialog", { name: username }).getByRole("button", { name: "Reset password" }).click();
   const reset = lan.getByRole("dialog", { name: "Reset password" });

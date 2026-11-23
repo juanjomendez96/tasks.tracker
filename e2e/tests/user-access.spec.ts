@@ -43,7 +43,7 @@ const userRow = async (p: Person) => {
 
 async function openPanel(page: Page, p: Person) {
   await page.goto("/admin/users");
-  await page.getByLabel("Search people").fill(p.username);
+  await page.getByLabel("Search users").fill(p.username);
   await page.getByRole("button", { name: `Open ${p.username}`, exact: true }).click();
   return page.getByRole("dialog", { name: p.username });
 }
@@ -62,11 +62,11 @@ test("the people list searches, hides removed accounts and shows each person's p
   await expect(row).toContainText("Reviewer");
   await expect(page.getByRole("row", { name: new RegExp(gone.username) })).toHaveCount(0);
 
-  await page.getByLabel("Search people").fill(member.username);
+  await page.getByLabel("Search users").fill(member.username);
   await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(1);
   await evidence(page, "users-search");
 
-  await page.getByLabel("Search people").fill(gone.username);
+  await page.getByLabel("Search users").fill(gone.username);
   await expect(page.getByRole("row", { name: new RegExp(gone.username) })).toHaveCount(0);
   await page.getByLabel("Show removed").check();
   await expect(page.getByRole("row", { name: new RegExp(gone.username) })).toContainText("Removed");
@@ -138,7 +138,7 @@ test("the Access view grants and removes project roles", async ({ page }) => {
   const p = await person();
   await page.goto("/admin/users");
   await page.getByRole("button", { name: "Access", exact: true }).click();
-  await page.getByLabel("Search people").fill(p.username);
+  await page.getByLabel("Search users").fill(p.username);
   const cell = page.getByLabel(`Role of ${p.username} in ${alpha.project.name}`);
   await expect(cell).toHaveValue("");
   await cell.selectOption("editor");
@@ -168,7 +168,7 @@ test("controls that would leave no admin ask first and warn; your own account st
   // TEST-TT-012-14 verifies REQ-TT-012-14 (application rules) and TEST-TT-026-07 verifies REQ-TT-026-07.
   const me = runAccount();
   await page.goto("/admin/users");
-  await page.getByLabel("Search people").fill(me.username);
+  await page.getByLabel("Search users").fill(me.username);
   await page.getByRole("button", { name: `Open ${me.username}`, exact: true }).click();
   const panel = page.getByRole("dialog", { name: me.username });
   await expect(panel.getByRole("button", { name: "Disable" })).toBeDisabled();
@@ -220,7 +220,7 @@ test("an application admin manages access to a project they are not in, and sees
     const p = await person();
     await page.goto("/admin/users");
     await page.getByRole("button", { name: "Access", exact: true }).click();
-    await page.getByLabel("Search people").fill(p.username);
+    await page.getByLabel("Search users").fill(p.username);
     const header = page.getByRole("columnheader", { name: new RegExp(lone.project.name) });
     await expect(header).toContainText("No admin");
     await evidence(page, "access-every-project");
@@ -253,7 +253,7 @@ test("a new project can be created without a first admin", async ({ page }) => {
   await first.fill("");
   await evidence(page, "new-project-no-admin");
   await dialog.getByRole("button", { name: /create/i }).click();
-  await expect(page).toHaveURL(/\/admin\/users/); // not a member of it: managed from the Users page
+  await expect(page).toHaveURL(/\/admin\/users/); // not a member of it: managed from the Administration page
   let id: number | undefined;
   await expect
     .poll(async () => {

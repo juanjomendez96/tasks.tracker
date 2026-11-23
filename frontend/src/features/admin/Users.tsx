@@ -55,7 +55,7 @@ export function Users() {
     <div className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Users</h1>
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Administration</h1>
           <p className="text-ink-soft">
             Accounts are created here, there is no sign-up. Disable signs a person out and can be undone; remove then
             takes them out of every project. Accounts are never deleted, so the history keeps their names.
@@ -70,7 +70,7 @@ export function Users() {
         <label className="relative flex min-w-56 flex-1 items-center">
           <Search size={14} className="pointer-events-none absolute left-2.5 text-ink-soft" />
           <input
-            aria-label="Search people"
+            aria-label="Search users"
             value={query}
             onChange={(e) => setParam("q", e.target.value)}
             placeholder="Search by username or name"
@@ -97,7 +97,7 @@ export function Users() {
               onClick={() => setParam("view", v === "access" ? v : "")}
               className={`rounded-chip px-3 py-1 text-sm ${view === v ? "bg-surface-2 font-semibold text-ink" : "text-ink-soft"}`}
             >
-              {v === "people" ? "People" : "Access"}
+              {v === "people" ? "Users" : "Access"}
             </button>
           ))}
         </div>

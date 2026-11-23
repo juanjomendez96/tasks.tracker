@@ -6,7 +6,7 @@ tags: ["feature", "users", "auth", "permissions"]
 aliases: ["TT-007", "TT-026", "TT-036", "ADR-0003", "ADR-0004"]
 related: ["[[features/running-the-stack]]", "[[features/connect-claude-code]]", "[[features/assignee-and-personal-projects]]", "[[svc-permissions]]", "[[svc-auth]]", "[[svc-users]]", "[[svc-memberships]]", "[[svc-tokens]]", "[[ui-admin]]", "[[ui-auth]]", "[[0003-authenticate-with-sessions-and-personal-tokens]]", "[[0004-authorize-with-two-role-levels]]", "[[0005-adopt-argon2-pyotp-segno-and-cryptography]]"]
 source: ["backend/app/services/permissions.py", "backend/app/services/auth.py", "backend/app/services/users.py", "backend/app/services/memberships.py", "backend/app/services/tokens.py", "backend/app/services/audit.py", "backend/app/auth.py", "backend/app/api/auth.py", "backend/app/api/users.py", "backend/app/api/tokens.py", "frontend/src/features/admin/Users.tsx", "frontend/src/features/auth/SignIn.tsx"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # Users and roles
@@ -16,7 +16,7 @@ updated: 2026-11-14
 Every person has an account with a username and a password. There is no email address anywhere. Each
 sign-in needs the password and a code from the person's authenticator app.
 
-Application roles, set by an application admin on the **Users** page:
+Application roles, set by an application admin on the **Administration** page:
 
 - **Admin**: manages accounts, creates projects and reads the security events. An admin has no access to
   a project unless it is given a project role.
@@ -25,7 +25,7 @@ Application roles, set by an application admin on the **Users** page:
   changes nothing. No membership is needed.
 
 Project roles, set by a project admin under the project's **Members** settings (pick a person from the
-list), or by an application admin from the **Users** page:
+list), or by an application admin from the **Administration** page:
 
 - **Admin**: everything in the project, including members, boards, columns, custom fields and tag colours.
 - **Editor**: creates and changes tasks, ideas and links, and works with Claude sessions.
@@ -40,21 +40,22 @@ Rules that follow from these:
 - Only application admins create projects. The first project admin is optional: it is filled in with
   you, and an empty field creates a project with no members yet.
 - An application admin sees the content only of the projects it is a member of, but manages who has
-  access to every project from the **Users** page. Giving itself a role there opens the
+  access to every project from the **Administration** page. Giving itself a role there opens the
   project, and the grant is a security event like any other.
 - A project you cannot see does not exist for you: the app answers "not found".
 - A disabled account cannot sign in, and its sessions end at once. Enabling it gives everything back.
 - Removing someone from the application is a second step, after disabling: **Remove** (in the person's
-  panel on the Users page) takes them out of every project and board. The account itself stays, so tasks,
+  panel on the Administration page) takes them out of every project and board. The account itself stays, so tasks,
   comments and history keep the name; enabling it later gives no project back.
 - Nobody can disable or remove their own account, and the last enabled application admin stays. The
   screens grey these actions out and say why.
 - A project may have no project admin: its last admin can be demoted or removed, or leave, after a
-  confirmation that says so. The Users page's **Access** view marks such a project **No admin**, and
+  confirmation that says so. The Administration page's **Access** view marks such a project **No admin**, and
   application admins give it one there.
 
-The **Users** page lists everyone with their role, status and projects. Search by name, and turn on **Show
-removed** to see removed accounts. Click a person to open their panel: application role, password and
+The **Administration** page (in your account menu, under Administration) has two views. **Users** lists
+everyone with their role, status and projects. Search by name, and turn on **Show removed** to see removed
+accounts. Click a person to open their panel: application role, password and
 authenticator resets, disable or enable, their role in each project, **Add to projects** (several at once),
 and remove. The **Access** view shows people by projects with a role picker in each cell.
 

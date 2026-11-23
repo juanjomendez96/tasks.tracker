@@ -9,7 +9,7 @@ export interface ProjectSettings {
   people_metrics: boolean; // the Analytics People tab (TT-024); on by default
 }
 
-/** A project as the Users page manages its access (TT-026): every project, for application admins. */
+/** A project as the Administration page manages its access (TT-026): every project, for application admins. */
 export interface ProjectAccess {
   id: number;
   name: string;

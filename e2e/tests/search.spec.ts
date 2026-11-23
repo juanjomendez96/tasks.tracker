@@ -103,9 +103,9 @@ test("someone without access to the project finds nothing from it", async ({ bro
   await palette.getByRole("combobox").fill(word);
   await expect(palette.getByText("No match.")).toBeVisible();
   await expect(palette.getByRole("option", { name: new RegExp(word) })).toHaveCount(0);
-  // A plain user is offered neither Users nor Security events (TEST-TT-046-09 verifies REQ-TT-046-09).
-  await palette.getByRole("combobox").fill("users");
-  await expect(palette.getByRole("option", { name: "Users" })).toHaveCount(0);
+  // A plain user is offered neither Administration nor Security events (TEST-TT-046-09 verifies REQ-TT-046-09).
+  await palette.getByRole("combobox").fill("administration");
+  await expect(palette.getByRole("option", { name: "Administration" })).toHaveCount(0);
   await palette.getByRole("combobox").fill("security");
   await expect(palette.getByRole("option", { name: "Security events" })).toHaveCount(0);
   await palette.getByRole("combobox").fill("home");
@@ -174,4 +174,9 @@ test("pages are listed only where the person may open them", async ({ page }) =>
   await expect(palette.getByRole("option", { name: "Home", exact: true })).toBeVisible();
   await palette.getByRole("combobox").fill("security events");
   await expect(palette.getByRole("option", { name: "Security events" })).toBeVisible(); // the run account is an application admin
+  // TEST-TT-078-02 verifies REQ-TT-078-01: the page row is named Administration, and there is no Users row.
+  await palette.getByRole("combobox").fill("administration");
+  await expect(palette.getByRole("option", { name: "Administration", exact: true })).toBeVisible();
+  await palette.getByRole("combobox").fill("users");
+  await expect(palette.getByRole("option", { name: "Users", exact: true })).toHaveCount(0);
 });

@@ -57,7 +57,7 @@ async function expectGroups(page: Page, names: string[]) {
 
 const PAGES = [
   { item: "Password and sign-in", url: /\/settings\/security$/, data: "/api/tokens" },
-  { item: "Users", url: /\/admin\/users$/, data: "/api/users" },
+  { item: "Administration", url: /\/admin\/users$/, data: "/api/users" },
   { item: "Security events", url: /\/admin\/security-events$/, data: "/api/security-events" },
 ] as const;
 
@@ -100,7 +100,7 @@ test("following every item of the account menu, going back and reloading never a
   await context.close();
 });
 
-test("an admin finds Users and Security events in the account menu, grouped, and not in the sidebar", async ({ browser }) => {
+test("an admin finds Administration and Security events in the account menu, grouped, and not in the sidebar", async ({ browser }) => {
   // TEST-TT-048-03 verifies REQ-TT-048-03; TEST-TT-048-04 verifies REQ-TT-048-04.
   const { context, page } = await open(browser);
   await board(page);
@@ -114,16 +114,19 @@ test("an admin finds Users and Security events in the account menu, grouped, and
   await expectGroups(page, ["Account", "Administration", "Appearance"]);
   await expect(m.getByRole("menuitem")).toHaveText([
     "Password and sign-in",
-    "Users",
+    "Administration",
     "Security events",
     /^Theme: /,
     "Sign out",
   ]);
   await expect(m.getByRole("group", { name: "Mode" }).getByRole("menuitemradio")).toHaveText(["Light", "Dark", "System"]);
   await evidence(page, "user-menu-admin");
+  // TEST-TT-078-01 verifies REQ-TT-078-01: the item is Administration, and no item is called Users.
+  await expect(m.getByRole("menuitem", { name: "Users" })).toHaveCount(0);
+  await evidence(page, "tt078-menu-administration");
 
-  await m.getByRole("menuitem", { name: "Users" }).click();
-  await expect(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible();
+  await m.getByRole("menuitem", { name: "Administration" }).click();
+  await expect(page.getByRole("heading", { name: "Administration", level: 1 })).toBeVisible();
   await trigger(page).click();
   await menu(page).getByRole("menuitem", { name: "Security events" }).click();
   await expect(page.getByRole("heading", { name: "Security events", level: 1 })).toBeVisible();
@@ -233,7 +236,7 @@ test("the open account page is marked in the menu and on its button", async ({ b
     await trigger(page).click();
     await expect(menu(page).getByRole("menuitem", { name: p.item })).toHaveAttribute("aria-current", "page");
     await expect(menu(page).locator('[aria-current="page"]')).toHaveCount(1);
-    if (p.item === "Users") await evidence(page, "user-menu-active-page");
+    if (p.item === "Administration") await evidence(page, "user-menu-active-page");
     await page.keyboard.press("Escape");
   }
   await page.getByRole("button", { name: "Collapse sidebar" }).click();

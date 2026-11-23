@@ -98,7 +98,7 @@ export function CommandPalette({
       { value: "page-home", label: "Home", to: "/" },
       { value: "page-ideas", label: "All ideas", to: "/ideas" },
       { value: "page-sessions", label: "Claude sessions", to: "/sessions" },
-      ...(admin ? [{ value: "page-users", label: "Users", to: "/admin/users" }] : []),
+      ...(admin ? [{ value: "page-users", label: "Administration", to: "/admin/users" }] : []),
       ...(admin || me?.app_role === "auditor"
         ? [{ value: "page-security", label: "Security events", to: "/admin/security-events" }]
         : []),
