@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [0.0.54](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.53...v0.0.54) - 2026-11-23
+
+1 commit: 1 fix.
+
+### Bug fixes
+
+- the Users page is Administration, with Users and Access views (TT-078) ([`f964528`](https://github.com/juanjomendez96/tasks.tracker/commit/f964528b31e4f948ea3bcb1b98c387efdf18658b)) ([#65](https://github.com/juanjomendez96/tasks.tracker/pull/65)) - Juan José Méndez Torrero, 2026-11-23
+
 ## [0.0.53](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.52...v0.0.53) - 2026-11-14
 
 1 commit: 1 fix.
