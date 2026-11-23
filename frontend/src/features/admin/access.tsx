@@ -16,7 +16,7 @@ export const roleLabel = (role: MemberRole) => PROJECT_ROLES.find((r) => r.id ==
 export function NoAdminWarning({ project }: { project: string }) {
   return (
     <p className="font-medium text-prio-high">
-      {project} will have no project admin. Application admins can still manage its access from the Users page.
+      {project} will have no project admin. Application admins can still manage its access from the Administration page.
     </p>
   );
 }

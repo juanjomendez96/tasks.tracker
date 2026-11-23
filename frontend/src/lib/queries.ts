@@ -14,7 +14,7 @@ export const useSearch = (q: string, project: string | undefined, enabled: boole
     staleTime: 10_000,
   });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: api.users });
-/** Every project with its number of admins, for the Users page (application admins only, TT-026). */
+/** Every project with its number of admins, for the Administration page (application admins only, TT-026). */
 export const useAccessProjects = () => useQuery({ queryKey: ["access-projects"], queryFn: api.accessProjects });
 export const useMembers = (projectId: number) =>
   useQuery({ queryKey: ["members", projectId], queryFn: () => api.members(projectId) });

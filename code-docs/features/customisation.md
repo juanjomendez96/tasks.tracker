@@ -6,7 +6,7 @@ tags: ["feature", "customisation", "fields", "themes"]
 aliases: ["TT-040", "TT-070", "fields", "themes"]
 related: ["[[features/ideas]]", "[[features/tasks]]", "[[features/projects-and-boards]]", "[[svc-fields]]", "[[svc-tags]]", "[[svc-preferences]]", "[[ui-settings]]", "[[0016-idea-fields-share-field-definitions]]"]
 source: ["backend/app/services/fields.py", "backend/app/services/tags.py", "backend/app/services/preferences.py", "backend/app/api/customise.py", "frontend/src/theme.css", "frontend/src/lib/theme.ts"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # Customisation
@@ -17,7 +17,7 @@ Click your name at the bottom of the sidebar (on a phone, your initials in the t
 account menu. It is grouped:
 
 - **Account:** **Password and sign-in** (password, authenticator, personal tokens).
-- **Administration**, only for the roles that have it: **Users** (application admins) and **Security
+- **Administration**, only for the roles that have it: **Administration** (application admins) and **Security
   events** (application admins and auditors). They are not in the sidebar.
 - **Appearance:** **Theme: <name>** opens the themes (**Soft studio**, **Night shift**, **Drafting
   table**, **High contrast**, **Warm**, **Forest**, **Ocean** or **Mono**), and the mode sits below it:

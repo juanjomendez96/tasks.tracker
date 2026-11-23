@@ -39,7 +39,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
       {
         onSuccess: (project) => {
           onClose();
-          // Without a role in it (no admin, or someone else) the project is managed from the Users page.
+          // Without a role in it (no admin, or someone else) the project is managed from the Administration page.
           navigate(project.my_role ? `/p/${project.slug}` : "/admin/users");
         },
       },
@@ -90,7 +90,7 @@ export function NewProjectDialog({ open, onClose }: { open: boolean; onClose: ()
             placeholder="username, or empty for no admin yet"
             className={field}
           />
-          <span>Runs the project and adds its other members. It can be you, or empty: give people access later from the Users page.</span>
+          <span>Runs the project and adds its other members. It can be you, or empty: give people access later from the Administration page.</span>
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-ink-soft">

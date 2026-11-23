@@ -31,7 +31,7 @@ const MODE_ICON: Record<ThemeMode, typeof Sun> = { light: Sun, dark: Moon, syste
 /** The pages this menu leads to (TT-048); the server still decides who may read them. */
 const ACCOUNT = { to: "/settings/security", label: "Password and sign-in", icon: KeyRound };
 const ADMINISTRATION = [
-  { to: "/admin/users", label: "Users", icon: Users, roles: ["admin"] },
+  { to: "/admin/users", label: "Administration", icon: Users, roles: ["admin"] },
   { to: "/admin/security-events", label: "Security events", icon: ScrollText, roles: ["admin", "auditor"] },
 ];
 

@@ -1,12 +1,12 @@
 ---
 title: "features/admin"
-summary: "Users and roles pages: the Users list and its panel, the Access matrix (people by projects), shared access helpers and the Security events page."
+summary: "Users and roles pages: the Administration page with its Users view (the list and its panel) and Access view (people by projects), shared access helpers and the Security events page."
 type: "module"
 tags: ["module", "frontend", "feature"]
 aliases: ["ui-admin", "admin UI"]
 related: ["[[features/users-and-roles]]", "[[architecture]]"]
 source: ["frontend/src/features/admin"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # frontend/src/features/admin
@@ -15,7 +15,7 @@ updated: 2026-11-14
 
 ## Responsibility
 
-Users and roles pages: the Users list and its panel, the Access matrix (people by projects), shared access helpers and the Security events page.
+Users and roles pages: the Administration page with its Users view (the list and its panel) and Access view (people by projects), shared access helpers and the Security events page.
 
 ## Files
 

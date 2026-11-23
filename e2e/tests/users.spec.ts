@@ -18,7 +18,14 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
   // TEST-TT-007-30 verifies REQ-TT-007-30: admins see the user screen; TEST-TT-007-17 verifies
   // REQ-TT-007-17 and TEST-TT-007-21 verifies REQ-TT-007-21 in the browser (QR code, recovery codes).
   await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Administration", level: 1 })).toBeVisible();
+  // TEST-TT-078-03 verifies REQ-TT-078-02: the page's two views are Users and Access.
+  const views = page.getByRole("group", { name: "View" }).getByRole("button");
+  await expect(views).toHaveText(["Users", "Access"]);
+  await expect(views.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Search users")).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  await evidence(page, "tt078-administration-page");
   await page.getByRole("button", { name: "New user" }).click();
   const dialog = page.getByRole("dialog", { name: "New user" });
   await dialog.getByLabel("Username").fill(username);
@@ -73,10 +80,10 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
   await expect(them.getByRole("button", { name: `Account and theme: ${username}` })).toBeVisible();
 
   // A plain user does not see the user screen, and cannot open it.
-  await expect(them.getByRole("link", { name: "Users" })).toHaveCount(0);
+  await expect(them.getByRole("link", { name: "Administration" })).toHaveCount(0);
   await them.goto("/admin/users");
   await expect(them).toHaveURL(/\/$|\/p\//);
-  await expect(them.getByRole("heading", { name: "Users" })).toHaveCount(0);
+  await expect(them.getByRole("heading", { name: "Administration", level: 1 })).toHaveCount(0);
   await them.goto("/settings/security");
   await expect(them.getByRole("heading", { name: "Password and sign-in" })).toBeVisible();
   await evidence(them, "security-settings");
@@ -84,7 +91,7 @@ test("an admin creates a user, who enrols an authenticator and picks their own p
 
   // The admin resets their authenticator: their next sign-in starts enrolment again.
   await page.reload();
-  await page.getByLabel("Search people").fill(username);
+  await page.getByLabel("Search users").fill(username);
   await page.getByRole("button", { name: `Open ${username}`, exact: true }).click();
   await page.getByRole("dialog", { name: username }).getByRole("button", { name: "Reset authenticator" }).click();
   await page.getByRole("dialog", { name: `Reset the authenticator of ${username}?` }).getByRole("button", { name: "Reset authenticator" }).click();

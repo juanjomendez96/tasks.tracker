@@ -6,7 +6,7 @@ tags: ["feature", "operations", "ci"]
 aliases: ["TT-034", "TT-035", "TT-039", "quick start", "ci", "releases"]
 related: ["[[architecture]]", "[[features/users-and-roles]]", "[[0011-run-browser-tests-locally-before-push]]", "[[0013-run-test-suites-in-parallel]]"]
 source: ["docker-compose.yml", "docker-compose.prod.yml", "Makefile", "scripts/pre_push.py", "scripts/changes.py", "scripts/publish_evidence.py", "scripts/init_env.py", ".github/workflows/ci.yml", ".github/workflows/release.yml"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # Running the stack
@@ -92,7 +92,7 @@ HTTPS, and this repository has no TLS setup.
 ### Recovering access
 
 - **Forgot the password**: there is no email reset. An application admin sets a temporary password on
-  the **Users** page. You choose your own password at your next sign-in.
+  the **Administration** page. You choose your own password at your next sign-in.
 - **Lost the phone, recovery codes kept**: sign in with the password and one recovery code. Each code
   works once.
 - **Lost the phone and the recovery codes**: an application admin clicks **Reset authenticator** for

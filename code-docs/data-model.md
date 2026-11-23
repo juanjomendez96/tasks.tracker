@@ -5,7 +5,7 @@ type: "guide"
 tags: ["data-model", "database"]
 aliases: ["data-model", "Data model"]
 related: ["[[architecture]]", "[[svc-projects]]", "[[svc-tasks]]", "[[features/users-and-roles]]"]
-updated: 2026-11-14
+updated: 2026-11-23
 ---
 
 # Data model
@@ -227,7 +227,7 @@ The rules that follow from the tables:
   (`GET /api/me/personal`, or the project reference `personal`, which always means the caller's own): name
   "Personal", slug `personal-<username>`, a key from the username, one board with the default columns. It
   has no members or board roles, cannot be deleted or archived, has no People tab, and the first admin's
-  grant to every project and the Users page's project list skip it. Normal projects cannot take the slug
+  grant to every project and the Administration page's project list skip it. Normal projects cannot take the slug
   `personal`.
 - A task has at most one **assignee** (`tasks.assignee_id`, TT-041): someone with an enabled account who may
   write on the task's board (`permissions.writers`: editors and admins after board overrides; the owner on
