@@ -23,3 +23,6 @@ _Append-only. Add a row when something happens, not afterwards. Never edit or de
 | 2026-12-30T19:08:15Z | 2+3 | user (maintainer) | G2+G3 approved | requirements.md, risk.md, design.md, tasks.md |
 | 2026-12-30T19:09:14Z | 4 | codex (GPT-6) | Red: both Playwright tests reached the open menu and failed on the missing v0.0.54 label | e2e/tests/app-version.spec.ts, e2e/tests/phone/app-version.spec.ts |
 | 2026-12-30T19:10:26Z | 4 | codex (GPT-6) | Green: both focused browser tests passed and produced desktop and phone screenshots | frontend/, e2e/evidence/ |
+| 2026-12-30T19:17:34Z | 5 | reviewer (GPT-6) | Independent review found no actionable gaps | 7184f1f |
+| 2026-12-30T19:17:34Z | 5 | codex (GPT-6) | Both TT-081 browser cases passed. Full check has one baseline phone roadmap failure. Separate site suite passed. Ticket trace is clean. | verification.md |
+| 2026-12-30T19:17:34Z | 6 | codex (GPT-6) | Updated docs, regenerated traceability, captured screenshots and prepared G4 review | code-docs/samd/traceability.md, verification.md |

@@ -1,6 +1,6 @@
 ---
 title: "Verification: TT-081"
-summary: "Verification template for TT-081."
+summary: "Browser test results, production bundle check and independent review for TT-081."
 type: "spec"
 status: "draft"
 tags: ["spec", "tt-081"]
@@ -9,17 +9,39 @@ related: []
 updated: 2026-12-30
 ---
 
-# Verification: TT-081
+# Verification for TT-081
 
-_One row per test run that counts as evidence. Result is `pass` or `fail`. Record the commit the run was made on._
+Both new browser tests opened the account menu and failed on the missing `v0.0.54` label
+before implementation. Both passed after implementation and again in the full app browser run.
 
 | Test | Requirement | Command | Commit | Date | Result |
 |---|---|---|---|---|---|
-| TEST-TT-081-01 | REQ-TT-081-01 | `<command>` | <sha> | <YYYY-MM-DD> | <pass/fail> |
+| TEST-TT-081-01 | REQ-TT-081-01, REQ-TT-081-02 | `make check`, desktop account menu | 7184f1f | 2026-12-30 | pass |
+| TEST-TT-081-02 | REQ-TT-081-01, REQ-TT-081-02 | `make check`, phone account menu in light and dark modes | 7184f1f | 2026-12-30 | pass |
+
+## Local verification
+
+`make check` passed 624 backend tests, Ruff, Alembic, frontend and tooling typechecks,
+the production frontend build and 154 unit tests. The production JavaScript contains the
+manifest value `0.0.54` as account menu text. The three Playwright captures are
+`app-version-desktop.png`, `app-version-phone-light.png` and `app-version-phone-dark.png`.
+
+The app browser run passed 316 of 317 tests and reproduced the [TT-079 phone roadmap failure](../TT-079/verification.md).
+At the end of December, the month label's sticky containing block has less remaining width
+than its text, so the label starts at 114.64 px against the 140 px minimum and sits partly
+behind the task rail. The account menu checks passed.
+A separate `make site-e2e` passed all 99 tests.
+
+`make trace KEY=TT-081` reports zero gaps. The regenerated project matrix retains the
+18 historical gaps recorded during [TT-079 verification](../TT-079/verification.md).
 
 ## Independent review
-<Reviewer findings and how each was resolved, or "no gaps found".>
+
+The reviewer found no actionable code or test gaps in 7184f1f. The reviewer checked
+the Vite build configuration against the Node 22 production build and the shared
+menu's non-focusable text placement.
 
 ## Release review (G4)
-- **Approved by (role):** <filled in by a human>
-- **Signature / QMS record:** <reference to the signed record in the QMS; never filled in by Claude>
+
+- **Approved by (role):** Pending.
+- **Signature / QMS record:** Not applicable.
