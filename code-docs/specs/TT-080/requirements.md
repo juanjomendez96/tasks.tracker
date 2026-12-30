@@ -31,4 +31,3 @@ The README shall link to the public site, and the landing page guide shall docum
 
 ### REQ-TT-080-07
 The deployed page’s social preview image shall resolve at an absolute URL on the project site. Source ADR-0020.
-

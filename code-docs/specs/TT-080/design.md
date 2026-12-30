@@ -15,7 +15,7 @@ See [proposed ADR-0021](../../adr/0021-publish-the-landing-page-with-stable-rele
 
 ## Workflow
 
-Use `.github/workflows/pages.yml` and the `release` event’s `published` activity with a stable-release job guard. Validate the tag against the stable v1.0.0-or-later form and frontend package version, and confirm the checked-out event commit is an ancestor of the default branch. Check out the event SHA with enough history to verify ancestry, and disable persisted checkout credentials. Build with the current Node LTS and `make site`. Upload only `site/dist/`. The dependent deploy job grants Pages and identity-token write permissions, uses the `github-pages` environment and exposes the deployment URL. Build grants only contents read. Configure Pages source to GitHub Actions and explicitly allow version tag refs in the environment. The workflow consumes published releases, so release creation happens through the maintainer’s GitHub CLI credentials.
+Use `.github/workflows/pages.yml` and the `release` event’s `published` activity with a stable-release job guard. Validate the tag against the stable v1.0.0-or-later form and frontend package version, and confirm the checked-out event commit is an ancestor of the default branch. Check out the event SHA with enough history to verify ancestry, and disable persisted checkout credentials. Build with Node.js 24 LTS and `make site`. Upload only `site/dist/`. The dependent deploy job grants Pages and identity-token write permissions, uses the `github-pages` environment and exposes the deployment URL. Build grants only contents read. The workflow queue serializes deployments and retains pending runs. Configure Pages source to GitHub Actions and explicitly allow version tag refs in the environment. The workflow consumes published releases, so release creation happens through the maintainer’s GitHub CLI credentials.
 
 Use official checkout, setup-node, upload-pages-artifact and deploy-pages actions. Latest official releases checked at design time are v7.0.1, v7.2.0, v5.0.1 and v5.0.1 respectively. Review their upstream release notes and commit identities before pinning to immutable SHAs.
 
@@ -36,4 +36,3 @@ Rejected alternatives
 ## Verification phases
 
 Run the deploy contract tests, site suite, full local checks and a signed-out preview under the project subpath before G4. Actual GitHub environment configuration, tag publication, workflow execution and signed-out production checks occur after the authorized merge and are recorded as release evidence.
-

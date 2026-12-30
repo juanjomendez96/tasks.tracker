@@ -19,3 +19,4 @@ updated: 2026-12-30
 | 4 | REQ-TT-080-04 | TEST-TT-080-05 | Confirm the release metadata and changelog with a local acceptance check, starting with the existing version. Prepare the version and changelog from the final source commits with existing scripts. |
 | 5 | REQ-TT-080-01, REQ-TT-080-03, REQ-TT-080-04, REQ-TT-080-05, REQ-TT-080-07 | TEST-TT-080-06 | After authorization and merge, verify Pages settings, release tag correlation, workflow result and signed-out desktop and mobile behavior on the live project URL. |
 
+Tasks 1–3 are implemented and verified locally. Task 4 passed in a temporary rehearsal and awaits the final TT-081 merge for actual release metadata. Task 5 awaits publication.

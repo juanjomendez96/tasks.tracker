@@ -24,3 +24,5 @@ Maintainer approval reference
 
 
 Local browser evidence is saved as `site-pages-desktop.png` and `site-pages-phone.png`. The site suite passed all 100 tests. The guard accepted the matching default-branch version and rejected version mismatches, prerelease and pre-1.0 tags, and an off-branch commit. The temporary clone started at v0.0.54, generated v1.0.0 metadata with the existing scripts, preserved the changelog source commit in a merge, tagged the merge and built the static site. The real release preparation and live smoke check remain pending.
+
+A clean temporary source copy also built with Node.js 24 LTS, the runtime configured for GitHub Actions.
