@@ -14,6 +14,7 @@ def commit(subject, body="", sha="a" * 40, author="Dev", day="2026-11-01"):
 
 class Classify(unittest.TestCase):
     def test_sections(self):
+        """TEST-TT-079-03 verifies REQ-TT-079-03: changelog preparation remains local."""
         self.assertEqual(classify("feat: add x", "")[0], "feat")
         self.assertEqual(classify("fix(api): y", "")[:2], ("fix", "api"))
         self.assertEqual(classify("feat!: z", "")[0], "breaking")

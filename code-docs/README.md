@@ -5,7 +5,7 @@ type: "index"
 tags: ["index", "home"]
 aliases: ["code-docs", "docs index", "home"]
 related: ["[[architecture]]", "[[data-model]]", "[[mcp-tools]]", "[[rest]]", "[[sdlc]]"]
-updated: 2026-11-14
+updated: 2026-12-30
 ---
 
 # Documentation index
@@ -72,7 +72,7 @@ digraph docs_map {
 | [On a phone](features/phones.md) | Below 768px the app has a top bar instead of the rail, one lane per screen with a column switcher, a move picker on each card and full-screen dialogs. |
 | [Projects and boards](features/projects-and-boards.md) | Projects hold several boards of columns and tasks, with saved views, settings, members and a header that picks the board; this is how they are stored, who may change them and where the code lives. |
 | [Roadmap and milestones](features/roadmap.md) | A read-only timeline of dated tasks by board lane, with blocking arrows and milestones, covering every dated task; milestones are project-admin only. |
-| [Running the stack](features/running-the-stack.md) | Quick start with make up, host ports and second stacks, LAN access, recovering access, and how checks, browser tests, evidence, CI and releases work. |
+| [Running the stack](features/running-the-stack.md) | Quick start with make up, host ports and second stacks, LAN access, recovering access, and how checks, browser tests, evidence and manual releases work. |
 | [Search and jump](features/search.md) | The command palette (Cmd/Ctrl+K) that finds tasks and ideas on the server and boards, projects and pages on the client. |
 | [Subtasks and linked tasks](features/subtasks-and-links.md) | One level of subtasks under a task, and typed links between tasks of one project (blocks, caused by, relates to) that mark a task as blocked. |
 | [Tasks and the task dialog](features/tasks.md) | Tasks with keys like TT-001, priority, dates, tags, output, pull requests and a click-to-edit dialog where every change is one PATCH and one history row. |

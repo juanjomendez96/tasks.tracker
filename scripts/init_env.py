@@ -2,7 +2,7 @@
 """Create .env from .env.example when it is missing, with fresh secrets filled in.
 
 Generates TRACKER_SECRET_KEY and the first admin's password and prints the password once
-(not with --quiet, which CI uses).
+(unless --quiet is set).
 Ports (WEB_PORT, API_PORT, DB_PORT, WEB_PROD_PORT) and COMPOSE_PROJECT_NAME set in the environment
 are written into the new .env, and CORS_ORIGINS and TRACKER_PUBLIC_URL follow WEB_PORT (TT-034), so
 a worktree's stack keeps its own ports in later commands.
@@ -53,7 +53,7 @@ def main(root=ROOT, quiet=False, environ=None):
         return 0
     text, password = fill((root / ".env.example").read_text(), os.environ if environ is None else environ)
     target.write_text(text)
-    if quiet:  # CI: the values stay in .env and never reach the log
+    if quiet:  # The values stay in .env and never reach the log
         return 0
     user = re.search(r"^TRACKER_ADMIN_USERNAME=(.*)$", text, flags=re.M)
     print(f"Created .env. First sign-in: user {user.group(1) if user else 'admin'}, password {password}")

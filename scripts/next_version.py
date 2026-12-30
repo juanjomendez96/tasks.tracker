@@ -7,10 +7,9 @@
   anything else (docs:, chore:, test:, ...) -> no release
 
 With no existing `v*` tag the base version is 0.0.0, so a first `feat:` releases v0.1.0.
-Prints JSON and, when GITHUB_OUTPUT is set, writes bump/version/tag/previous for the workflow.
+Prints the bump, version, tag and previous tag as JSON.
 """
 import json
-import os
 import re
 import subprocess
 import sys
@@ -88,11 +87,6 @@ def main():
         "tag": f"v{version}" if bump else "",
     }
     print(json.dumps(result))
-    out = os.environ.get("GITHUB_OUTPUT")
-    if out:
-        with open(out, "a") as f:
-            for k, v in result.items():
-                f.write(f"{k}={v}\n")
     return 0
 
 

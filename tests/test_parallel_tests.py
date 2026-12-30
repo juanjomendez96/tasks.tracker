@@ -25,12 +25,6 @@ class BackendInParallel(unittest.TestCase):
     def test_make_test_passes_pytest_addopts_through(self):
         self.assertRegex(dry_run("test"), r"exec -e PYTEST_ADDOPTS api pytest")
 
-    def test_ci_gets_no_new_job_or_matrix(self):
-        ci = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertNotIn("matrix", ci)
-        jobs = re.findall(r"^  (\w+):$", ci.split("\njobs:\n", 1)[1], re.M)
-        self.assertEqual(jobs, ["checks", "backend", "frontend"])
-        self.assertIn("uv run pytest -q", ci)
 
 
 class BrowserInParallel(unittest.TestCase):

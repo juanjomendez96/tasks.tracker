@@ -88,7 +88,7 @@ def plan(updates, head, changed, env):
             paths = None
             break
         paths += found
-    if paths and changes.classify(paths)["docs_only"]:
+    if paths and changes.docs_only(paths):
         return ["unit"]
     steps = ["stack", "lint", "typecheck", "unit"]
     return steps if env.get("SKIP_E2E") == "1" else steps + ["e2e"]
