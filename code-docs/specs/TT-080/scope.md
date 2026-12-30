@@ -5,7 +5,7 @@ type: "spec"
 status: "draft"
 tags: ["spec", "tt-080"]
 aliases: ["TT-080"]
-related: ["[[ADR-0020]]", "[[TT-079]]"]
+related: ["[[0020-the-landing-page-is-a-separate-static-package]]", "[[specs/TT-079/scope]]"]
 updated: 2026-12-30
 ---
 

@@ -169,6 +169,7 @@ digraph docs_map {
 | [ADR-0018: Store images on a volume, with a metadata table](adr/0018-store-images-on-a-volume-with-a-metadata-table.md) | - Files live on a named Docker volume, images, mounted at /data/images in the api container (TRACKERIMAGESDIR), in both the development and the production compose files. - Each file is named by its row's random UUID. Nothing the. |
 | [ADR-0019: Adopt Pillow to check and re-encode images](adr/0019-adopt-pillow-to-check-and-re-encode-images.md) | We add one runtime dependency, pinned exactly in backend/pyproject.toml: |
 | [ADR-0020: The landing page is a separate static package in site/](adr/0020-the-landing-page-is-a-separate-static-package.md) | The landing page is its own Vite package with relative paths and no outside requests; its tests live in e2e/site; hosting is decided later. |
+| [ADR-0021: Publish the landing page with stable releases](adr/0021-publish-the-landing-page-with-stable-releases.md) | Build and deploy the tagged static site on GitHub Pages when a stable release is published. |
 
 ## Process and specs
 

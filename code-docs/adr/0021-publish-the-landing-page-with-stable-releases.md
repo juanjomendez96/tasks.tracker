@@ -5,7 +5,7 @@ type: "adr"
 status: "Accepted"
 tags: ["adr", "decision"]
 aliases: ["ADR-0021"]
-related: ["[[ADR-0020]]", "[[TT-080]]"]
+related: ["[[0020-the-landing-page-is-a-separate-static-package]]", "[[specs/TT-080/scope]]"]
 updated: 2026-12-30
 ---
 

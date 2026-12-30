@@ -5,7 +5,7 @@ type: "spec"
 status: "draft"
 tags: ["spec", "tt-080"]
 aliases: []
-related: ["[[TT-080]]"]
+related: ["[[specs/TT-080/scope]]"]
 updated: 2026-12-30
 ---
 

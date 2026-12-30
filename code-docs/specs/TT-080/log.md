@@ -5,7 +5,7 @@ type: "spec"
 status: "draft"
 tags: ["spec", "tt-080"]
 aliases: []
-related: ["[[TT-080]]"]
+related: ["[[specs/TT-080/scope]]"]
 updated: 2026-12-30
 ---
 
@@ -20,3 +20,4 @@ updated: 2026-12-30
 | 2026-12-30T19:07Z | 2+3 | maintainer | G2+G3 approved via “go ahead”, including the release addendum and one-time merge commit. | requirements.md, risk.md, design.md, tasks.md, ADR-0021 |
 | 2026-12-30T19:08Z | 4 | Codex (GPT-6) | Workflow contract and allowlist tests failed for the missing workflow, then passed with the pinned Pages workflow. | tests/test_ci_workflow.py, .github/workflows/pages.yml |
 | 2026-12-30T19:09Z | 4 | Codex (GPT-6) | Desktop and phone subpath checks passed against the existing build. The social image test failed on the relative image URL, as expected. The documentation test failed on the missing README link. | e2e/site/tests, tests/test_ci_workflow.py |
+| 2026-12-30T19:11Z | 5 | Codex (GPT-6) | Review identified that the default concurrency queue can discard a pending release. Saw the queue regression test fail, then enabled the extended queue. Corrected vault index and wikilinks after the documentation drift tests identified them. | pages.yml, tests/test_ci_workflow.py, code-docs/README.md |

@@ -51,7 +51,10 @@ class Main(unittest.TestCase):
             sys.argv = old
 
     def test_updates_all_files_and_is_idempotent(self):
-        """TEST-TT-079-03 verifies REQ-TT-079-03: maintainers can update versions locally."""
+        """TEST-TT-079-03 verifies REQ-TT-079-03: maintainers can update versions locally.
+
+        TEST-TT-080-05 verifies REQ-TT-080-04.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "backend").mkdir()
@@ -61,13 +64,13 @@ class Main(unittest.TestCase):
             (root / "frontend/package-lock.json").write_text(
                 '{\n  "version": "0.1.0",\n  "packages": {\n    "": {\n      "version": "0.1.0"\n    }\n  }\n}\n'
             )
-            self.assertEqual(self.run_main("0.0.1", "--root", tmp), 0)
-            self.assertIn('version = "0.0.1"', (root / "backend/pyproject.toml").read_text())
-            self.assertEqual(json.loads((root / "frontend/package.json").read_text())["version"], "0.0.1")
+            self.assertEqual(self.run_main("1.0.0", "--root", tmp), 0)
+            self.assertIn('version = "1.0.0"', (root / "backend/pyproject.toml").read_text())
+            self.assertEqual(json.loads((root / "frontend/package.json").read_text())["version"], "1.0.0")
             lock = json.loads((root / "frontend/package-lock.json").read_text())
-            self.assertEqual((lock["version"], lock["packages"][""]["version"]), ("0.0.1", "0.0.1"))
+            self.assertEqual((lock["version"], lock["packages"][""]["version"]), ("1.0.0", "1.0.0"))
             before = (root / "frontend/package-lock.json").read_text()
-            self.assertEqual(self.run_main("0.0.1", "--root", tmp), 0)
+            self.assertEqual(self.run_main("1.0.0", "--root", tmp), 0)
             self.assertEqual((root / "frontend/package-lock.json").read_text(), before)
 
     def test_rejects_bad_versions_and_empty_roots(self):

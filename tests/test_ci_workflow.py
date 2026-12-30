@@ -48,6 +48,12 @@ class PagesOnlyWorkflow(unittest.TestCase):
             self.assertIn(contract, deploy)
         self.assertNotIn("contents: write", source)
 
+    def test_pending_pages_runs_are_queued(self):
+        """TEST-TT-080-01 verifies REQ-TT-080-01."""
+        concurrency = PAGES.read_text().split("\nconcurrency:\n", 1)[1].split("\njobs:", 1)[0]
+        self.assertIn("queue: max", concurrency)
+        self.assertIn("cancel-in-progress: false", concurrency)
+
     @unittest.skipUnless(shutil.which("node"), "the release guard requires Node.js")
     def test_release_source_guard(self):
         """TEST-TT-080-01 verifies REQ-TT-080-02."""

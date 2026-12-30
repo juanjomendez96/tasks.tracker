@@ -4,7 +4,7 @@ summary: "A static, interactive page in site/ that shows what Tasks Tracker is: 
 type: "feature"
 tags: ["feature", "site", "docs"]
 aliases: ["TT-077", "ADR-0020", "site"]
-related: ["[[features/running-the-stack]]", "[[features/customisation]]", "[[features/column-rules]]", "[[0020-the-landing-page-is-a-separate-static-package]]", "[[ADR-0021]]"]
+related: ["[[features/running-the-stack]]", "[[features/customisation]]", "[[features/column-rules]]", "[[0020-the-landing-page-is-a-separate-static-package]]", "[[0021-publish-the-landing-page-with-stable-releases]]"]
 source: ["site/package.json", "site/vite.config.ts", "site/src/board.ts", "site/src/script.ts", "site/src/demo.ts", "site/src/tokens.ts", "site/scripts/serve.mjs", "e2e/playwright.site.config.ts", ".github/workflows/pages.yml"]
 updated: 2026-12-30
 ---

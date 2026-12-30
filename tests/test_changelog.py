@@ -25,17 +25,19 @@ class Classify(unittest.TestCase):
 
 class Render(unittest.TestCase):
     def test_entry_has_version_date_sha_and_pr(self):
+        """TEST-TT-080-05 verifies REQ-TT-080-04."""
         commits = [
             commit("feat(ui): drag cards (#12)", sha="1234567" + "0" * 33),
             commit("fix: empty board", sha="abcdef0" + "0" * 33),
             commit("docs: readme", sha="fedcba9" + "0" * 33),
         ]
-        out = render("0.2.0", "v0.1.0", "2026-11-01", REPO, commits)
-        self.assertIn("## [0.2.0](https://github.com/o/r/compare/v0.1.0...v0.2.0) - 2026-11-01", out)
+        out = render("1.0.0", "v0.1.0", "2026-11-01", REPO, commits)
+        self.assertIn("## [1.0.0](https://github.com/o/r/compare/v0.1.0...v1.0.0) - 2026-11-01", out)
         self.assertIn("3 commits: 1 feature, 1 fix, 1 other change.", out)
         self.assertIn("### Features", out)
         self.assertIn("### Bug fixes", out)
         self.assertIn("### Other changes", out)
+        self.assertNotIn("### Breaking changes", out)
         self.assertIn("**ui:** drag cards ([`1234567`](https://github.com/o/r/commit/", out)
         self.assertIn("([#12](https://github.com/o/r/pull/12))", out)
         self.assertNotIn("(#12)", out.replace("([#12]", ""))
