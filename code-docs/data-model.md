@@ -5,13 +5,13 @@ type: "guide"
 tags: ["data-model", "database"]
 aliases: ["data-model", "Data model"]
 related: ["[[architecture]]", "[[svc-projects]]", "[[svc-tasks]]", "[[features/users-and-roles]]"]
-updated: 2026-11-23
+updated: 2026-12-30
 ---
 
 # Data model
 
 The schema is defined in [`backend/app/models.py`](../backend/app/models.py). Every table change needs an
-Alembic migration in `backend/alembic/versions`, and `alembic check` in CI fails when the models and the
+Alembic migration in `backend/alembic/versions`, and `alembic check` during `make check` fails when the models and the
 migrations disagree.
 
 ## Entities

@@ -51,6 +51,7 @@ class Main(unittest.TestCase):
             sys.argv = old
 
     def test_updates_all_files_and_is_idempotent(self):
+        """TEST-TT-079-03 verifies REQ-TT-079-03: maintainers can update versions locally."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "backend").mkdir()

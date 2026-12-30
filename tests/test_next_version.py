@@ -8,6 +8,7 @@ from next_version import apply_bump, bump_for, highest  # noqa: E402
 
 class BumpFor(unittest.TestCase):
     def test_fix_is_patch(self):
+        """TEST-TT-079-03 verifies REQ-TT-079-03: release versioning remains local."""
         self.assertEqual(bump_for("fix: handle empty board"), "patch")
 
     def test_feat_is_minor(self):

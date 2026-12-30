@@ -56,7 +56,7 @@ class Plan(unittest.TestCase):
         self.assertIn("--no-verify", str(caught.exception))
 
     def test_docs_only_runs_only_the_unit_tests(self):
-        """TEST-TT-074-07 verifies REQ-TT-074-07: code-docs/ paths, images and the LICENSE are docs-only."""
+        """TEST-TT-074-07 verifies REQ-TT-074-07 and TEST-TT-079-02 verifies REQ-TT-079-02."""
         self.assertEqual(plan([update()], changed=["README.md", "code-docs/specs/TT-1/scope.md", "code-docs/a.md", "code-docs/assets/a.png", "LICENSE"]), ["unit"])
 
     def test_skip_e2e(self):

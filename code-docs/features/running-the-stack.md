@@ -1,12 +1,12 @@
 ---
 title: "Running the stack"
-summary: "Quick start with make up, host ports and second stacks, LAN access, recovering access, and how checks, browser tests, evidence, CI and releases work."
+summary: "Quick start with make up, host ports and second stacks, LAN access, recovering access, and how checks, browser tests, evidence and manual releases work."
 type: "feature"
 tags: ["feature", "operations", "ci"]
 aliases: ["TT-034", "TT-035", "TT-039", "quick start", "ci", "releases"]
 related: ["[[architecture]]", "[[features/users-and-roles]]", "[[0011-run-browser-tests-locally-before-push]]", "[[0013-run-test-suites-in-parallel]]"]
-source: ["docker-compose.yml", "docker-compose.prod.yml", "Makefile", "scripts/pre_push.py", "scripts/changes.py", "scripts/publish_evidence.py", "scripts/init_env.py", ".github/workflows/ci.yml", ".github/workflows/release.yml"]
-updated: 2026-11-23
+source: ["docker-compose.yml", "docker-compose.prod.yml", "Makefile", "scripts/pre_push.py", "scripts/changes.py", "scripts/publish_evidence.py", "scripts/init_env.py", "scripts/next_version.py", "scripts/changelog.py", "scripts/set_version.py"]
+updated: 2026-12-30
 ---
 
 # Running the stack
@@ -115,14 +115,13 @@ HTTPS, and this repository has no TLS setup.
   They use only the standard library and run on the host without Docker.
 - `make e2e`: the browser tests (see below); `make e2e-changed` runs only those affected by your changes
   since `origin/main`, for quick runs while working.
-- `make check`: everything CI runs (backend tests, ruff, `alembic check`, typecheck and build, unit tests)
-  plus the browser tests. Green here means green in CI. Its typecheck (`make typecheck`) also checks the
+- `make check`: runs backend tests, ruff, `alembic check`, typecheck, build, unit tests and
+  browser tests locally. Its typecheck (`make typecheck`) also checks the
   browser tests' TypeScript in `e2e/` on the host (TT-049), so run `make e2e-install` once first.
 
 ### Checks before every push
 
-CI no longer runs the browser tests (TT-035, [ADR-0011](../adr/0011-run-browser-tests-locally-before-push.md)):
-they run on your machine, before every push, through a versioned git hook. Install it once per clone
+Browser tests run on your machine, before every push, through a versioned git hook. Install it once per clone
 (every worktree shares it):
 
 ```bash
@@ -178,12 +177,9 @@ The files in `e2e/tests/phone/` run once, on a `phone` project (the iPhone 13's 
 Chromium), and only there: the core flows on a phone (sign in, board, moving a card without dragging,
 the task dialog, comments, a new task and a new idea) and a check that no page scrolls sideways.
 
-### CI and releases
+### Manual releases
 
-| Workflow | Runs on | What it does |
-|---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | every PR (and by hand), not on merges to `main`; a newer push cancels the older run | one quick job: the PR title is a Conventional Commit, the unit tests, and which folders changed ([`scripts/changes.py`](../../scripts/changes.py)); backend (only when `backend/` or `.github/` changed): ruff, migrations applied to an empty database plus `alembic check`, pytest against Postgres; frontend (only when `frontend/` or `.github/` changed): typecheck and build. The browser tests run locally before each push (see [Checks before every push](running-the-stack.md#checks-before-every-push)) |
-| [`release.yml`](../../.github/workflows/release.yml) | push to `main` | works out the next version, updates the version in `backend/pyproject.toml` and `frontend/package.json` (and its lockfile), adds the release entry to [`CHANGELOG.md`](../../CHANGELOG.md), commits `chore(release): vX.Y.Z`, creates the `vX.Y.Z` tag and a GitHub release with the same notes |
+GitHub Actions workflows were removed to save quota (TT-079). Merging a PR leaves versions and tags unchanged.
 
 Versioning follows Conventional Commits since the last `v*` tag. The highest bump wins:
 
@@ -201,8 +197,26 @@ that decides the bump. The scripts live in [`scripts/`](../../scripts) (`next_ve
 `python3 -m unittest discover -s tests`. See what the next release would be with
 `python3 scripts/next_version.py`. Do not edit `CHANGELOG.md` or the version fields by hand.
 
-The release commit is pushed straight to `main` by the workflow, so branch protection on `main` must
-allow GitHub Actions to push.
+To publish from a clean, up-to-date `main` with tags fetched, run `make check` and
+`python3 scripts/next_version.py`. Stop if the bump is empty. Set the shell variables
+`VERSION`, `PREVIOUS` and `TAG` to the reported `version`, `previous` and `tag` values.
+
+```bash
+NOTES=$(mktemp)
+python3 scripts/changelog.py --version "$VERSION" --previous "$PREVIOUS" --repo juanjomendez96/tasks.tracker --notes-out "$NOTES"
+python3 scripts/set_version.py "$VERSION"
+git diff
+```
+
+Review the changes and release notes before publishing. Stop if any command fails.
+
+```bash
+git add backend/pyproject.toml frontend/package.json frontend/package-lock.json CHANGELOG.md
+git commit -m "chore(release): $TAG"
+git tag -a "$TAG" -m "$TAG"
+git push origin HEAD:main "$TAG"
+gh release create "$TAG" --title "$TAG" --notes-file "$NOTES" --verify-tag
+```
 
 ## How it works
 
@@ -211,7 +225,7 @@ allow GitHub Actions to push.
 - **Pre-push.** The versioned hook `.githooks/pre-push` runs `scripts/pre_push.py` (ruff, typecheck, unit tests and `make e2e` against the checkout's own stack, [ADR-0011](../adr/0011-run-browser-tests-locally-before-push.md)). Its decisions are a pure `plan()`; a push of only Markdown or `code-docs/` runs just the unit tests (`scripts/changes.py`).
 - **Tests.** Backend tests run against a real Postgres under pytest-xdist, one database per worker; e2e specs run on 4 workers, each with its own account ([ADR-0013](../adr/0013-run-test-suites-in-parallel.md)).
 - **Evidence.** `make evidence` runs `scripts/publish_evidence.py`: it attaches the branch's own screenshots to its PR, from the `pr-evidence` branch.
-- **Releases.** `.github/workflows/release.yml` works out the version from Conventional Commit PR titles with `scripts/next_version.py`, `changelog.py` and `set_version.py`. Never edit `CHANGELOG.md` or versions by hand.
+- **Releases.** Maintainers calculate the version from Conventional Commit PR titles with `scripts/next_version.py`, `changelog.py` and `set_version.py`. Never edit `CHANGELOG.md` or versions by hand.
 - **Specs.** Every change follows the [SDLC guide](../samd/sdlc.md); its spec lives in [specs](../specs/README.md); `make trace KEY=TT-NNN` checks the traceability.
 
 ## Source and tests
@@ -225,8 +239,7 @@ Source:
 - [`scripts/changes.py`](../../scripts/changes.py)
 - [`scripts/publish_evidence.py`](../../scripts/publish_evidence.py)
 - [`scripts/init_env.py`](../../scripts/init_env.py)
-- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
-- [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
+- [Release version calculation](../../scripts/next_version.py)
 
 Interfaces:
 

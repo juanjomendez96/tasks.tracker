@@ -5,7 +5,7 @@ type: "guide"
 tags: ["samd", "process", "sdlc"]
 aliases: ["sdlc", "development lifecycle"]
 related: ["[[config]]", "[[traceability]]", "[[0002-adopt-spec-driven-development]]"]
-updated: 2026-11-06
+updated: 2026-12-30
 ---
 
 # Software development lifecycle
@@ -40,13 +40,13 @@ digraph sdlc {
   g4       [label="G4  release review", shape=diamond];
   push     [label="7. git push\npre-push hook: checks + e2e locally"];
   pr       [label="8. PR with pr-description template\n+ make evidence (screenshots)"];
-  ci       [label="9. CI (ci.yml)\nchecks, backend, frontend"];
+  review   [label="9. Review local results and PR title"];
   merge    [label="10. Squash-merge\nPR title decides the release"];
-  rel      [label="11. release.yml\nversion, CHANGELOG, tag, GitHub release"];
+  rel      [label="11. Manual release\nversion, CHANGELOG, tag, GitHub release"];
   migrate  [label="12. make migrate\n(only if the PR has a migration)"];
   done     [label="13. Task to Done,\nremove the worktree"];
 
-  idea -> task -> wt -> spec -> g1 -> g23 -> build -> verify -> g4 -> push -> pr -> ci -> merge;
+  idea -> task -> wt -> spec -> g1 -> g23 -> build -> verify -> g4 -> push -> pr -> review -> merge;
   merge -> rel;
   merge -> migrate [label="if migration"];
   rel -> done;
@@ -126,20 +126,15 @@ digraph sdlc {
     maintainer approves the description before the PR is created. The PR title is a Conventional
     Commit: `fix:`, `feat:`, `feat!:`, `docs:`, `chore:`, `ci:`, `test:` or `refactor:`.
 
-12. **CI.** `ci.yml` runs on every PR push, not on merges, and cancels an older run of the same PR. One
-    quick job checks the PR title, runs the unit tests and works out which folders changed; the backend
-    job (ruff, migrations on an empty database, `alembic check`, pytest against Postgres) and the
-    frontend job (typecheck and build) run only when their folders changed. The browser tests are not
-    in CI (ADR-0011): the pre-push hook and `make check` run them, and the evidence comment shows them.
+12. **Review.** Check the Conventional Commit title and local `make check` results. For UI changes,
+    inspect the evidence comment. No GitHub Actions checks run on the PR.
 
 13. **Squash-merge.** PRs are squash-merged. The PR title becomes the commit message, and it decides
     the release: `fix:` is a patch, `feat:` a minor, `feat!:` a major. `docs:`, `chore:`, `ci:`,
     `test:` and `refactor:` make no release.
 
-14. **Release.** After a merge to `main`, `release.yml` works out the next version from the commits
-    since the last tag. It bumps the version in `backend/pyproject.toml` and `frontend/package.json`,
-    writes `CHANGELOG.md`, commits `chore(release): vX.Y.Z`, tags it and creates the GitHub release.
-    Never edit the version or the changelog by hand.
+14. **Release.** Maintainers use the [manual release steps](../features/running-the-stack.md#manual-releases)
+    to compute the bump, update versions and the changelog, tag the commit and publish on GitHub.
 
 15. **Migrate.** If the merged PR contained an Alembic migration, run `make migrate` straight away
     (or restart the api container). Until it runs, the dev API fails.

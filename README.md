@@ -103,7 +103,7 @@ All the documentation is in [`code-docs/`](code-docs/README.md), which doubles a
 Work is test first (TDD), simple (KISS) and only what is asked (YAGNI); see [AGENTS.md](AGENTS.md) and the
 [development lifecycle](code-docs/samd/sdlc.md). Install the pre-push hook once with
 `make install-git-hooks`: it runs the linters, the unit tests and the browser tests before every push.
-`make check` runs everything. PR titles are Conventional Commits, and the title decides the release.
+`make check` runs everything. Checks run locally. Maintainers [prepare releases manually](code-docs/features/running-the-stack.md#manual-releases) from Conventional Commit PR titles.
 
 ## License
 

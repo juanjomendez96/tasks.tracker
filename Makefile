@@ -89,7 +89,7 @@ typecheck:
 unit:
 	python3 -m unittest discover -s tests
 
-# Everything CI runs, plus the browser tests: green here means green in CI (TT-035).
+# Full local verification before G4 (TT-079).
 check:
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) test
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) lint
