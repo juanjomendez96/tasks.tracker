@@ -1,12 +1,12 @@
 ---
 title: "Landing page"
-summary: "A static, interactive page in site/ that shows what Tasks Tracker is: a mini board, a scripted Claude session, the app's themes, a feature tour and a quick start, built with make site and ready for any static host."
+summary: "A static, interactive page in site/ that shows what Tasks Tracker is: a mini board, a scripted Claude session, the app's themes, a feature tour and a quick start, built with make site and published on GitHub Pages with stable releases."
 type: "feature"
 tags: ["feature", "site", "docs"]
 aliases: ["TT-077", "ADR-0020", "site"]
-related: ["[[features/running-the-stack]]", "[[features/customisation]]", "[[features/column-rules]]", "[[0020-the-landing-page-is-a-separate-static-package]]"]
-source: ["site/package.json", "site/vite.config.ts", "site/src/board.ts", "site/src/script.ts", "site/src/demo.ts", "site/src/tokens.ts", "site/scripts/serve.mjs", "e2e/playwright.site.config.ts"]
-updated: 2026-11-14
+related: ["[[features/running-the-stack]]", "[[features/customisation]]", "[[features/column-rules]]", "[[0020-the-landing-page-is-a-separate-static-package]]", "[[ADR-0021]]"]
+source: ["site/package.json", "site/vite.config.ts", "site/src/board.ts", "site/src/script.ts", "site/src/demo.ts", "site/src/tokens.ts", "site/scripts/serve.mjs", "e2e/playwright.site.config.ts", ".github/workflows/pages.yml"]
+updated: 2026-12-30
 ---
 
 # Landing page
@@ -14,8 +14,7 @@ updated: 2026-11-14
 ## What it does
 
 A one-page website for people who have not run the app. It explains what Tasks Tracker is, lets a visitor try
-its main ideas in the browser, and tells them how to start it. It is built to be hosted as static files
-(for example on GitHub Pages); where and when it is published is not decided, and nothing publishes it yet.
+its main ideas in the browser, and tells them how to start it. Visit the [interactive landing page](https://juanjomendez96.github.io/tasks.tracker/).
 
 From top to bottom:
 
@@ -49,6 +48,14 @@ make site-preview   # serves it on a free port, also under /some/sub/path/
 make site-e2e       # its tests alone; make e2e runs them after the app's tests
 ```
 
+## Publishing a release
+
+Follow the [manual release steps](running-the-stack.md#manual-releases), including local checks. A published stable release from v1.0.0 onward triggers **Publish landing page** in GitHub Actions. The release tag must point to a commit on the default branch and match `frontend/package.json`. The workflow runs `make site` and deploys the contents of `site/dist/` to the default project URL.
+
+For initial setup, select **GitHub Actions** as the source in **Settings → Pages**. In **Settings → Environments → github-pages**, select **Selected branches and tags** and allow tags matching `v*`. The workflow also validates the tag's stable version format. See [ADR-0021](../adr/0021-publish-the-landing-page-with-stable-releases.md).
+
+To republish the current release, open **Actions → Publish landing page**, choose its run and select **Re-run all jobs**. Verify the deployment at the project URL in a signed-out desktop and mobile browser. Check the footer version, images, fonts, links and the interactive demo.
+
 ## How it works
 
 - **A separate package** ([ADR-0020](../adr/0020-the-landing-page-is-a-separate-static-package.md)). `site/` is a
@@ -72,13 +79,13 @@ make site-e2e       # its tests alone; make e2e runs them after the app's tests
   Reducer, script, theme and contrast checks are plain tests without a page; the rest drive the built site
   (the demo, the script, themes, privacy, sub-path, phone, axe in every preset and mode, reduced motion).
   They take the screenshots for `make evidence`.
-- **Not done on purpose.** No Pages setup, workflow or repository change (decided later), no live instance of the
-  app, no other language. The Open Graph image address is relative until the final address is known.
+- **Social preview.** The metadata points to the built hero image at the canonical Pages URL. The page itself uses relative asset URLs.
 
 ## Source and tests
 
 Source:
 
+- [Pages workflow](../../.github/workflows/pages.yml)
 - [`site/vite.config.ts`](../../site/vite.config.ts)
 - [`site/src/board.ts`](../../site/src/board.ts)
 - [`site/src/script.ts`](../../site/src/script.ts)

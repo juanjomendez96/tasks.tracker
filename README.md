@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://juanjomendez96.github.io/tasks.tracker/">Try the interactive demo</a><br>
   <a href="https://github.com/juanjomendez96/tasks.tracker/releases"><img alt="Releases" src="https://img.shields.io/badge/releases-GitHub-181717?logo=github&logoColor=white"></a>
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React_19-frontend-149ECA?logo=react&logoColor=white">
