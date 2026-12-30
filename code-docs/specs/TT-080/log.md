@@ -1,0 +1,21 @@
+---
+title: "Activity log: TT-080"
+summary: "Record the TT-080 deployment decisions and evidence."
+type: "spec"
+status: "draft"
+tags: ["spec", "tt-080"]
+aliases: []
+related: ["[[TT-080]]"]
+updated: 2026-12-30
+---
+
+# Activity log for TT-080
+
+| Timestamp (UTC) | Phase | Actor | Action | Artifact |
+|---|---|---|---|---|
+| 2026-12-30T19:03Z | 0 | Codex (GPT-6) | Registered the isolated worktree session and mapped the change to the Class A landing page in ADR-0020. | feat/tt-080-github-pages, tracker session 100 |
+| 2026-12-30T19:04Z | 1 | Codex (GPT-6) | Drafted G1 scope. Workflow trigger and release order await maintainer decision. | scope.md |
+| 2026-12-30T19:05Z | 1 | maintainer | G1 approved via “yes” to the scopes and sequence. TT-081 precedes TT-080 and a manually published stable release triggers Pages. | scope.md |
+| 2026-12-30T19:06Z | 2+3 | Codex (GPT-6) | Drafted requirements, risk, design, tasks and ADR. Proposed explicit v1.0.0 metadata and a one-time merge commit to preserve generated changelog links. | requirements.md, risk.md, design.md, tasks.md, ADR-0021 |
+| 2026-12-30T19:07Z | 2+3 | maintainer | G2+G3 approved via “go ahead”, including the release addendum and one-time merge commit. | requirements.md, risk.md, design.md, tasks.md, ADR-0021 |
+| 2026-12-30T19:08Z | 4 | Codex (GPT-6) | Workflow contract and allowlist tests failed for the missing workflow, then passed with the pinned Pages workflow. | tests/test_ci_workflow.py, .github/workflows/pages.yml |
