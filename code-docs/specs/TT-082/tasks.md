@@ -13,4 +13,4 @@ updated: 2026-12-30
 
 | # | Task | Requirement | Test | Status |
 |---|---|---|---|---|
-| 1 | Add deterministic failing phone boundary coverage, keep the current month label beside the rail, and update user docs. | REQ-TT-082-01 | TEST-TT-082-01, TEST-TT-082-02 | todo |
+| 1 | Add deterministic failing phone boundary coverage, keep the current month label beside the rail, and update user docs. | REQ-TT-082-01 | TEST-TT-082-01, TEST-TT-082-02 | done |
