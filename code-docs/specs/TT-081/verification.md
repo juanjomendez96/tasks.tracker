@@ -47,5 +47,5 @@ menu's non-focusable text placement.
 
 ## Release review (G4)
 
-- **Approved by (role):** Pending.
+- **Approved by (role):** Maintainer, 2026-12-31.
 - **Signature / QMS record:** Not applicable.
