@@ -141,6 +141,7 @@ export function UserMenu({
               <p className="truncate text-[12px]">{me.display_name}</p>
             )}
             <p className="text-[12px] text-ink-soft">{ROLE[me.app_role]}</p>
+            <p className="text-[12px] text-ink-soft">v{__APP_VERSION__}</p>
           </div>
         </div>
         <DropdownMenuSeparator />

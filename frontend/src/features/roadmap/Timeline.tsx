@@ -260,6 +260,65 @@ export function Timeline({
   // The header labels the days around the view, in chunks of one box width.
   const [labelSpan, setLabelSpan] = useState<[number, number]>([0, -1]);
   const labels = useMemo(() => ticksFor(zoom, labelSpan[0], labelSpan[1]).filter((t) => t.label), [zoom, labelSpan]);
+  const labelContainers = useRef(new Map<number, HTMLDivElement>());
+  const labelSpans = useRef(new Map<number, HTMLSpanElement>());
+  const labelWidths = useRef(new Map<number, number>());
+  const positionLabelsRef = useRef<(scrollLeft: number) => void>(() => {});
+  const positionLabels = useCallback(
+    (scrollLeft: number) => {
+      const visibleLeft = layout.startDay + scrollLeft / layout.pxPerDay;
+      let active = -1;
+      labels.forEach((label, index) => {
+        if (label.day <= visibleLeft) active = index;
+      });
+      let previousRight = scrollLeft;
+      labels.forEach((label, index) => {
+        const container = labelContainers.current.get(label.day);
+        if (!container) return;
+        if (index < active) {
+          container.style.visibility = "hidden";
+          return;
+        }
+        container.style.visibility = "visible";
+        const natural = xOf(layout, label.day);
+        const left = index === active ? Math.max(natural, scrollLeft) : Math.max(natural, previousRight + 4);
+        container.style.left = `${left}px`;
+        container.style.zIndex = index === active ? "20" : "10";
+        previousRight = left + (labelWidths.current.get(label.day) ?? 0);
+      });
+    },
+    [labels, layout],
+  );
+
+  useLayoutEffect(() => {
+    positionLabelsRef.current = positionLabels;
+    const visibleLabels = new Set(labels.map((label) => label.day));
+    for (const day of labelWidths.current.keys()) {
+      if (!visibleLabels.has(day)) labelWidths.current.delete(day);
+    }
+    labels.forEach((label) => {
+      labelWidths.current.set(label.day, labelSpans.current.get(label.day)?.getBoundingClientRect().width ?? 0);
+    });
+    positionLabels(scroller.current?.scrollLeft ?? 0);
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const label = labels.find((candidate) => labelSpans.current.get(candidate.day) === entry.target);
+        if (!label) continue;
+        const width = (entry.target as HTMLSpanElement).getBoundingClientRect().width;
+        if (Math.abs((labelWidths.current.get(label.day) ?? -1) - width) >= 0.25) {
+          labelWidths.current.set(label.day, width);
+          changed = true;
+        }
+      }
+      if (changed) positionLabels(scroller.current?.scrollLeft ?? 0);
+    });
+    labels.forEach((label) => {
+      const span = labelSpans.current.get(label.day);
+      if (span) observer.observe(span);
+    });
+    return () => observer.disconnect();
+  }, [labels, layout.width, positionLabels]);
 
   /** The view the box is scrolled to now: what the pointer is over, even before the next redraw. */
   const liveView = useCallback(() => {
@@ -286,8 +345,9 @@ export function Timeline({
     const frame = frameOf(s, { left: el.scrollLeft, top: el.scrollTop });
     s.frame = frame;
     if (chart.current && s.palette) chart.current.setOption({ ...optionFor(frame, s.palette, ghost), animation: false }, true);
-    const [first, last] = labelDays(s.plan.layout, frame.view.left, s.box.width);
+    const [first, last] = labelDays(s.plan.layout, frame.view.left, s.box.width, s.zoom);
     setLabelSpan((span) => (span[0] === first && span[1] === last ? span : [first, last]));
+    positionLabelsRef.current(el.scrollLeft);
     hoverFromPointer();
   }, [hoverFromPointer]);
 
@@ -512,17 +572,24 @@ export function Timeline({
               Boards and tasks
             </div>
             <div className="relative shrink-0" style={{ width: layout.width }}>
-              {/* Each label spans its period and sticks beside the rail while the period is at the left edge. */}
-              {labels.map((t, i) => (
+              {/* Keep the current period label beside the rail and space later labels to avoid collisions. */}
+              {labels.map((t) => (
                 <div
                   key={t.day}
+                  ref={(element) => {
+                    if (element) labelContainers.current.set(t.day, element);
+                    else labelContainers.current.delete(t.day);
+                  }}
                   className="pointer-events-none absolute top-1"
-                  style={{ left: xOf(layout, t.day), width: xOf(layout, labels[i + 1]?.day ?? labelSpan[1] + 1) - xOf(layout, t.day) }}
+                  style={{ left: xOf(layout, t.day), zIndex: 10 }}
                 >
                   <span
+                    ref={(element) => {
+                      if (element) labelSpans.current.set(t.day, element);
+                      else labelSpans.current.delete(t.day);
+                    }}
                     data-day-label={zoom === "day" ? t.day : undefined}
-                    className="sticky block w-max pl-1.5 text-[11px] font-semibold whitespace-nowrap text-ink-soft"
-                    style={{ left: rail }}
+                    className="block w-max pl-1.5 text-[11px] font-semibold whitespace-nowrap text-ink-soft"
                   >
                     {t.label}
                   </span>

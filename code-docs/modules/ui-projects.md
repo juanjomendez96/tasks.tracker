@@ -26,7 +26,7 @@ The app frame around a project: the sidebar, the project layout with its header 
 | [`Notifications.tsx`](../../frontend/src/features/projects/Notifications.tsx) | Exports `ago`, `sentence`, `NotificationBell`. |
 | [`ProjectLayout.tsx`](../../frontend/src/features/projects/ProjectLayout.tsx) | Exports `ProjectLayout`, `ProjectIndex`. |
 | [`Sidebar.tsx`](../../frontend/src/features/projects/Sidebar.tsx) | Exports `Sidebar`. |
-| [`UserMenu.tsx`](../../frontend/src/features/projects/UserMenu.tsx) | Exports `UserMenu`. |
+| [`UserMenu.tsx`](../../frontend/src/features/projects/UserMenu.tsx) | Renders the shared account menu and its read-only frontend version label. Vite reads the version from `frontend/package.json` at build time. |
 
 ## Data and live updates
 
@@ -37,6 +37,8 @@ Server data goes through TanStack Query. Hooks and calls used here: `useAllBoard
 The UI only reads the answers: what a person may do comes from the server (`my_role`, `access`, `refused` and similar fields), and every action is checked again in the services. A control is hidden or disabled for convenience, never as the rule.
 
 ## Tests
+
+- [Desktop version display](../../e2e/tests/app-version.spec.ts) and [phone version display](../../e2e/tests/phone/app-version.spec.ts)
 
 - [`e2e/tests/projects.spec.ts`](../../e2e/tests/projects.spec.ts)
 - [`e2e/tests/sidebar.spec.ts`](../../e2e/tests/sidebar.spec.ts)
