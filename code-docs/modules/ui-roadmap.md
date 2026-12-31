@@ -17,6 +17,8 @@ updated: 2026-11-14
 
 The Roadmap page: a timeline drawn as one ECharts custom series, the rail of rows, the unscheduled and idea panels, and the milestones editor.
 
+The header keeps the active period label beside the rail at the viewport's left edge and nudges later labels only enough to avoid overlap. The redraw loop updates those positions directly, so scrolling does not rerender the full timeline.
+
 ## Files
 
 | File | What it holds |

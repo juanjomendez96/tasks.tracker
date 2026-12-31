@@ -54,7 +54,7 @@ The board and tag filters and the zoom are in the URL, so a view can be linked.
 
 - **Service.** [`roadmap`](../modules/svc-roadmap.md) builds the plan for both the REST route and the MCP tool `get_roadmap` with a fixed number of queries: boards, columns, tasks, blocking links, ideas and milestones. It covers every dated task, however old or far ahead (TT-073); plan dates stay between 1900 and 2199 ([`dates`](../modules/svc-dates.md)). Inside each board lane rows go by the bar's start as drawn, then due date, then board order, with subtasks under their parent (TT-060).
 - **Milestones.** [`milestones`](../modules/svc-milestones.md) are per project; a task has at most one; deleted milestones keep their tasks. Roadmap and milestone changes are project-admin only. `Task.start_date` and `Task.milestone` follow the click-to-edit pattern in the dialog.
-- **Timeline.** One ECharts custom series (`CustomChart`, registered in `features/analytics/echarts.ts`). Zooms are day, week, month and quarter (`PX_PER_DAY` in `features/roadmap/model.ts`); a narrower window stretches to fill the box, a wider one scrolls; a canvas too large for the browser is drawn at ratio 1 (`pixelRatioFor`). The drag reads pointer events on the chart itself, outside React state.
+- **Timeline.** One ECharts custom series (`CustomChart`, registered in `features/analytics/echarts.ts`). Zooms are day, week, month and quarter (`PX_PER_DAY` in `features/roadmap/model.ts`); a narrower window stretches to fill the box, a wider one scrolls; a canvas too large for the browser is drawn at ratio 1 (`pixelRatioFor`). The current period label stays whole beside the task rail while the timeline scrolls. Later labels move only as far as needed to avoid overlap. Label positions update in the redraw loop without rendering the whole timeline in React on each scroll frame.
 - **Colours.** Bars are coloured by status, never priority (`statusColor` in `model.ts`). The hover box (`BarCard`, `role="tooltip"`) is DOM, not an ECharts tooltip.
 - **Loading.** The page is a lazy chunk: `RoadmapRoute.tsx` starts its queries while the chunk loads, and `ProjectLayout` preloads the chunk in idle time for project admins.
 
@@ -88,6 +88,7 @@ Tests:
 - [`e2e/tests/roadmap-model.spec.ts`](../../e2e/tests/roadmap-model.spec.ts)
 - [`e2e/tests/roadmap-order.spec.ts`](../../e2e/tests/roadmap-order.spec.ts)
 - [`e2e/tests/roadmap-range.spec.ts`](../../e2e/tests/roadmap-range.spec.ts)
+- [`e2e/tests/phone/roadmap-range.spec.ts`](../../e2e/tests/phone/roadmap-range.spec.ts)
 - [`e2e/tests/roadmap-status.spec.ts`](../../e2e/tests/roadmap-status.spec.ts)
 - [`e2e/tests/milestone-filter.spec.ts`](../../e2e/tests/milestone-filter.spec.ts)
 
