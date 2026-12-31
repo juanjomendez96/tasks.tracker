@@ -20,7 +20,7 @@ updated: 2026-12-30
 | TEST-TT-080-05 | REQ-TT-080-04 | Pass | 2026-12-31, 2477138 |
 | TEST-TT-080-06 | REQ-TT-080-01, REQ-TT-080-03, REQ-TT-080-04, REQ-TT-080-05, REQ-TT-080-07 | Pending post-merge deployment | |
 
-Maintainer approval reference pending G4.
+The maintainer approved G4 on 2026-12-31.
 
 
 Local browser evidence is saved as `site-pages-desktop.png` and `site-pages-phone.png`. The site suite passed all 100 tests. The guard accepted the matching default-branch version and rejected version mismatches, prerelease and pre-1.0 tags, and an off-branch commit. The temporary clone started at v0.0.54, generated v1.0.0 metadata with the existing scripts, preserved the changelog source commit in a merge, tagged the merge and built the static site. The rehearsal preceded integration of PRs #67 and #68.
