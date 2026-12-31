@@ -21,10 +21,27 @@ function appTokens(): Plugin {
   };
 }
 
+// Vite gives the Open Graph image the same hashed path as the hero preload.
+const pagesUrl = "https://juanjomendez96.github.io/tasks.tracker/";
+const socialImage: Plugin = {
+  name: "pages-social-image",
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      const index = bundle["index.html"];
+      if (index?.type !== "asset" || typeof index.source !== "string") return;
+      index.source = index.source.replace(
+        /(<meta property="og:image" content=")([^"]+)(")/,
+        (_tag, start: string, asset: string, end: string) => start + new URL(asset, pagesUrl).href + end,
+      );
+    },
+  },
+};
+
 export default defineConfig({
   // Relative: the same build works at a domain root and under any sub-path (REQ-TT-077-10).
   base: "./",
-  plugins: [react(), appTokens()],
+  plugins: [react(), appTokens(), socialImage],
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: { fs: { allow: [repo] } },
   build: { target: "es2022", assetsInlineLimit: 0, cssCodeSplit: false },

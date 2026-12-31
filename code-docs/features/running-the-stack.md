@@ -179,7 +179,7 @@ the task dialog, comments, a new task and a new idea) and a check that no page s
 
 ### Manual releases
 
-GitHub Actions workflows were removed to save quota (TT-079). Merging a PR leaves versions and tags unchanged.
+CI and release creation run locally (TT-079). Merging a PR creates no tag or GitHub release. Publishing a stable release triggers the separate [landing page deployment](landing-page.md#publishing-a-release) (TT-080).
 
 Versioning follows Conventional Commits since the last `v*` tag. The highest bump wins:
 

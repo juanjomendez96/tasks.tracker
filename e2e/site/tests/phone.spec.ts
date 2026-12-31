@@ -22,14 +22,15 @@ test("TEST-TT-077-11 verifies REQ-TT-077-11: no sideways scroll at 375 px, light
   await evidence(page, "site-phone-dark");
 });
 
-test("TEST-TT-077-11 verifies REQ-TT-077-11: the demo works on a phone", async ({ page }) => {
-  await page.goto("/");
+test("TEST-TT-077-11 verifies REQ-TT-077-11 and TEST-TT-080-02 verifies REQ-TT-080-05: the demo works on a phone under a subpath", async ({ page }) => {
+  await page.goto("/some/sub/path/");
   const board = page.getByRole("region", { name: "Mini board" });
   await board.scrollIntoViewIfNeeded();
   await page.getByLabel("Move “Draft the launch checklist” to column").selectOption({ label: "In Progress" });
   await expect(board.getByRole("group", { name: "In Progress" }).getByText("Draft the launch checklist")).toBeVisible();
   await page.getByRole("button", { name: "Step" }).click();
   await expect(page.getByRole("log", { name: "Claude session" })).toContainText("create_task");
+  await evidence(page, "site-pages-phone");
   // The board scrolls inside its own box, never the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

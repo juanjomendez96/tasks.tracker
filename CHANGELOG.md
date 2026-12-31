@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Entries are generated on release from
 Conventional Commits: `fix:` is a patch, `feat:` a minor and `feat!:` a major release.
 
+## [1.0.0](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.54...v1.0.0) - 2026-12-31
+
+9 commits: 2 features, 4 fixes, 3 other changes.
+
+### Features
+
+- show the app version in the account menu (TT-081) ([`294f9bf`](https://github.com/juanjomendez96/tasks.tracker/commit/294f9bffcd634bc1b6f4051392a55a78a4479ed6)) ([#68](https://github.com/juanjomendez96/tasks.tracker/pull/68)) - Juan José Méndez Torrero, 2026-12-31
+- **TT-080:** deploy the landing page from stable releases ([`d2b208a`](https://github.com/juanjomendez96/tasks.tracker/commit/d2b208a7d26765ccf8abd999c19634d7018b0499)) - Juanjo Méndez, 2026-12-30
+
+### Bug fixes
+
+- keep roadmap labels visible at period boundaries (TT-082) ([`de18984`](https://github.com/juanjomendez96/tasks.tracker/commit/de189842e0680b63b66fb8132a075cfd0e0db475)) ([#67](https://github.com/juanjomendez96/tasks.tracker/pull/67)) - Juan José Méndez Torrero, 2026-12-31
+- **TT-080:** queue Pages deployments and record verification ([`41135a7`](https://github.com/juanjomendez96/tasks.tracker/commit/41135a78a81b89f70e0b7b909b304b10ac4b422d)) - Juanjo Méndez, 2026-12-30
+- **TT-080:** resolve the social image at the Pages URL ([`4e36d83`](https://github.com/juanjomendez96/tasks.tracker/commit/4e36d836d41cc778972eeb1b56750a49dd377ccb)) - Juanjo Méndez, 2026-12-30
+- remove GitHub Actions CI/CD to eliminate quota usage ([`89febe1`](https://github.com/juanjomendez96/tasks.tracker/commit/89febe1be53ddc1936dec049050d42b9cdc71ddf)) ([#66](https://github.com/juanjomendez96/tasks.tracker/pull/66)) - Juan José Méndez Torrero, 2026-12-30
+
+### Other changes
+
+- **TT-080:** record full local checks ([`8800037`](https://github.com/juanjomendez96/tasks.tracker/commit/88000376f81f6bf0c4cbee4d7f68964aabc60892)) - Juanjo Méndez, 2026-12-30
+- **TT-080:** record release rehearsal and validation ([`9307b23`](https://github.com/juanjomendez96/tasks.tracker/commit/9307b23ba953dd0cafd9194f56803de044b841ac)) - Juanjo Méndez, 2026-12-30
+- **TT-080:** document Pages publishing ([`c4cfb60`](https://github.com/juanjomendez96/tasks.tracker/commit/c4cfb60da573abc41a3d10e0e7a05468f8a49ad1)) - Juanjo Méndez, 2026-12-30
+
 ## [0.0.54](https://github.com/juanjomendez96/tasks.tracker/compare/v0.0.53...v0.0.54) - 2026-11-23
 
 1 commit: 1 fix.
