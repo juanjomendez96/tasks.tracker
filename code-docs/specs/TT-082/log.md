@@ -23,3 +23,4 @@ updated: 2026-12-30
 | 2026-12-31T06:56Z | 4 | Codex | Verified the phone failure before the fix. Corrected label width measurement to include padding after the adjacency check failed. All 15 desktop and phone range cases then passed. | Timeline.tsx, roadmap-range.spec.ts |
 | 2026-12-31T06:56Z | 4 | Codex | Used a calendar date for the quarter fixture to account for the leading quarter in the layout. Started full verification on the restored isolated tt-082 stack. | roadmap-model.spec.ts |
 | 2026-12-31T07:04Z | 5+6 | Codex | Full rerun passed, including the draft control and both roadmap checks. Recorded review findings and regenerated the matrix. TT-082 has zero gaps. G4 pending. | verification.md, traceability.md |
+| 2026-12-31T07:12Z | 6 | user (maintainer) | G4 approved for TT-082 and the reviewed PR draft. | verification.md |
