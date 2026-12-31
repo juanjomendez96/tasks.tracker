@@ -35,6 +35,10 @@ A separate `make site-e2e` passed all 99 tests.
 `make trace KEY=TT-081` reports zero gaps. The regenerated project matrix retains the
 18 historical gaps recorded during [TT-079 verification](../TT-079/verification.md).
 
+## Verification after TT-082
+
+On 2026-12-31, commit 60dc264 included the merged roadmap fix from PR #67. The local `CI=1 make check` run passed 624 backend tests, Ruff, Alembic, all type checks, the production build, 154 unit tests, 318 app browser tests and 99 site tests. No browser case needed a retry. The account menu matched v0.0.54 and the roadmap boundary test passed. Both TT-081 requirements have zero trace gaps.
+
 ## Independent review
 
 The reviewer found no actionable code or test gaps in 7184f1f. The reviewer checked
