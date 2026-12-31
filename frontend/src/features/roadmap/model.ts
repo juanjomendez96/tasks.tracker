@@ -257,13 +257,19 @@ export function visibleItems(plan: Plan, view: View, zoom: Zoom): Item[] {
 }
 
 /**
- * The days the header labels: the view's chunk of one box width and one chunk either side. The chunks
- * are fixed, so the labels change only when the view reaches another chunk.
+ * The days the header labels: the view's chunk of one box width and one chunk either side. Always include
+ * the active period's tick too, because a narrow box can be shorter than one week, month or quarter.
  */
-export function labelDays(layout: Layout, left: number, boxWidth: number): [number, number] {
+export function labelDays(layout: Layout, left: number, boxWidth: number, zoom: Zoom): [number, number] {
   const chunk = Math.max(boxWidth, 1);
   const at = Math.floor(left / chunk);
-  const first = Math.max(layout.startDay, Math.floor(layout.startDay + ((at - 1) * chunk) / layout.pxPerDay));
+  const visibleDay = Math.floor(layout.startDay + left / layout.pxPerDay);
+  const activePeriodStart =
+    zoom === "day" ? visibleDay : zoom === "week" ? mondayOf(visibleDay) : zoom === "month" ? unitStart(visibleDay, 1, 0) : unitStart(visibleDay, 3, 0);
+  const first = Math.max(
+    layout.startDay,
+    Math.min(activePeriodStart, Math.floor(layout.startDay + ((at - 1) * chunk) / layout.pxPerDay)),
+  );
   const last = Math.min(layout.endDay - 1, Math.ceil(layout.startDay + ((at + 2) * chunk) / layout.pxPerDay));
   return [first, last];
 }

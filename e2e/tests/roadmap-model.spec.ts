@@ -10,6 +10,7 @@ import {
   layoutFor,
   planFor,
   revealLeft,
+  ticksFor,
   viewFor,
   visibleItems,
 } from "../../frontend/src/features/roadmap/model";
@@ -140,12 +141,25 @@ test("a view draws only its own days and rows, however long the range", () => {
   const layout = layoutFor(roadmapOf("2020-01-01", "2059-12-31"), "day");
   for (const left of [0, 12_345, layout.width / 2, layout.width - 1000]) {
     const view = viewFor(layout, 10, { left, top: 0 }, box);
-    const [first, last] = labelDays(layout, view.left, box.width);
+    const [first, last] = labelDays(layout, view.left, box.width, "day");
     expect(first).toBeLessThanOrEqual(Math.floor(view.startDay));
     expect(last).toBeGreaterThanOrEqual(Math.ceil(view.endDay) - 1);
     expect((last - first + 1) * layout.pxPerDay).toBeLessThanOrEqual(3 * box.width + 2 * layout.pxPerDay);
   }
-  expect(labelDays(layout, 12_010, 1000)).toEqual(labelDays(layout, 12_900, 1000));
+  expect(labelDays(layout, 12_010, 1000, "day")).toEqual(labelDays(layout, 12_900, 1000, "day"));
+});
+
+test("the header range includes the active prior month label in a narrow view", () => {
+  // TEST-TT-082-02 verifies REQ-TT-082-01.
+  const layout = layoutFor(roadmapOf("2024-12-01", "2025-03-31"), "month", 70);
+  const left = (dayOf("2024-12-30") - layout.startDay) * layout.pxPerDay;
+  const [first, last] = labelDays(layout, left, 70, "month");
+  expect(ticksFor("month", first, last).some((tick) => tick.day === dayOf("2024-12-01"))).toBe(true);
+
+  const quarter = layoutFor(roadmapOf("2024-01-01", "2025-06-30"), "quarter", 160);
+  const quarterLeft = (dayOf("2024-06-28") - quarter.startDay) * quarter.pxPerDay;
+  const [quarterFirst, quarterLast] = labelDays(quarter, quarterLeft, 160, "quarter");
+  expect(ticksFor("quarter", quarterFirst, quarterLast).some((tick) => tick.day === dayOf("2024-04-01"))).toBe(true);
 });
 
 test("the bar under a point of the canvas is read against the view, at both ends of a long range", () => {
