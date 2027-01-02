@@ -1,0 +1,11 @@
+[mcp_servers.tasks-tracker]
+url = "http://localhost:8000/mcp"
+bearer_token_env_var = "TRACKER_API_TOKEN"
+
+[mcp_servers.ddv]
+url = "http://localhost:8080/api/mcp"
+
+[mcp_servers.github]
+command = "docker"
+args = ["run", "-i", "--rm", "-p", "127.0.0.1:8085:8085", "-e", "GITHUB_OAUTH_CALLBACK_PORT", "ghcr.io/github/github-mcp-server"]
+env = { GITHUB_OAUTH_CALLBACK_PORT = "8085" }

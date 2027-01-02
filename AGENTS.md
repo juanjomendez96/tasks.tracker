@@ -39,6 +39,11 @@ another task's session:
   (the hook refuses) and never with `--no-verify` or `SKIP_E2E=1` unless the maintainer says so.
 
 ## Definition of done
+- Before removing a finished task's worktree, verify its isolated Compose project name and run
+  `docker compose -p tt-NNN down --volumes --remove-orphans` there (use the actual task project name).
+  Remove its unused task-built images by tag and check for leftover containers, images and volumes,
+  including any temporary retry stacks. Check `docker system df` for unused build cache and report
+  any cleanup left outstanding. Preserve the main stack, shared images and other projects' data.
 - The tests that describe the change were written first and now pass, together with the rest of the
   suite: `make check` (backend tests, ruff, `alembic check`, typecheck and build, unit tests, `make e2e`).
   All checks run locally. The pre-push hook runs the browser suite and `make check` is the proof at G4.
